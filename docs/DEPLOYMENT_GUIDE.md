@@ -1,0 +1,2 @@
+# Deployment Guide
+Local: see `PROJECT_OVERVIEW.md`. Production (Phase 8): containerised backend on a cloud host, managed PostgreSQL with encrypted backups, private object storage, HTTPS, centralised logging/monitoring, GitHub Actions CI/CD. Hosting region to be confirmed after privacy review.

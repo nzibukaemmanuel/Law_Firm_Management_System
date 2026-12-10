@@ -1,0 +1,5 @@
+lexora:
+  security:
+    jwt-secret: test-only-jwt-secret-that-is-at-least-32-bytes-long
+    encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    rate-limit-per-minute: 100000

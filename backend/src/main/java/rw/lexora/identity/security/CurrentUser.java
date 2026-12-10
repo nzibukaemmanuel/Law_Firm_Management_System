@@ -13,6 +13,12 @@ public final class CurrentUser {
         return a != null && a.getPrincipal() instanceof AuthenticatedUser u ? Optional.of(u) : Optional.empty();
     }
 
+    /** True if the current user holds the permission code (or role authority). */
+    public static boolean has(String authority) {
+        Authentication a = SecurityContextHolder.getContext().getAuthentication();
+        return a != null && a.getAuthorities().stream().anyMatch(g -> g.getAuthority().equals(authority));
+    }
+
     public static AuthenticatedUser require() {
         return get().orElseThrow(() -> new AccessDeniedException("Not authenticated"));
     }

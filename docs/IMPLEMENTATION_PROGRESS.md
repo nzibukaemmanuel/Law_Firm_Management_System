@@ -1,5 +1,31 @@
 # Implementation Progress
 
+## Phase 3 - Core legal operations (branch `phase-3-core-legal-operations`) - IN PROGRESS
+
+**Completed (backend, tested)**
+- Clients: individual/corporate, contacts, duplicate detection (pg_trgm + exact identifiers) with confirm-to-override, archive/restore rules, history.
+- Matters: references, categories, departments, parties, lead + supporting lawyers, status lifecycle with history and reasons, privileged timeline, activity, record-level access.
+- Conflict checks: flag-only search, human review decision, matter creation gated on a cleared check.
+- Documents: private storage interface + local implementation, upload validation, versions, download/preview, client-share flag, explicit permissions, access log, retention policy records.
+- Migrations V3-V6; new permissions `LEGAL_NOTES_READ`, `LEGAL_NOTES_WRITE`, `CLIENT_IMPORT`.
+- Brand logo added to the sign-in screens.
+
+**Not done yet (do not treat Phase 3 as complete)**
+- Dashboard backend and UI (needs real aggregates; hearings/tasks/finance widgets wait for later phases).
+- Excel client import endpoint (design in `DATA_MIGRATION.md`).
+- Frontend screens for clients, conflict checks, matters, documents.
+- Document folders API, malware scanning, S3-compatible adapter, client-portal sharing (Phase 6).
+- Conflict check is optional when opening a matter; making it mandatory is a firm-policy decision.
+
+**Tests executed**: backend `./mvnw test` **57/57 pass** (24 from Phase 2 + 33 new: clients 8, matters 9, conflicts 6, documents 10). Frontend `ng test` 13/13 pass and `ng build` succeeds with the logo.
+
+**Security acceptance tests (update)**: lawyer cannot access an unauthorized matter - Passing; accountant cannot access privileged notes - Passing; unauthorized document downloads blocked - Passing. Others unchanged.
+
+**Decisions required (new)**: mandatory conflict check before opening a matter?; document retention periods (none seeded); which file types and size limit; object-storage provider/region; logo in a transparent, light/dark variant.
+
+---
+
+
 ## Phase 2 - Authentication and access control (branch `phase-2-authentication-access-control`)
 
 **Completed**

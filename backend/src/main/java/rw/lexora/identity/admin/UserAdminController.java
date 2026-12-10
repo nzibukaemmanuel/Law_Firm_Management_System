@@ -1,0 +1,74 @@
+package rw.lexora.identity.admin;
+
+import jakarta.validation.Valid;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import rw.lexora.common.api.ApiResponse;
+import rw.lexora.common.api.PageResponse;
+import rw.lexora.identity.admin.AdminDtos.*;
+
+@RestController
+@RequestMapping("/api/v1/users")
+public class UserAdminController {
+    private final UserAdminService service;
+
+    public UserAdminController(UserAdminService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('USER_READ')")
+    public ApiResponse<PageResponse<UserDto>> list(@RequestParam(required = false) String q,
+                                                   @RequestParam(required = false) String status,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(PageResponse.of(service.list(q, status, page, size)));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('USER_READ')")
+    public ApiResponse<UserDto> get(@PathVariable UUID id) {
+        return ApiResponse.ok(service.get(id));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ApiResponse<UserDto> create(@Valid @RequestBody CreateUserRequest req) {
+        return ApiResponse.ok(service.create(req));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ApiResponse<UserDto> update(@PathVariable UUID id, @Valid @RequestBody UpdateUserRequest req) {
+        return ApiResponse.ok(service.update(id, req));
+    }
+
+    @PutMapping("/{id}/roles")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ApiResponse<UserDto> roles(@PathVariable UUID id, @Valid @RequestBody RolesRequest req) {
+        return ApiResponse.ok(service.setRoles(id, req.roleCodes()));
+    }
+
+    @PostMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ApiResponse<UserDto> status(@PathVariable UUID id, @Valid @RequestBody StatusRequest req) {
+        return ApiResponse.ok(service.setStatus(id, req.status()));
+    }
+
+    @PostMapping("/{id}/mfa/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public void resetMfa(@PathVariable UUID id) {
+        service.resetMfa(id);
+    }
+
+    @PostMapping("/{id}/invite")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public void invite(@PathVariable UUID id) {
+        service.resendInvite(id);
+    }
+}

@@ -26,6 +26,6 @@ docker compose up -d              # PostgreSQL :5433, Redis :6380
 cd backend  && ./mvnw spring-boot:run     # API on :8081 (SERVER_PORT to override)
 cd frontend && npm install && npx ng serve  # http://localhost:4200 (proxies /api to :8081)
 ```
-Load `.env` values into your shell before starting the backend. Swagger UI: `http://localhost:8081/api/v1/swagger-ui.html`.
+Load `.env` values into your shell before starting the backend. Required secrets: `JWT_SECRET`, `ENCRYPTION_KEY` and, for the first start, `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` (see `.env.example`). With `SPRING_PROFILES_ACTIVE=dev` invite and reset links are printed in the API log. Swagger UI: `http://localhost:8081/api/v1/swagger-ui.html`.
 
 Host ports 5433/6380/8081 are deliberately non-default to avoid clashes with software commonly installed on developer machines.

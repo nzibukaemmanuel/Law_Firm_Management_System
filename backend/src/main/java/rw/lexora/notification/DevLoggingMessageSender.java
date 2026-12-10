@@ -1,0 +1,18 @@
+package rw.lexora.notification;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+/** Development only: prints messages (including reset links) to the log. */
+@Component
+@Profile("dev")
+public class DevLoggingMessageSender implements MessageSender {
+    private static final Logger log = LoggerFactory.getLogger(DevLoggingMessageSender.class);
+
+    @Override
+    public void send(String toEmail, String subject, String body) {
+        log.info("[DEV EMAIL] to={} subject={}\n{}", toEmail, subject, body);
+    }
+}

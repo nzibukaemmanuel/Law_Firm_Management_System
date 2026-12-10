@@ -1,0 +1,3 @@
+# Data Migration
+Source: Excel files and paper records. Process: review spreadsheets -> map columns -> detect duplicates -> validate -> define import templates -> controlled Excel import (staging tables, dry-run report) -> test in non-production -> reconcile counts/values -> written approval -> production run. Originals are never modified or deleted. Paper scanning/indexing only if in approved scope.
+Status: not started (Phase 3 for clients, Phase 8 for execution). Sample spreadsheets are needed to design mappings.

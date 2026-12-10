@@ -13,6 +13,12 @@ erDiagram
   USER ||--o{ CLIENT_USER : links
   CLIENT ||--o{ MATTER : instructs
   MATTER ||--o{ MATTER_PARTY : involves
+  MATTER ||--o{ MATTER_EVENT : "timeline"
+  MATTER_CATEGORY ||--o{ MATTER : classifies
+  CONFLICT_CHECK ||--o{ CONFLICT_SUBJECT : searches
+  CONFLICT_CHECK ||--o{ CONFLICT_MATCH : flags
+  CONFLICT_CHECK |o--o{ MATTER : "clears"
+  DOCUMENT ||--o{ DOCUMENT_ACCESS_LOG : logs
   MATTER ||--o{ MATTER_ASSIGNMENT : staffed_by
   STAFF ||--o{ MATTER_ASSIGNMENT : works_on
   MATTER ||--o{ MATTER_STATUS_HISTORY : tracks
@@ -30,4 +36,4 @@ erDiagram
   MATTER ||--o{ TIME_ENTRY : records
   USER ||--o{ AUDIT_LOG : acts
 ```
-Phase 1 creates only identity/audit tables; the rest arrive with their modules.
+Implemented so far: identity/audit (P1-2) and clients, matters, conflict checks, documents (P3). `STAFF` and `CLIENT_USER` arrive later; `MATTER_ASSIGNMENT` currently links to `USER` directly.

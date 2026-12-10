@@ -13,10 +13,15 @@ public record ApiResponse<T>(boolean success, T data, ApiError error, Instant ti
     }
 
     public static ApiResponse<Void> failure(String code, String message, List<FieldError> fields, String correlationId) {
-        return new ApiResponse<>(false, null, new ApiError(code, message, fields, correlationId), Instant.now());
+        return failure(code, message, fields, correlationId, null);
     }
 
-    public record ApiError(String code, String message, List<FieldError> fields, String correlationId) {}
+    public static ApiResponse<Void> failure(String code, String message, List<FieldError> fields, String correlationId,
+                                            Object details) {
+        return new ApiResponse<>(false, null, new ApiError(code, message, fields, correlationId, details), Instant.now());
+    }
+
+    public record ApiError(String code, String message, List<FieldError> fields, String correlationId, Object details) {}
 
     public record FieldError(String field, String message) {}
 }

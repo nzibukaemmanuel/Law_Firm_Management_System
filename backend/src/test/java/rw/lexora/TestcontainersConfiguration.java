@@ -18,6 +18,7 @@ public class TestcontainersConfiguration {
 
 	@Bean
 	@ServiceConnection(name = "redis")
+	@SuppressWarnings("resource") // lifecycle is managed by the Spring context
 	GenericContainer<?> redisContainer() {
 		return new GenericContainer<>(DockerImageName.parse("redis:7-alpine")).withExposedPorts(6379);
 	}

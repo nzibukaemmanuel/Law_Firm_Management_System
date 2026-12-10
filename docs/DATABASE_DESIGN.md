@@ -9,6 +9,12 @@ Conventions: UUID primary keys (`gen_random_uuid()`), `timestamptz` in UTC, snak
 ## Implemented: V2 `rbac_permissions_and_password_tokens`
 `password_tokens` (hashed one-time reset/invite tokens, single use, expiring). Seeds 34 permissions and the default role-permission matrix. Roles/permissions are data, so they can be edited without a code change.
 
+## Implemented (Phase 3, in progress)
+- **V3 `clients_departments_categories`**: `pg_trgm` extension; sequences `client_ref_seq`, `matter_ref_seq`, `conflict_ref_seq` (race-free references such as `CL-2026-00001`); `clients` (type INDIVIDUAL/CORPORATE, status PROSPECT/ACTIVE/INACTIVE/ARCHIVED, trigram index on name for duplicate detection), `client_contacts`, `departments`, `matter_categories` (10 seeded + OTHER).
+- **V4 `matters`**: `matters`, `matter_parties`, `matter_assignments` (partial unique index: exactly one LEAD per matter), `matter_status_history`, `matter_events` (timeline with a `privileged` flag). Adds permissions `LEGAL_NOTES_READ`, `LEGAL_NOTES_WRITE`, `CLIENT_IMPORT` and their default role mappings.
+- **V5 `conflict_checks`**: `conflict_checks`, `conflict_subjects`, `conflict_matches` (matches store references only); `matters.conflict_check_id` foreign key.
+- **V6 `documents`**: `document_categories` (seeded), `retention_policies` (**intentionally empty**: periods are a legal decision), `document_folders` (schema only, no API yet), `documents`, `document_versions` (storage key, SHA-256, size), `document_permissions` (explicit grants), `document_access_log` (append-only: trigger rejects UPDATE). File bytes are never stored in the database.
+
 ## Planned (per phase)
-P3 clients, client_contacts, client_users, conflict_checks, matters, matter_parties, matter_assignments, matter_status_history, documents, document_versions, document_permissions; P4 appointments, hearings, deadlines, tasks, task_assignments, task_comments, notifications; P5 invoices, invoice_items, payments (unique idempotency key), expenses, time_entries; P6 messages, communication_log; P7 consent_records, retention_policies, approval_workflows; plus staff, departments, branches.
+P4 appointments, hearings, deadlines, tasks, task_assignments, task_comments, notifications; P5 invoices, invoice_items, payments (unique idempotency key), expenses, time_entries; P6 messages, communication_log, client_users; P7 consent_records, approval_workflows; plus staff and branches.
 See `ER_DIAGRAM.md`.

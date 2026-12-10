@@ -22,7 +22,11 @@
 - Administrators edit role permissions in **Administration > Roles & permissions** - no code change. Each change is audited with before/after diffs.
 - Endpoints are protected with `@PreAuthorize("hasAuthority('...')")`. Anything not explicitly permitted requires authentication. Frontend guards and hidden menu items are UX only.
 - Safety rails: the Administrator role must keep `USER_MANAGE` and `ROLE_MANAGE`; administrators cannot disable themselves or remove their own Administrator role.
-- **Record-level rules** (assigned matters only, own-client data only, privileged notes, document ACLs) are added with their modules in Phase 3+; the permission codes `MATTER_READ` vs `MATTER_READ_ALL` already encode the distinction. These must be covered by authorization tests before each module is considered done.
+- **Record-level rules (implemented in Phase 3)**: matters are visible only to assigned users (or holders of `MATTER_READ_ALL`); inaccessible records return 404 so their existence is not disclosed. Privileged matter notes need `LEGAL_NOTES_READ`/`LEGAL_NOTES_WRITE` (so an Accountant cannot read them). Documents require `DOCUMENT_READ` plus access to the owning matter; HIGHLY_CONFIDENTIAL documents additionally need the uploader, the lead lawyer or an explicit grant, so even the Managing Partner needs one. Conflict checks are private to their requester unless the viewer holds `CONFLICT_REVIEW`. Client-portal rules arrive in Phase 6.
+
+## Document handling
+
+Files live in a private directory behind the `DocumentStorage` interface (S3-compatible adapter pending a provider decision); keys are server-generated UUIDs and are never returned to clients. Uploads are limited to 25 MB, an extension allow-list and a magic-byte check; the client-supplied content type is ignored. Downloads are attachments with `nosniff`, `no-store` and a sandbox CSP; only PDF/PNG/JPEG may be previewed inline. Every view, download, upload, share and permission change is written to the append-only `document_access_log` and the audit trail. Malware scanning is **not** implemented yet and must be added before production use.
 
 ## Audit trail
 

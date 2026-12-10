@@ -43,3 +43,56 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 | GET | /permissions | USER_READ or ROLE_MANAGE | Permission catalogue |
 | POST | /roles | ROLE_MANAGE | Create custom role |
 | PUT | /roles/{id}/permissions | ROLE_MANAGE | Replace role permissions (audited diff) |
+
+## Clients (Phase 3)
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | /clients?q=&type=&status=&page=&size= | CLIENT_READ | Search (archived hidden unless `status=ARCHIVED`) |
+| GET | /clients/{id} | CLIENT_READ | Detail; lists only the matters the caller may see |
+| POST | /clients?confirmDuplicate=false | CLIENT_WRITE | Create. A suspected duplicate returns **409 `DUPLICATE_SUSPECTED`** with `error.details` candidates; resend with `confirmDuplicate=true` to proceed |
+| PUT | /clients/{id} | CLIENT_WRITE | Update (client type is immutable) |
+| POST | /clients/duplicate-check | CLIENT_WRITE | Check name / ID / registration / email / phone before saving |
+| POST | /clients/{id}/archive, /restore | CLIENT_ARCHIVE | Archive is refused (409) while the client has open matters |
+| GET | /clients/{id}/history | CLIENT_READ | Audit history |
+
+## Matters (Phase 3)
+Record-level rule: read = `MATTER_READ_ALL`, or `MATTER_READ` and assigned; write = `MATTER_WRITE` and assigned; assign = `MATTER_ASSIGN` or lead lawyer. Matters the caller may not see return **404**.
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | /matters?q=&status=&category=&priority=&client=&lead= | MATTER_READ / READ_ALL | Search, filtered by assignment |
+| GET | /matters/{id} | same + assignment | Detail with parties, lawyers, conflict check, access flags |
+| POST | /matters | MATTER_WRITE | Create; creator becomes lead unless `leadUserId` is given (needs MATTER_ASSIGN for others). Optional `conflictCheckId` must be cleared (409 `CONFLICT_NOT_CLEARED`) |
+| PUT | /matters/{id} | MATTER_WRITE + assigned | Update details |
+| POST | /matters/{id}/status | MATTER_WRITE + assigned | `{status, reason}`; invalid transitions 400 `INVALID_TRANSITION`; reason required to close, archive or reopen |
+| PUT | /matters/{id}/lawyers | lead or MATTER_ASSIGN | `{leadUserId, supportingUserIds}` |
+| POST/PUT/DELETE | /matters/{id}/parties[/{partyId}] | MATTER_WRITE + assigned | Parties |
+| GET | /matters/{id}/timeline | read access | Status history and events; privileged entries need `LEGAL_NOTES_READ` |
+| POST | /matters/{id}/events | MATTER_WRITE + assigned | Privileged entries (default) need `LEGAL_NOTES_WRITE` |
+| GET | /matters/{id}/activity | read access | Audit activity |
+| GET | /matters/assignable-lawyers | MATTER_WRITE or ASSIGN | Active users who can be assigned |
+| GET/POST | /matter-categories, /departments | read / SETTINGS_MANAGE, STAFF_WRITE | Reference data |
+
+## Conflict checks (Phase 3)
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| POST | /conflicts/checks | CONFLICT_CHECK | Run a search; returns flagged matches only |
+| GET | /conflicts/checks, /conflicts/checks/{id} | CONFLICT_CHECK (own) / CONFLICT_REVIEW (all) | List / detail |
+| POST | /conflicts/checks/{id}/review | CONFLICT_REVIEW | `{decision: NO_CONFLICT|CONFLICT_EXISTS|NEEDS_ESCALATION, notes}`; notes required unless NO_CONFLICT; one review only |
+
+## Documents (Phase 3)
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | /documents?matterId=&clientId=&q=&includeArchived= | DOCUMENT_READ | Filtered by matter access and confidentiality |
+| GET | /documents/{id} | DOCUMENT_READ + access | Detail with version history |
+| POST | /documents (multipart: file, title, matterId or clientId, categoryId, confidentiality, description) | DOCUMENT_WRITE + matter write | Upload (max 25 MB; allow-listed types; content signature checked) |
+| POST | /documents/{id}/versions (multipart: file, comment) | DOCUMENT_WRITE | New version |
+| PUT | /documents/{id} | DOCUMENT_WRITE | Metadata, confidentiality (uploader/lead only), retention policy |
+| GET | /documents/{id}/download?version= | DOCUMENT_READ + access | Attachment; access logged |
+| GET | /documents/{id}/preview?version= | DOCUMENT_READ + access | Inline for PDF/PNG/JPEG only (415 otherwise) |
+| POST | /documents/{id}/share | DOCUMENT_SHARE | `{shared}`; HIGHLY_CONFIDENTIAL cannot be shared |
+| POST | /documents/{id}/archive | DOCUMENT_WRITE | Archive |
+| PUT | /documents/{id}/permissions | uploader or lead | Explicit grants `{userIds}` |
+| GET | /documents/{id}/access-log | uploader, lead or AUDIT_READ | Who viewed/downloaded what |
+| GET | /document-categories, /retention-policies; POST /retention-policies | read; SETTINGS_MANAGE | Reference data |
+
+Error codes added: `DUPLICATE_SUSPECTED`, `INVALID_TRANSITION`, `REASON_REQUIRED`, `INVALID_ASSIGNEE`, `CONFLICT_NOT_CLEARED`, `NOTES_REQUIRED`, `FILE_TYPE_NOT_ALLOWED`, `FILE_CONTENT_MISMATCH`, `FILE_TOO_LARGE`, `PREVIEW_NOT_SUPPORTED`.

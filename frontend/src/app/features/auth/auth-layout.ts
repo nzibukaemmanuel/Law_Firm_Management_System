@@ -6,7 +6,7 @@ import { Component } from '@angular/core';
   template: `
     <div class="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <aside class="hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
-        <p class="text-sm font-semibold tracking-[0.3em] text-gold">LEXORA</p>
+        <img src="brand/lexora-logo.png" alt="LEXORA Law Firm Management System" class="w-full max-w-md rounded-lg" />
         <div>
           <h1 class="font-serif text-4xl font-semibold leading-tight">Manage with clarity.<br />Practice with confidence.</h1>
           <p class="mt-4 max-w-md text-white/70">A secure workspace for matters, clients, documents and billing - built for the way your firm works.</p>
@@ -15,7 +15,7 @@ import { Component } from '@angular/core';
       </aside>
       <main class="flex items-center justify-center px-6 py-12">
         <div class="w-full max-w-md">
-          <p class="mb-8 text-sm font-semibold tracking-[0.3em] text-gold-dark lg:hidden">LEXORA</p>
+          <img src="brand/lexora-logo.png" alt="LEXORA Law Firm Management System" class="mb-8 w-64 rounded-lg lg:hidden" />
           <ng-content />
         </div>
       </main>

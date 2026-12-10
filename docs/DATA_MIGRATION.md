@@ -1,3 +1,5 @@
 # Data Migration
 Source: Excel files and paper records. Process: review spreadsheets -> map columns -> detect duplicates -> validate -> define import templates -> controlled Excel import (staging tables, dry-run report) -> test in non-production -> reconcile counts/values -> written approval -> production run. Originals are never modified or deleted. Paper scanning/indexing only if in approved scope.
 Status: not started (Phase 3 for clients, Phase 8 for execution). Sample spreadsheets are needed to design mappings.
+## Client import design (Phase 3)
+Planned endpoint `POST /api/v1/clients/import` (permission `CLIENT_IMPORT`): upload an `.xlsx` using a downloadable template, **dry run first** returning per-row errors and suspected duplicates, then commit. Existing clients are never overwritten; suspected duplicates are skipped and reported. Duplicate rules are the same as for manual entry (national ID, registration number, email, phone, name similarity >= 0.8). Status: permission and duplicate engine exist; the import endpoint is **not built yet**.

@@ -1,9 +1,41 @@
 # Authentication and Security
-## In place (Phase 1)
-Stateless API, deny-by-default authorization, 401 for anonymous callers, Argon2id password encoder bean, CORS allow-list from `CORS_ALLOWED_ORIGINS`, HSTS / no-sniff / frame-deny headers, no error detail leakage, correlation ids, append-only audit table, secrets via environment only (`.env` is git-ignored).
 
-## Phase 2
-JWT access tokens (short-lived), rotating refresh tokens stored as hashes with reuse detection, MFA (TOTP) for staff and privileged roles, lockout and rate limiting, RBAC with configurable permissions plus record-level checks (matter assignment, client ownership, document ACLs), audited permission changes.
+## Authentication model (implemented in Phase 2)
+
+| Concern | Implementation |
+|---|---|
+| Passwords | Argon2id (Spring Security `Argon2PasswordEncoder`). Policy: 12-128 chars, upper, lower, digit (`PasswordPolicy`, mirrored in the UI). |
+| Access token | HS256 JWT, 10 min, `sub` = user id only. **Roles/permissions are not read from the token**; they are loaded from the database on every request, so permission changes and account disabling take effect immediately. |
+| Refresh token | 256-bit random, stored only as a SHA-256 hash, delivered as an `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/v1/auth` (set `COOKIE_SECURE=true` behind HTTPS). 7-day lifetime. The browser keeps the access token in memory only - nothing in localStorage/sessionStorage. |
+| Rotation & theft detection | Every refresh issues a new token in the same *family*. Presenting an already-used token revokes the entire family and is audited (`REFRESH_TOKEN_REUSE_DETECTED`). |
+| Lockout | 5 consecutive failures lock the account for 15 min (HTTP 423); counters reset on success or password reset. |
+| Enumeration resistance | Unknown account and wrong password return the same 401; a dummy hash check equalises timing; `forgot-password` always returns 202. |
+| MFA | RFC 6238 TOTP. Seeds are encrypted with AES-256-GCM (`ENCRYPTION_KEY`). Login returns `MFA_REQUIRED` until a valid code is supplied. Administrators can reset a user's MFA. *Policy decision pending: enforce MFA for privileged roles.* |
+| Password reset / invite | One-time tokens (60 min reset, 72 h invite), hashed at rest, single use, invalidate all refresh tokens on completion. |
+| Rate limiting | Per-IP sliding window (default 20/min) on login, refresh, forgot and reset. In-memory: move to Redis before running multiple instances; configure trusted forwarded headers at the proxy. |
+| Sessions | Logout revokes the session family; "sign out everywhere" and password change revoke all of a user's refresh tokens. |
+| Secrets | `JWT_SECRET`, `ENCRYPTION_KEY`, bootstrap admin come from the environment. The app refuses to start without them. No default credentials exist. |
+
+## Authorization (RBAC)
+
+- 34 permission codes (migration V2) grouped by module; 6 system roles with default mappings; custom roles can be created in the UI.
+- Administrators edit role permissions in **Administration > Roles & permissions** - no code change. Each change is audited with before/after diffs.
+- Endpoints are protected with `@PreAuthorize("hasAuthority('...')")`. Anything not explicitly permitted requires authentication. Frontend guards and hidden menu items are UX only.
+- Safety rails: the Administrator role must keep `USER_MANAGE` and `ROLE_MANAGE`; administrators cannot disable themselves or remove their own Administrator role.
+- **Record-level rules** (assigned matters only, own-client data only, privileged notes, document ACLs) are added with their modules in Phase 3+; the permission codes `MATTER_READ` vs `MATTER_READ_ALL` already encode the distinction. These must be covered by authorization tests before each module is considered done.
+
+## Audit trail
+
+`audit_log` is append-only (database trigger blocks UPDATE/DELETE). Audited in Phase 2: login success/failure/lockout/block, refresh-token reuse, logout, password change/reset/request, MFA enable/reset, user create/update/roles/status/invite, role create, role-permission changes, bootstrap admin. Audit rows are written in the same transaction as the change; failure paths use `noRollbackFor` so evidence is kept. Records carry actor, IP, correlation id. Secrets and tokens are never logged.
+
+## Known limitations / to do
+
+- Email delivery is behind `MessageSender`; production has no provider until Phase 4 (non-dev profiles log only that a message was not delivered). Dev profile prints messages including links to the log.
+- MFA enrolment shows the secret and an otpauth URI (no QR image yet).
+- Refresh is single-use: two simultaneous refreshes from different tabs can trip reuse detection. The SPA uses a single-flight refresh per tab.
+- Account recovery for a lost MFA device is by administrator reset only.
+- CSRF protection is disabled because the API is bearer-token based; the only cookie is `SameSite=Strict` and path-scoped to `/auth`. Revisit if cross-site deployments are introduced.
 
 ## Rwanda data protection (Law No. 058/2021)
+
 Designed for data minimisation, purpose limitation, retention policies, access restriction, audit trails and subject-rights workflows. **No automatic compliance is claimed.** Registration, DPO/DPIA duties, hosting location and cross-border transfer must be validated by qualified Rwandan privacy counsel.

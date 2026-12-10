@@ -1,28 +1,54 @@
 # Implementation Progress
 
-## Phase 1 - Project foundation (2026-12-10)
+## Phase 2 - Authentication and access control (branch `phase-2-authentication-access-control`)
+
 **Completed**
-- Backend: Spring Boot 4.2 / Java 21 skeleton, Flyway V1, API envelope, correlation ids, global error handler, deny-by-default security, OpenAPI.
-- Frontend: Angular 22 standalone app, Tailwind v4 brand tokens, ApiService, lazy home route showing live API status.
-- Docker Compose: PostgreSQL 17 + Redis 7.
-- Documentation set.
+- Login/logout, JWT access tokens, rotating refresh tokens in HttpOnly cookies with reuse detection, lockout, rate limiting.
+- Password reset, invite-based onboarding, change password, sign out everywhere.
+- TOTP multi-factor authentication (AES-GCM encrypted seeds); admin MFA reset.
+- RBAC: 34 permissions, 6 system roles with default mappings (migration V2), custom roles, editable permissions without code changes.
+- Backend authorization on every endpoint (`@PreAuthorize`, deny-by-default); permissions evaluated from the database per request.
+- User administration API and UI; role/permission matrix UI; audit of all sensitive operations; first-admin bootstrap from environment.
+- Frontend: login (with MFA step), forgot/reset password, authenticated shell with permission-filtered navigation, account & security page, route guards, refresh-and-retry interceptor.
+
+**Database changes**: `V2__rbac_permissions_and_password_tokens.sql` (table `password_tokens`; 34 permissions; role-permission seed).
+
+**API endpoints**: see `API_DOCUMENTATION.md` (auth, users, roles, permissions).
 
 **Tests executed**
-- Backend `./mvnw test`: 3/3 pass (public info + correlation id; anonymous -> 401; seeded roles + append-only audit log) on a Testcontainers PostgreSQL.
-- Frontend `ng test`: 1/1 pass (envelope unwrapping).
-- Manual: backend health UP, Flyway V1 applied, `/api/v1/docs` 200, Angular dev proxy reaches API.
+- Backend `./mvnw test`: **24/24 pass** - 15 integration tests (Testcontainers PostgreSQL) covering login/cookie flags, generic credential errors, lockout, refresh rotation + reuse revocation, logout, permission-based 403s, immediate effect and audit of permission changes, protected Administrator role, password reset single-use, no account enumeration, MFA enrolment/login/encrypted seed, disabled-user token rejection, self-lockout guards, invite activation, validation envelope; plus unit tests for RFC 6238 vectors, rate limiter, password policy.
+- Frontend `ng test`: **13/13 pass** (auth service, interceptor refresh-and-retry, guards). `ng build` succeeds.
+- Manual live run against PostgreSQL: bootstrap admin, login, invite, activation, lawyer 403 on admin API, cookie refresh, audit rows written.
 
-**Not yet done / outstanding**
-- Object storage (S3-compatible) - choose provider before Phase 3.
-- GitHub Actions CI, Ionic mobile project, requirements IDs in REQUIREMENTS.md.
+**Security acceptance tests (from the brief)**
+| Test | Status |
+|---|---|
+| Permission changes are audited | Passing |
+| Unauthorized endpoint access blocked on the backend | Passing (users/roles) |
+| Lawyer cannot access an unauthorized matter | Pending - needs matters (Phase 3) |
+| Client cannot access another client's records | Pending (Phase 3/6) |
+| Accountant cannot access privileged legal notes | Pending (Phase 3) |
+| Receptionist cannot modify financial records | Pending (Phase 5) |
+| Unauthorized document downloads blocked | Pending (Phase 3) |
+| No duplicate payments | Pending (Phase 5) |
+| Reports respect permissions | Pending (Phase 7) |
+| Backup restore verified | Pending (Phase 8) |
 
-**Known issues / environment notes**
-- Dev machine already runs Apache on :8080 and PostgreSQL on :5432, so Lexora uses 8081 / 5433 / 6380.
+**Known limitations**: no email provider yet (dev logs messages); MFA not yet enforced by policy for privileged roles; no QR image for MFA; rate limiter is in-memory; access-token revocation relies on the 10-minute lifetime plus per-request user status/permission lookup.
 
 **Decisions required**
-1. Approved requirements document (to trace REQ IDs).
-2. S3-compatible storage provider and hosting region.
-3. Mobile Money providers, banks, currency and tax rules (before Phase 5).
-4. Whether leave management is in scope.
+1. Enforce MFA for Managing Partner and Administrator (and which other roles)?
+2. Email provider for production (SMTP vs API) and sender domain - needed for Phase 4 notifications.
+3. Access-token/refresh lifetimes and lockout thresholds - currently 10 min / 7 days / 5 attempts / 15 min.
+4. Carried over: approved requirements document, object-storage provider and hosting region, Mobile Money/bank/tax rules, leave-management scope.
 
-**Next: Phase 2** - authentication, JWT + refresh rotation, MFA, RBAC and permission seed, user/role admin, audited changes, login screen and route guards.
+**Local setup changes**: new required environment variables `JWT_SECRET`, `ENCRYPTION_KEY`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (see `.env.example`). Start the API with the `dev` profile to print invite/reset links to the log.
+
+**Next: Phase 3** - dashboard shell, client management, conflict checking, matters with record-level access (assigned lawyers), status history, documents with private storage.
+
+---
+
+## Phase 1 - Project foundation (2026-12-10)
+**Completed**: Spring Boot 4.2 / Java 21 skeleton, Flyway V1, API envelope, correlation ids, global error handler, deny-by-default security, OpenAPI; Angular 22 standalone app with Tailwind brand tokens; Docker Compose (PostgreSQL 17, Redis 7); documentation set.
+**Tests**: backend 3/3, frontend 1/1 at the time.
+**Environment notes**: dev machine already runs Apache on :8080 and PostgreSQL on :5432, so Lexora uses API 8081 / PostgreSQL 5433 / Redis 6380.

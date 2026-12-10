@@ -33,7 +33,7 @@ public class FileValidator {
     public Validated validate(MultipartFile file) {
         if (file == null || file.isEmpty()) throw ApiException.badRequest("FILE_REQUIRED", "A file is required");
         if (file.getSize() > MAX_BYTES) {
-            throw new ApiException(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE",
+            throw new ApiException(org.springframework.http.HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE",
                     "Files may be at most 25 MB");
         }
         String filename = cleanName(file.getOriginalFilename());

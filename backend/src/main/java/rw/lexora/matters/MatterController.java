@@ -19,8 +19,15 @@ import rw.lexora.matters.MatterDtos.*;
 public class MatterController {
     private static final String READ = "hasAnyAuthority('MATTER_READ','MATTER_READ_ALL')";
     private final MatterService service;
+    private final MatterTimelineService timelineService;
+    private final MatterPartyService partyService;
+    private final MatterReferenceService referenceService;
 
-    public MatterController(MatterService service) {
+    public MatterController(MatterService service, MatterTimelineService timelineService,
+                            MatterReferenceService referenceService, MatterPartyService partyService) {
+        this.partyService = partyService;
+        this.timelineService = timelineService;
+        this.referenceService = referenceService;
         this.service = service;
     }
 
@@ -34,7 +41,7 @@ public class MatterController {
                                                            @RequestParam(required = false) String lead,
                                                            @RequestParam(defaultValue = "0") int page,
                                                            @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(PageResponse.of(service.search(q, status, category, priority, client, lead, page, size)));
+        return ApiResponse.ok(PageResponse.of(service.search(new MatterSearchCriteria(q, status, category, priority, client, lead), page, size)));
     }
 
     @GetMapping("/matters/assignable-lawyers")
@@ -78,65 +85,65 @@ public class MatterController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('MATTER_WRITE')")
     public ApiResponse<PartyDto> addParty(@PathVariable UUID id, @Valid @RequestBody PartyRequest req) {
-        return ApiResponse.ok(service.addParty(id, req));
+        return ApiResponse.ok(partyService.add(id, req));
     }
 
     @PutMapping("/matters/{id}/parties/{partyId}")
     @PreAuthorize("hasAuthority('MATTER_WRITE')")
     public ApiResponse<PartyDto> updateParty(@PathVariable UUID id, @PathVariable UUID partyId,
                                              @Valid @RequestBody PartyRequest req) {
-        return ApiResponse.ok(service.updateParty(id, partyId, req));
+        return ApiResponse.ok(partyService.update(id, partyId, req));
     }
 
     @DeleteMapping("/matters/{id}/parties/{partyId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('MATTER_WRITE')")
     public void removeParty(@PathVariable UUID id, @PathVariable UUID partyId) {
-        service.removeParty(id, partyId);
+        partyService.remove(id, partyId);
     }
 
     @GetMapping("/matters/{id}/timeline")
     @PreAuthorize(READ)
     public ApiResponse<List<TimelineEntry>> timeline(@PathVariable UUID id) {
-        return ApiResponse.ok(service.timeline(id));
+        return ApiResponse.ok(timelineService.timeline(id));
     }
 
     @PostMapping("/matters/{id}/events")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('MATTER_WRITE')")
     public ApiResponse<TimelineEntry> addEvent(@PathVariable UUID id, @Valid @RequestBody EventRequest req) {
-        return ApiResponse.ok(service.addEvent(id, req));
+        return ApiResponse.ok(timelineService.addEvent(id, req));
     }
 
     @GetMapping("/matters/{id}/activity")
     @PreAuthorize(READ)
     public ApiResponse<List<ActivityEntry>> activity(@PathVariable UUID id) {
-        return ApiResponse.ok(service.activity(id));
+        return ApiResponse.ok(timelineService.activity(id));
     }
 
     @GetMapping("/matter-categories")
     @PreAuthorize("hasAnyAuthority('MATTER_READ','MATTER_READ_ALL','MATTER_WRITE','SETTINGS_MANAGE')")
     public ApiResponse<List<CategoryDto>> categories() {
-        return ApiResponse.ok(service.categories());
+        return ApiResponse.ok(referenceService.categories());
     }
 
     @PostMapping("/matter-categories")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('SETTINGS_MANAGE')")
     public ApiResponse<CategoryDto> addCategory(@Valid @RequestBody NameRequest req) {
-        return ApiResponse.ok(service.addCategory(req));
+        return ApiResponse.ok(referenceService.addCategory(req));
     }
 
     @GetMapping("/departments")
     @PreAuthorize("hasAnyAuthority('STAFF_READ','MATTER_WRITE','STAFF_WRITE')")
     public ApiResponse<List<DepartmentDto>> departments() {
-        return ApiResponse.ok(service.departments());
+        return ApiResponse.ok(referenceService.departments());
     }
 
     @PostMapping("/departments")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('STAFF_WRITE')")
     public ApiResponse<DepartmentDto> addDepartment(@Valid @RequestBody NameRequest req) {
-        return ApiResponse.ok(service.addDepartment(req));
+        return ApiResponse.ok(referenceService.addDepartment(req));
     }
 }

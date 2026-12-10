@@ -38,6 +38,10 @@ public final class MatterDtos {
                                       @Size(max = 200) String court, @Size(max = 200) String jurisdiction,
                                       @Size(max = 80) String caseNumber) {}
 
+    /** Optional list filters; null or blank means "no filter". */
+    public record MatterSearchCriteria(String q, String status, String category, String priority, String client,
+                                       String lead) {}
+
     public record StatusChangeRequest(@NotNull MatterStatus status, @Size(max = 500) String reason) {}
 
     public record LawyersRequest(@NotNull UUID leadUserId, List<UUID> supportingUserIds) {}

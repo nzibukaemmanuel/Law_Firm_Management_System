@@ -1,0 +1,10 @@
+.env
+node_modules/
+target/
+dist/
+.angular/
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml

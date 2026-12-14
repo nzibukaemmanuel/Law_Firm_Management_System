@@ -39,7 +39,18 @@ public final class AuthDtos {
         }
     }
 
-    public record AuthResponse(String accessToken, long expiresIn, UserSummary user) {}
+    /** {@code refreshToken} is filled in only for the mobile app, which cannot use the browser's HttpOnly cookie. */
+    public record AuthResponse(String accessToken, long expiresIn, UserSummary user, String refreshToken) {
+        public AuthResponse(String accessToken, long expiresIn, UserSummary user) {
+            this(accessToken, expiresIn, user, null);
+        }
+
+        public AuthResponse withRefreshToken(String token) {
+            return new AuthResponse(accessToken, expiresIn, user, token);
+        }
+    }
+
+    public record RefreshRequest(@Size(max = 200) String refreshToken) {}
 
     /** Service result: the body for the client and the raw refresh token destined for an HttpOnly cookie. */
     public record LoginResult(AuthResponse body, String refreshToken) {}

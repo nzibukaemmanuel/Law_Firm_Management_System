@@ -17,6 +17,8 @@ import rw.lexora.identity.security.SecurityProperties;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     static final String COOKIE = "lexora_rt";
+    /** Sent by the mobile app. In this mode the refresh token travels in the body and the cookie is never used. */
+    static final String CLIENT_HEADER = "X-Lexora-Client";
 
     private final AuthService auth;
     private final SecurityProperties props;
@@ -29,25 +31,32 @@ public class AuthController {
     @PostMapping("/login")
     public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http,
                                            HttpServletResponse res) {
-        return respond(auth.login(req, info(http)), res);
+        return respond(auth.login(req, info(http)), res, isMobile(http));
     }
 
     @PostMapping("/refresh")
-    public ApiResponse<AuthResponse> refresh(@CookieValue(name = COOKIE, required = false) String token,
+    public ApiResponse<AuthResponse> refresh(@CookieValue(name = COOKIE, required = false) String cookieToken,
+                                             @RequestBody(required = false) @Valid RefreshRequest body,
                                              HttpServletRequest http, HttpServletResponse res) {
+        boolean mobile = isMobile(http);
+        // One source only: a mobile request never falls back to the cookie, and a browser request ignores the body.
+        String token = mobile ? (body == null ? null : body.refreshToken()) : cookieToken;
         try {
-            return respond(auth.refresh(token, info(http)), res);
+            return respond(auth.refresh(token, info(http)), res, mobile);
         } catch (RuntimeException e) {
-            clearCookie(res);
+            if (!mobile) clearCookie(res);
             throw e;
         }
     }
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logout(@CookieValue(name = COOKIE, required = false) String token, HttpServletResponse res) {
-        auth.logout(token);
-        clearCookie(res);
+    public void logout(@CookieValue(name = COOKIE, required = false) String cookieToken,
+                       @RequestBody(required = false) @Valid RefreshRequest body, HttpServletRequest http,
+                       HttpServletResponse res) {
+        boolean mobile = isMobile(http);
+        auth.logout(mobile ? (body == null ? null : body.refreshToken()) : cookieToken);
+        if (!mobile) clearCookie(res);
     }
 
     @PostMapping("/logout-all")
@@ -91,9 +100,14 @@ public class AuthController {
         return ApiResponse.ok(auth.enableMfa(CurrentUser.require().id(), req.code()));
     }
 
-    private ApiResponse<AuthResponse> respond(LoginResult r, HttpServletResponse res) {
+    private ApiResponse<AuthResponse> respond(LoginResult r, HttpServletResponse res, boolean mobile) {
+        if (mobile) return ApiResponse.ok(r.body().withRefreshToken(r.refreshToken()));
         res.addHeader(HttpHeaders.SET_COOKIE, cookie(r.refreshToken(), Duration.ofDays(props.refreshTtlDays())).toString());
         return ApiResponse.ok(r.body());
+    }
+
+    private static boolean isMobile(HttpServletRequest r) {
+        return "mobile".equals(r.getHeader(CLIENT_HEADER));
     }
 
     private void clearCookie(HttpServletResponse res) {

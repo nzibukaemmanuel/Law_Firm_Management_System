@@ -49,3 +49,8 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Notification text and reminder emails are deliberately generic ("A task was assigned to you"); no matter name, client or note content is stored in them. The recipient opens the record, where access rules apply.
 - Notifications can only be read or marked by their owner.
 - Scheduled reminders run every 15 minutes in the application process, once per item (events within 24 hours; tasks due by tomorrow or overdue, firm time zone Africa/Kigali). If more than one application instance is run, add a distributed lock before enabling the job on all of them.
+
+## Billing (Phase 5)
+- Financial separation: lawyers can read invoices of their own matters and log their own time but cannot create invoices or record payments; accountants can bill and record payments but have no access to privileged notes; receptionists have no billing access; the managing partner can read everything and change nothing financial.
+- Payments are append-only (trigger), idempotent on a client key, and applied under a row lock; every invoice, void and payment action is written to the audit log.
+- Money is stored as integers; the server computes subtotals, tax and balances.

@@ -7,6 +7,8 @@ export interface Dashboard {
   workload?: { userId: string; name: string; leadMatters: number; supportingMatters: number }[];
   conflictsAwaitingReview?: number;
   recentActivity: { type: string; title: string; reference: string; matterId: string; at: string }[];
+  myTasks?: { open: number; overdue: number; dueThisWeek: number };
+  upcoming?: { id: string; eventType: string; title: string; matterReference?: string; startsAt: string }[];
 }
 
 export interface ClientSummary { id: string; reference: string; type: 'INDIVIDUAL' | 'CORPORATE'; status: string; displayName: string; email?: string; phone?: string; city?: string; createdAt: string; }
@@ -56,3 +58,30 @@ export const STATUS_BADGE: Record<string, string> = {
   ACTIVE: 'lx-badge-ok', NEW: 'lx-badge-neutral', UNDER_REVIEW: 'lx-badge-neutral', PENDING: 'lx-badge-neutral', ON_HOLD: 'lx-badge-neutral',
   CLOSED: 'lx-badge-neutral', ARCHIVED: 'lx-badge-neutral', PROSPECT: 'lx-badge-neutral', INACTIVE: 'lx-badge-neutral',
 };
+
+export const EVENT_TYPES = ['APPOINTMENT', 'HEARING', 'DEADLINE', 'MEETING'];
+export interface CalendarEvent {
+  id: string; eventType: string; title: string; description?: string; matterId?: string; matterReference?: string;
+  startsAt: string; endsAt?: string; location?: string; court?: string; status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  rescheduleCount: number; statusReason?: string; attendees: { id: string; name: string }[]; canEdit: boolean;
+}
+export interface TaskItem {
+  id: string; title: string; description?: string; matterId?: string; matterReference?: string; assigneeId: string; assigneeName: string;
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'; status: 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'; dueDate?: string; overdue: boolean;
+  createdByName: string; canEdit: boolean; canChangeStatus: boolean;
+}
+export interface TaskComment { id: string; authorName: string; body: string; createdAt: string; }
+export interface TaskDetail { task: TaskItem; comments: TaskComment[]; }
+export interface NotificationItem { id: string; kind: string; title: string; link?: string; read: boolean; createdAt: string; }
+export interface Inbox { unread: number; items: NotificationItem[]; }
+
+/** Value for a datetime-local input from an ISO instant (local time). */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+/** ISO instant from a datetime-local value, or null when empty. */
+export function fromLocalInput(v: string | null | undefined): string | null {
+  return v ? new Date(v).toISOString() : null;
+}

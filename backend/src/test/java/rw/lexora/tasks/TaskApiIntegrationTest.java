@@ -1,0 +1,100 @@
+package rw.lexora.tasks;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import rw.lexora.identity.domain.User;
+import rw.lexora.support.ApiTestBase;
+
+class TaskApiIntegrationTest extends ApiTestBase {
+    private String name() { return "Tsk" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    private MvcResult create(String token, String assignee, String matterId, String due) throws Exception {
+        return mvc.perform(as(post("/api/v1/tasks"), token).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'title':'Draft pleading','assigneeId':'%s',%s'dueDate':%s}".formatted(assignee,
+                        matterId == null ? "" : "'matterId':'" + matterId + "',", due == null ? "null" : "'" + due + "'"))))
+                .andReturn();
+    }
+
+    @Test
+    void assigneeSeesTaskChangesStatusAndCreatorIsNotified() throws Exception {
+        User creator = user("LAWYER");
+        User assignee = user("LAWYER");
+        String ct = token(creator);
+        String matter = createMatter(ct, createClient(ct, name(), "Tk"), "Task matter");
+        mvc.perform(as(put("/api/v1/matters/" + matter + "/lawyers"), ct).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'leadUserId':'%s','supportingUserIds':['%s']}".formatted(creator.getId(), assignee.getId()))))
+                .andExpect(status().isOk());
+        MvcResult r = create(ct, assignee.getId().toString(), matter, LocalDate.now().plusDays(3).toString());
+        Assertions.assertEquals(201, r.getResponse().getStatus());
+        String id = read(r, "$.data.id");
+
+        String at = token(assignee);
+        mvc.perform(as(get("/api/v1/tasks?scope=mine"), at)).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(as(get("/api/v1/notifications"), at)).andExpect(jsonPath("$.data.items[0].kind").value("TASK_ASSIGNED"));
+        mvc.perform(as(post("/api/v1/tasks/" + id + "/status"), at).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'status':'DONE'}"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DONE")).andExpect(jsonPath("$.data.completedAt").exists())
+;
+        mvc.perform(as(get("/api/v1/notifications"), ct)).andExpect(jsonPath("$.data.items[0].kind").value("TASK_STATUS"));
+    }
+
+    @Test
+    void assigneeOfAPersonalTaskCanChangeStatusButNotRewriteIt() throws Exception {
+        User creator = user("LAWYER");
+        User assignee = user("LAWYER");
+        String id = read(create(token(creator), assignee.getId().toString(), null, null), "$.data.id");
+        String at = token(assignee);
+        mvc.perform(as(put("/api/v1/tasks/" + id), at).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'title':'Hijack','assigneeId':'%s'}".formatted(assignee.getId())))).andExpect(status().isForbidden());
+        mvc.perform(as(post("/api/v1/tasks/" + id + "/status"), at).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'status':'IN_PROGRESS'}"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.canEdit").value(false));
+    }
+
+    @Test
+    void commentsAreVisibleToThoseWhoCanSeeTheTask() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String id = read(create(t, me.getId().toString(), null, null), "$.data.id");
+        mvc.perform(as(post("/api/v1/tasks/" + id + "/comments"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'body':'Started'}"))).andExpect(status().isCreated());
+        mvc.perform(as(get("/api/v1/tasks/" + id), t)).andExpect(jsonPath("$.data.comments.length()").value(1));
+        mvc.perform(as(get("/api/v1/tasks/" + id), token(user("LAWYER")))).andExpect(status().isNotFound());
+        mvc.perform(as(post("/api/v1/tasks/" + id + "/comments"), token(user("LAWYER")))
+                .contentType(MediaType.APPLICATION_JSON).content(json("{'body':'Snoop'}"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void cannotAssignToSomeoneWhoCannotSeeTheMatterOrHasNoTaskAccess() throws Exception {
+        User owner = user("LAWYER");
+        String t = token(owner);
+        String matter = createMatter(t, createClient(t, name(), "Scope"), "Scope matter");
+        Assertions.assertEquals("INVALID_ASSIGNEE", read(create(t, user("LAWYER").getId().toString(), matter, null), "$.error.code"));
+        Assertions.assertEquals("INVALID_ASSIGNEE", read(create(t, user("ACCOUNTANT").getId().toString(), null, null), "$.error.code"));
+        Assertions.assertEquals(404, create(token(user("LAWYER")), owner.getId().toString(), matter, null).getResponse().getStatus());
+    }
+
+    @Test
+    void overdueFilterAndFlag() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        create(t, me.getId().toString(), null, LocalDate.now().minusDays(5).toString());
+        create(t, me.getId().toString(), null, LocalDate.now().plusDays(5).toString());
+        mvc.perform(as(get("/api/v1/tasks?overdue=true"), t)).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].overdue").value(true));
+        mvc.perform(as(get("/api/v1/tasks?scope=mine"), t)).andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
+    void receptionistHasNoTasksAndAnonymousIsRejected() throws Exception {
+        mvc.perform(as(get("/api/v1/tasks"), token(user("RECEPTIONIST")))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/tasks")).andExpect(status().isUnauthorized());
+    }
+}

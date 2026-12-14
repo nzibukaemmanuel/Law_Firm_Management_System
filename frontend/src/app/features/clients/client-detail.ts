@@ -7,10 +7,11 @@ import { ClientDetail, HistoryEntry, pretty, STATUS_BADGE } from '../../core/leg
 import { Modal } from '../../core/ui/modal';
 import { ClientForm } from './client-form';
 import { ClientComms } from './client-comms';
+import { ClientPrivacy } from './client-privacy';
 
 @Component({
   selector: 'lx-client-detail',
-  imports: [RouterLink, DatePipe, ClientForm, Modal, ClientComms],
+  imports: [RouterLink, DatePipe, ClientForm, Modal, ClientComms, ClientPrivacy],
   template: `
     <section class="mx-auto max-w-5xl">
       <a routerLink="/clients" class="text-sm text-navy/60 hover:text-navy">&larr; All clients</a>
@@ -75,6 +76,7 @@ import { ClientComms } from './client-comms';
         </div>
 
         <lx-client-comms [clientId]="c.id" />
+        <lx-client-privacy [clientId]="c.id" />
 
         @if (editing()) { <lx-client-form [client]="c" (closed)="editing.set(false)" (saved)="onSaved($event)" /> }
         @if (confirmArchive()) {

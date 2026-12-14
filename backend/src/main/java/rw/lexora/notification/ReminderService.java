@@ -20,16 +20,20 @@ import rw.lexora.matters.MatterService;
 @Service
 public class ReminderService {
     private static final Logger log = LoggerFactory.getLogger(ReminderService.class);
+    private static final String SMS_TEXT = "Lexora: you have an upcoming item. Sign in to view it.";
     private static final String BODY = "You have an upcoming item in Lexora. Sign in to view the details.";
 
     private final JdbcTemplate jdbc;
     private final NotificationService notifications;
     private final MessageSender sender;
+    private final SmsSender sms;
 
-    public ReminderService(JdbcTemplate jdbc, NotificationService notifications, MessageSender sender) {
+    public ReminderService(JdbcTemplate jdbc, NotificationService notifications, MessageSender sender,
+                           SmsSender sms) {
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.sender = sender;
+        this.sms = sms;
     }
 
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT15M")
@@ -76,8 +80,9 @@ public class ReminderService {
 
     private void remind(UUID userId, String kind, String title, String link) {
         notifications.create(userId, kind, title, link);
-        jdbc.query("select email from users where id = ? and status = 'ACTIVE'", rs -> {
+        jdbc.query("select email, phone from users where id = ? and status = 'ACTIVE'", rs -> {
             sender.send(rs.getString(1), "Lexora reminder", BODY);
+            if (rs.getString(2) != null) sms.send(rs.getString(2), SMS_TEXT);
         }, userId);
     }
 }

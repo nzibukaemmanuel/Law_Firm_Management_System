@@ -25,3 +25,5 @@ See `ER_DIAGRAM.md`.
 - V14: `users.mfa_last_step` (highest accepted TOTP step, replay protection).
 
 - V15: `document_versions.scan_status`, `scanned_at`, `scan_signature`.
+
+- V16: `leave_types`, `leave_requests`; permissions LEAVE_REQUEST (all staff roles) and LEAVE_APPROVE (Administrator, Managing Partner).

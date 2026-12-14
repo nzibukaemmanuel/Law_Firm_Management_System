@@ -214,3 +214,6 @@ Clients can send documents (held until staff accept them) and request appointmen
 
 ## Phase 13 - Re-scan and quarantine (2026-12-14)
 - Hourly re-scan of stored files, quarantine of infected versions, administrator screen with release-by-reason. Verified by an integration test with a stand-in scanner and a frontend spec; not yet run against real ClamAV on a stack.
+
+## Phase 15 - Leave management (2026-12-14)
+- Leave requests, balances and approval (backend + web screen "Leave"); notifications to approvers and requesters. Not done: mobile screen, public holidays, carry-over, leave on the team calendar, an admin screen for allowances (API only).

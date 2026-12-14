@@ -222,3 +222,15 @@ Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff wh
 | POST | /document-quarantine/{versionId}/release | Body `{reason}` (required) |
 
 Downloading or previewing a quarantined version returns 423 `FILE_QUARANTINED`.
+
+## Leave
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /leave/types | LEAVE_REQUEST | Leave types with yearly working-day allowances |
+| PUT | /leave/types/{code} | SETTINGS_MANAGE | `{annualDays,active}`; null days = not limited |
+| GET | /leave/balance?year= | LEAVE_REQUEST | Per type: entitlement, used, pending, remaining |
+| GET | /leave/requests/mine | LEAVE_REQUEST | |
+| POST | /leave/requests | LEAVE_REQUEST | `{type,startDate,endDate,reason?}` -> 201. 400 INSUFFICIENT_BALANCE / SPANS_YEARS / NO_WORKING_DAYS; 409 LEAVE_OVERLAP |
+| POST | /leave/requests/{id}/cancel | LEAVE_REQUEST | Own pending request, or approved leave not yet started |
+| GET | /leave/requests?status= | LEAVE_APPROVE | Everyone's requests |
+| POST | /leave/requests/{id}/approve \| reject | LEAVE_APPROVE | Body `{note}`; a note is required to reject. Nobody decides their own request (403 OWN_REQUEST) |

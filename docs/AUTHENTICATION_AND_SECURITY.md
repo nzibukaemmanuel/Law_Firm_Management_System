@@ -98,3 +98,9 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 ## Development accounts and user deletion (Phase 14)
 - `DevUserSeeder` (off by default; `lexora.dev-seed.enabled=true`) creates one account per staff role (`*@lexora.example`) with random passwords written to the git-ignored `dev-credentials.txt`. It refuses to start under the `prod` profile. There are no fixed passwords anywhere.
 - `DELETE /api/v1/users/{id}` (USER_MANAGE) permanently removes an account that appears in no other record. Otherwise 409 `USER_HAS_HISTORY` (disable it instead). You cannot delete yourself or the last active administrator. Audited as `USER_DELETED`.
+
+## Administrator access (V17)
+- The Administrator role holds every permission except PORTAL_ACCESS (client portal accounts only), so an administrator can open every area. New permissions added later must be granted to the role in their own migration.
+- Record-level rules still apply on purpose: a HIGHLY_CONFIDENTIAL document needs the uploader, the matter's lead lawyer or an explicit grant, and changing a matter needs an assignment to it. Reading all matters and clients is allowed.
+- An administrator must still enrol in MFA first; until then the account sees only the Account page.
+- Every administrator action is audited. Because the role can now read client records, the firm should restrict it to the people who need it.

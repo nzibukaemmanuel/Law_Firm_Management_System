@@ -84,3 +84,7 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Refresh tokens rotate; reuse of an old token revokes the whole family (same as the web).
 - The app refuses sign-in for client accounts and for privileged users who still have to enrol in MFA (enrolment is done on the web).
 - CORS: the app's origins (`https://localhost` on Android, `capacitor://localhost` on iOS) must be listed in `CORS_ALLOWED_ORIGINS`.
+
+## MFA hardening (Phase 12)
+- Replay protection: the TOTP time step of each accepted code is stored (`users.mfa_last_step`, claimed with one atomic UPDATE). A code for that step or an earlier one is refused, so an observed code cannot be reused. Consequence: the code used to confirm enrolment cannot also be used to sign in; wait for the next code.
+- The set-up screen draws a QR code in the browser (the `qrcode` package); the secret is not sent to any external QR service. The text key stays as a fallback.

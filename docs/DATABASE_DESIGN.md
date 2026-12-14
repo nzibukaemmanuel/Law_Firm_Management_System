@@ -21,3 +21,5 @@ V11: `matters.conflict_override_reason` and `conflict_override_by` (set only whe
 V12: `mfa_recovery_codes` (user, SHA-256 hash, used_at).
 V13: `portal_uploads` (staging for client files: private storage key, hash, PENDING/ACCEPTED/REJECTED, link to the document created on acceptance), `appointment_requests` (preferred time, topic, PENDING/CONFIRMED/DECLINED, link to the calendar event).
 See `ER_DIAGRAM.md`.
+
+- V14: `users.mfa_last_step` (highest accepted TOTP step, replay protection).

@@ -27,8 +27,8 @@ Items under "Still open" need an answer from the firm before work starts.
 
 ## Implementation order
 
-1. Invoice number format
-2. Mandatory conflict check with partner override
+1. Invoice number format (done)
+2. Mandatory conflict check with partner override (done)
 3. Real email and SMS senders
 4. TOTP MFA (staff, then portal)
 5. Portal uploads and appointment requests

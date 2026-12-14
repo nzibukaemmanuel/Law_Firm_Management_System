@@ -61,7 +61,7 @@ Record-level rule: read = `MATTER_READ_ALL`, or `MATTER_READ` and assigned; writ
 |---|---|---|---|
 | GET | /matters?q=&status=&category=&priority=&client=&lead= | MATTER_READ / READ_ALL | Search, filtered by assignment |
 | GET | /matters/{id} | same + assignment | Detail with parties, lawyers, conflict check, access flags |
-| POST | /matters | MATTER_WRITE | Create; creator becomes lead unless `leadUserId` is given (needs MATTER_ASSIGN for others). Optional `conflictCheckId` must be cleared (409 `CONFLICT_NOT_CLEARED`) |
+| POST | /matters | MATTER_WRITE | Create; creator becomes lead unless `leadUserId` is given (needs MATTER_ASSIGN for others). A cleared `conflictCheckId` is required (400 `CONFLICT_CHECK_REQUIRED`; 409 `CONFLICT_NOT_CLEARED` if not cleared). A user with CONFLICT_REVIEW may instead send `conflictOverrideReason`; it is stored on the matter and audited as `MATTER_CONFLICT_OVERRIDDEN` |
 | PUT | /matters/{id} | MATTER_WRITE + assigned | Update details |
 | POST | /matters/{id}/status | MATTER_WRITE + assigned | `{status, reason}`; invalid transitions 400 `INVALID_TRANSITION`; reason required to close, archive or reopen |
 | PUT | /matters/{id}/lawyers | lead or MATTER_ASSIGN | `{leadUserId, supportingUserIds}` |

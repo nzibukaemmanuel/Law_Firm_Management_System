@@ -184,3 +184,11 @@
 **Completed**: Spring Boot 4.2 / Java 21 skeleton, Flyway V1, API envelope, correlation ids, global error handler, deny-by-default security, OpenAPI; Angular 22 standalone app with Tailwind brand tokens; Docker Compose (PostgreSQL 17, Redis 7); documentation set.
 **Tests**: backend 3/3, frontend 1/1 at the time.
 **Environment notes**: dev machine already runs Apache on :8080 and PostgreSQL on :5432, so Lexora uses API 8081 / PostgreSQL 5433 / Redis 6380.
+
+---
+
+## Phase 9 - Decisions applied (in progress, 2026-12-14)
+Decisions are in `DECISIONS.md`.
+**Done**: invoice numbers `LEX-YYYY-NNNN`; conflict check required to open a matter, partner override with a reason (migration V11, audited). Found while testing: no role could override, because Managing Partner lacked `MATTER_WRITE`; it was granted (editing still needs assignment to the matter).
+**Tests**: backend 110/110, frontend 35/35, `ng build` succeeds.
+**Not yet done**: email/SMS senders, MFA, portal uploads and appointment requests, staff mobile app.

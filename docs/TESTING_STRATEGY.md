@@ -33,3 +33,8 @@ Lawyer cannot open an unassigned matter - passing. Accountant cannot read privil
 
 ## Virus scanning
 `ClamAvScannerTest` checks the clamd INSTREAM framing, chunking, the FOUND and ERROR replies and an unreachable scanner against a stand-in server, plus the production refusal to start without a scanner. `VirusScanIntegrationTest` uses a stub scanner to prove that staff uploads, new versions and client uploads are all scanned, that nothing is stored for an infected file, that the audit record survives, and that a scanner outage refuses the upload. The real scanner was exercised by hand against the production stack with the EICAR test file (blocked, signature Eicar-Test-Signature, audited) and with the scanner stopped (503). That manual check is not part of CI.
+
+## Mobile (Phase 11)
+- Backend: `MobileAuthIntegrationTest` (6 tests) covers header-driven token delivery, cookie-ignoring, rotation, reuse and the CORS preflight.
+- Mobile: 28 unit tests (auth service, interceptor, calendar/task/time helpers, screens). Run with `cd mobile && npx ng test --watch=false`. CI job "Mobile".
+- The app's real calls were also run once against a production-profile stack (20 checks). Native builds and device runs were not done.

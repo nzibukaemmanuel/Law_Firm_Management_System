@@ -14,8 +14,8 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 | GET | /system/info | Product/API info |
 | GET | /actuator/health | Liveness/readiness |
 | POST | /auth/login | `{email,password,mfaCode?}` (`mfaCode` is the 6-digit code or a recovery code) -> `{accessToken,expiresIn,user}` + refresh cookie. `user.mfaSetupRequired` is true for a privileged user who has not enrolled |
-| POST | /auth/refresh | Rotate refresh cookie -> new access token |
-| POST | /auth/logout | Revoke the session, clear cookie (204) |
+| POST | /auth/refresh | Rotate refresh cookie -> new access token. With header `X-Lexora-Client: mobile` the token is read from the body `{refreshToken}` instead and the new one is returned in the body |
+| POST | /auth/logout | Revoke the session, clear cookie (204). Mobile: body `{refreshToken}` |
 | POST | /auth/forgot-password | `{email}` -> always 202 |
 | POST | /auth/reset-password | `{token,newPassword}` (also activates invited accounts) (204) |
 
@@ -213,3 +213,24 @@ Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff wh
 | GET | /portal-requests/appointments?status= | Default PENDING |
 | POST | /portal-requests/appointments/{id}/confirm | `{startsAt?, durationMinutes?, location?, responseNote?, attendeeIds?}`. Creates an APPOINTMENT calendar event |
 | POST | /portal-requests/appointments/{id}/decline | `{reason}` |
+
+## Quarantine (SETTINGS_MANAGE)
+| Method | Path | Notes |
+|---|---|---|
+| GET | /document-quarantine | Quarantined versions: versionId, documentId, title, versionNo, filename, signature, quarantinedAt |
+| POST | /document-quarantine/rescan | Scan the next batch now -> `{scanned,quarantined,failed}` |
+| POST | /document-quarantine/{versionId}/release | Body `{reason}` (required) |
+
+Downloading or previewing a quarantined version returns 423 `FILE_QUARANTINED`.
+
+## Leave
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /leave/types | LEAVE_REQUEST | Leave types with yearly working-day allowances |
+| PUT | /leave/types/{code} | SETTINGS_MANAGE | `{annualDays,active}`; null days = not limited |
+| GET | /leave/balance?year= | LEAVE_REQUEST | Per type: entitlement, used, pending, remaining |
+| GET | /leave/requests/mine | LEAVE_REQUEST | |
+| POST | /leave/requests | LEAVE_REQUEST | `{type,startDate,endDate,reason?}` -> 201. 400 INSUFFICIENT_BALANCE / SPANS_YEARS / NO_WORKING_DAYS; 409 LEAVE_OVERLAP |
+| POST | /leave/requests/{id}/cancel | LEAVE_REQUEST | Own pending request, or approved leave not yet started |
+| GET | /leave/requests?status= | LEAVE_APPROVE | Everyone's requests |
+| POST | /leave/requests/{id}/approve \| reject | LEAVE_APPROVE | Body `{note}`; a note is required to reject. Nobody decides their own request (403 OWN_REQUEST) |

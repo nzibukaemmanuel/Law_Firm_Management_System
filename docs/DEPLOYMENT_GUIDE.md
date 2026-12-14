@@ -59,3 +59,9 @@ Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets 
 ## Virus scanning
 
 The production stack runs ClamAV (`clamav` service, internal network only) and the backend refuses to start without it (`ANTIVIRUS_HOST=clamav` is set in `docker-compose.prod.yml`). Plan for about 1.5 GB of memory for the scanner. The first start downloads the signature database and the backend waits until the scanner is healthy; signatures are kept in the `clamav-db` volume and refreshed automatically, which needs outbound internet access from that container. If the scanner is down, uploads fail with 503 until it is back. To check it by hand, upload the standard EICAR test file: it must be refused with `FILE_INFECTED`. Do not keep the EICAR file on a machine with desktop antivirus, which will quarantine it.
+
+## Staff mobile app
+1. Set `CORS_ALLOWED_ORIGINS` in `.env.prod` to include the web URL plus `https://localhost,capacitor://localhost`, then recreate the backend.
+2. In `mobile/src/environments/environment.prod.ts` set `apiBase` to the firm's HTTPS API URL (plain HTTP is not supported).
+3. `cd mobile && npm ci && npm run build && npx cap add android` (and/or `ios`), then `npx cap sync` and build with Android Studio / Xcode.
+4. Not yet done: store signing, push notifications and an installable build have not been produced or tested on a device. See `mobile/README.md`.

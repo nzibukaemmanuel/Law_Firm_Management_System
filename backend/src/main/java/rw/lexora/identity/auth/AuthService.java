@@ -36,12 +36,13 @@ public class AuthService {
     private final TotpService totp;
     private final MfaPolicy mfaPolicy;
     private final MfaRecoveryService recovery;
+    private final TotpReplayGuard replayGuard;
     private final String dummyHash;
 
     public AuthService(UserRepository users, RefreshTokenRepository refreshTokens, PasswordTokenService passwordTokens,
                        PasswordEncoder encoder, JwtService jwt, SecurityProperties props, AuditService audit,
                        CryptoService crypto, TotpService totp, MfaPolicy mfaPolicy,
-                       MfaRecoveryService recovery) {
+                       MfaRecoveryService recovery, TotpReplayGuard replayGuard) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.passwordTokens = passwordTokens;
@@ -52,6 +53,7 @@ public class AuthService {
         this.crypto = crypto;
         this.totp = totp;
         this.mfaPolicy = mfaPolicy;
+        this.replayGuard = replayGuard;
         this.recovery = recovery;
         this.dummyHash = encoder.encode("lexora-timing-equaliser");
     }
@@ -86,7 +88,7 @@ public class AuthService {
             }
             String code = req.mfaCode().trim();
             boolean ok = code.matches("\\d{6}")
-                    ? totp.verify(crypto.decrypt(user.getMfaSecretEncrypted()), code)
+                    ? verifyOnce(user, code)
                     : recovery.consume(user.getId(), code);
             if (ok && !code.matches("\\d{6}")) {
                 audit.write(user.getId(), email, "MFA_RECOVERY_CODE_USED", "USER", user.getId().toString(), "SUCCESS", null);
@@ -183,12 +185,18 @@ public class AuthService {
         return new MfaSetupResponse(secret, totp.otpauthUri("Lexora", user.getEmail(), secret));
     }
 
+    /** A valid code, accepted only if its time step has not been used before. */
+    private boolean verifyOnce(User user, String code) {
+        var step = totp.matchingStep(crypto.decrypt(user.getMfaSecretEncrypted()), code, Instant.now());
+        return step.isPresent() && replayGuard.claim(user.getId(), step.getAsLong());
+    }
+
     public MfaEnabledResponse enableMfa(UUID userId, String code) {
         User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         if (user.getMfaSecretEncrypted() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "MFA_NOT_SET_UP", "Start MFA set-up first");
         }
-        if (!totp.verify(crypto.decrypt(user.getMfaSecretEncrypted()), code.trim())) {
+        if (!verifyOnce(user, code.trim())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MFA_CODE", "Invalid authentication code");
         }
         user.setMfaEnabled(true);

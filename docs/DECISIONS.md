@@ -34,4 +34,9 @@ Added later: virus scanning with ClamAV (not a firm decision, a security control
 3. Real email and SMS senders (done; needs the firm's SMTP and Africa's Talking accounts)
 4. TOTP MFA (done for staff roles that must use it; portal users can opt in)
 5. Portal uploads and appointment requests (done; portal MFA is the opt-in from step 4)
-6. Staff mobile app
+6. Staff mobile app (first version built in Phase 11; see IMPLEMENTATION_PROGRESS)
+
+## Leave management (Phase 15) - assumptions to confirm
+- Working days are Monday to Friday; **public holidays are not subtracted yet**.
+- Starting allowances (editable by an administrator via the API): annual 18, maternity 70, paternity 4, compassionate 5 working days per year; sick and unpaid not limited. These figures are placeholders and must be confirmed against Rwandan labour law and the firm's policy.
+- Approvers are Administrator and Managing Partner. A request stays inside one calendar year. No carry-over of unused days.

@@ -1,6 +1,6 @@
 # Implementation Progress
 
-## Phase 3 - Core legal operations (branch `phase-3-core-legal-operations`) - IN PROGRESS
+## Phase 3 - Core legal operations - COMPLETE (parts 1 and 2)
 
 **Completed (backend, tested)**
 - Clients: individual/corporate, contacts, duplicate detection (pg_trgm + exact identifiers) with confirm-to-override, archive/restore rules, history.
@@ -10,14 +10,16 @@
 - Migrations V3-V6; new permissions `LEGAL_NOTES_READ`, `LEGAL_NOTES_WRITE`, `CLIENT_IMPORT`.
 - Brand logo added to the sign-in screens.
 
-**Not done yet (do not treat Phase 3 as complete)**
-- Dashboard backend and UI (needs real aggregates; hearings/tasks/finance widgets wait for later phases).
-- Excel client import endpoint (design in `DATA_MIGRATION.md`).
-- Frontend screens for clients, conflict checks, matters, documents.
+**Added in part 2**
+- Dashboard API (`GET /dashboard`) with role-scoped sections and real aggregates; hearings/tasks/finance widgets arrive with their phases.
+- Excel client import (template, dry run, duplicate skipping, 1000-row/5 MB limits).
+- Frontend: dashboard with SVG charts, clients (list, detail, form, import), conflict checks, matters (list, form, detail tabs), documents.
+
+**Known gaps (not blocking Phase 4)**
 - Document folders API, malware scanning, S3-compatible adapter, client-portal sharing (Phase 6).
 - Conflict check is optional when opening a matter; making it mandatory is a firm-policy decision.
 
-**Tests executed**: backend `./mvnw test` **57/57 pass** (24 from Phase 2 + 33 new: clients 8, matters 9, conflicts 6, documents 10). Frontend `ng test` 13/13 pass and `ng build` succeeds with the logo.
+**Tests executed**: backend `./mvnw test` **66/66 pass** (57 + dashboard 4 + import 5). Frontend `ng test` **21/21 pass**, `ng build` succeeds. Screens were built against the real API contracts but have not yet been walked through in a browser by a person.
 
 **Security acceptance tests (update)**: lawyer cannot access an unauthorized matter - Passing; accountant cannot access privileged notes - Passing; unauthorized document downloads blocked - Passing. Others unchanged.
 

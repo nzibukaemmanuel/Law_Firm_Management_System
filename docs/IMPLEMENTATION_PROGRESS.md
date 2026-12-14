@@ -1,5 +1,27 @@
 # Implementation Progress
 
+## Phase 5 - Billing and payments - COMPLETE (branch `phase-5-billing-payments`)
+
+**Completed**
+- Migration V8: invoices, items, time entries, expenses, append-only payments.
+- Time entries (own time on assigned matters), expenses, invoices (draft, issue with sequential number, void with reason), payments with idempotency key, row-locked balance check, overpayment rejection, DB-level immutability.
+- Billing summary (outstanding, overdue, collected this month).
+- Frontend: Billing page with invoice detail, payment, new invoice, time and expense dialogs.
+
+**Tests executed**: backend `./mvnw test` **89/89 pass** (82 + 7 billing). Frontend `ng test` **29/29 pass**, `ng build` succeeds. Not walked through in a browser by a person.
+
+**Known gaps**
+- Tax: rate is typed per invoice; Rwanda VAT/withholding rules and EBM/e-invoicing integration are not implemented pending the firm and accountant.
+- No payment reversal or credit notes (a wrong payment needs a correcting process to be designed), no PDF invoice output, no email sending, no client portal payment.
+- No trust/client-money accounting (should be designed with the firm's accountant and the Bar rules).
+- Single currency (RWF); no mobile-money provider integration, so payments are recorded manually.
+- Invoice numbers come from a database sequence, so a rolled-back issue can leave a gap.
+- Financial reports beyond the summary (Phase 7) are not built.
+
+**Decisions required**: VAT/withholding tax rules and invoice template; whether EBM receipts are required; payment methods and Mobile Money provider; invoice number format; handling of client trust money; credit-note and refund policy.
+
+---
+
 ## Phase 4 - Calendar, tasks and notifications - COMPLETE (branch `phase-4-calendar-tasks-notifications`)
 
 **Completed**

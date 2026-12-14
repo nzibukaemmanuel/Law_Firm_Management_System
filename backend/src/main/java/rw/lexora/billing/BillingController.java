@@ -1,0 +1,94 @@
+package rw.lexora.billing;
+
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import rw.lexora.billing.BillingDtos.*;
+import rw.lexora.common.api.ApiResponse;
+
+@RestController
+@RequestMapping("/api/v1/billing")
+public class BillingController {
+    private final InvoiceService invoices;
+    private final TimeExpenseService entries;
+
+    public BillingController(InvoiceService invoices, TimeExpenseService entries) {
+        this.invoices = invoices;
+        this.entries = entries;
+    }
+
+    @PostMapping("/time-entries")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('MATTER_WRITE')")
+    public ApiResponse<TimeEntry> logTime(@Valid @RequestBody TimeEntryRequest req) {
+        return ApiResponse.ok(entries.logTime(req));
+    }
+
+    @GetMapping("/time-entries")
+    @PreAuthorize("hasAnyAuthority('MATTER_WRITE','BILLING_READ')")
+    public ApiResponse<List<TimeEntry>> time(@RequestParam(required = false) UUID matterId,
+                                             @RequestParam(defaultValue = "false") boolean unbilled) {
+        return ApiResponse.ok(entries.listTime(matterId, unbilled));
+    }
+
+    @PostMapping("/expenses")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('EXPENSE_WRITE')")
+    public ApiResponse<Expense> addExpense(@Valid @RequestBody ExpenseRequest req) {
+        return ApiResponse.ok(entries.addExpense(req));
+    }
+
+    @GetMapping("/expenses")
+    @PreAuthorize("hasAuthority('BILLING_READ')")
+    public ApiResponse<List<Expense>> expenses(@RequestParam(required = false) UUID matterId,
+                                               @RequestParam(defaultValue = "false") boolean unbilled) {
+        return ApiResponse.ok(entries.listExpenses(matterId, unbilled));
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyAuthority('REPORT_FINANCE','BILLING_WRITE')")
+    public ApiResponse<Summary> summary() {
+        return ApiResponse.ok(invoices.summary());
+    }
+
+    @GetMapping("/invoices")
+    @PreAuthorize("hasAuthority('BILLING_READ')")
+    public ApiResponse<List<InvoiceSummary>> list(@RequestParam(required = false) String status,
+                                                  @RequestParam(required = false) UUID matterId) {
+        return ApiResponse.ok(invoices.list(status == null ? null : status.toUpperCase(), matterId));
+    }
+
+    @GetMapping("/invoices/{id}")
+    @PreAuthorize("hasAuthority('BILLING_READ')")
+    public ApiResponse<InvoiceDetail> get(@PathVariable UUID id) {
+        return ApiResponse.ok(invoices.get(id));
+    }
+
+    @PostMapping("/invoices")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('BILLING_WRITE')")
+    public ApiResponse<InvoiceDetail> create(@Valid @RequestBody InvoiceRequest req) {
+        return ApiResponse.ok(invoices.create(req));
+    }
+
+    @PostMapping("/invoices/{id}/issue")
+    @PreAuthorize("hasAuthority('BILLING_WRITE')")
+    public ApiResponse<InvoiceDetail> issue(@PathVariable UUID id) {
+        return ApiResponse.ok(invoices.issue(id));
+    }
+
+    @PostMapping("/invoices/{id}/void")
+    @PreAuthorize("hasAuthority('BILLING_WRITE')")
+    public ApiResponse<InvoiceDetail> voidIt(@PathVariable UUID id, @Valid @RequestBody VoidRequest req) {
+        return ApiResponse.ok(invoices.voidInvoice(id, req));
+    }
+
+    @PostMapping("/invoices/{id}/payments")
+    @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
+    public ApiResponse<InvoiceDetail> pay(@PathVariable UUID id, @Valid @RequestBody PaymentRequest req) {
+        return ApiResponse.ok(invoices.recordPayment(id, req));
+    }
+}

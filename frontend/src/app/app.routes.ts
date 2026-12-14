@@ -27,6 +27,7 @@ export const routes: Routes = [
       { path: 'matters/:id', ...perm('MATTER_READ', 'MATTER_READ_ALL'), loadComponent: () => import('./features/matters/matter-detail').then((m) => m.MatterDetailPage) },
 
       { path: 'calendar', ...perm('CALENDAR_READ'), loadComponent: () => import('./features/calendar/calendar-page').then((m) => m.CalendarPage) },
+      { path: 'billing', ...perm('BILLING_READ'), loadComponent: () => import('./features/billing/billing-page').then((m) => m.BillingPage) },
       { path: 'tasks', ...perm('TASK_READ'), loadComponent: () => import('./features/tasks/tasks-page').then((m) => m.TasksPage) },
       { path: 'documents', ...perm('DOCUMENT_READ'), loadComponent: () => import('./features/documents/documents-page').then((m) => m.DocumentsPage) },
 

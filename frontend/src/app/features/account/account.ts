@@ -3,7 +3,7 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Va
 import { Router } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { MfaSetup } from '../../core/models';
+import { MfaEnabled, MfaSetup } from '../../core/models';
 import { PASSWORD_HINT, passwordPolicy } from '../auth/password-rules';
 
 const differs = (g: AbstractControl): ValidationErrors | null =>
@@ -34,7 +34,18 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
 
       <div class="lx-card">
         <h2 class="text-lg font-semibold">Multi-factor authentication</h2>
-        @if (user()?.mfaEnabled) {
+        @if (user()?.mfaSetupRequired) {
+          <p class="mt-3 rounded-lg bg-warning/10 p-3 text-sm" role="alert">Your role requires multi-factor authentication. Set it up now to continue using Lexora.</p>
+        }
+        @if (recoveryCodes().length) {
+          <div class="mt-3 rounded-lg border border-navy/15 p-3 text-sm">
+            <p class="font-medium">Save these recovery codes now</p>
+            <p class="mt-1 text-navy/70">Each works once if you lose your authenticator. They are shown only this time.</p>
+            <ul class="mt-2 grid grid-cols-2 gap-1 font-mono tracking-wider">@for (c of recoveryCodes(); track c) { <li>{{ c }}</li> }</ul>
+            <button class="lx-btn-ghost mt-3" type="button" (click)="recoveryCodes.set([])">I have saved them</button>
+          </div>
+        }
+        @if (user()?.mfaEnabled && !recoveryCodes().length) {
           <p class="mt-3 text-sm"><span class="lx-badge-ok">Enabled</span> Your account requires an authenticator code at sign-in.</p>
         } @else if (!setup()) {
           <p class="mt-3 text-sm text-navy/70">Add a second step to protect confidential client information. Works with any authenticator app.</p>
@@ -76,6 +87,7 @@ export class Account {
   protected readonly pwError = signal<string | null>(null);
   protected readonly mfaError = signal<string | null>(null);
   protected readonly setup = signal<MfaSetup | null>(null);
+  protected readonly recoveryCodes = signal<string[]>([]);
 
   protected readonly pwForm = this.fb.group(
     { currentPassword: ['', Validators.required], newPassword: ['', [Validators.required, passwordPolicy]] },
@@ -105,8 +117,8 @@ export class Account {
     if (this.mfaForm.invalid) { this.mfaForm.markAllAsTouched(); return; }
     this.busy.set(true);
     this.mfaError.set(null);
-    this.api.post('/auth/mfa/enable', this.mfaForm.getRawValue()).subscribe({
-      next: () => this.auth.reloadProfile().subscribe(() => { this.setup.set(null); this.busy.set(false); }),
+    this.api.post<MfaEnabled>('/auth/mfa/enable', this.mfaForm.getRawValue()).subscribe({
+      next: (r) => this.auth.reloadProfile().subscribe(() => { this.recoveryCodes.set(r.recoveryCodes); this.setup.set(null); this.busy.set(false); }),
       error: (e) => { this.busy.set(false); this.mfaError.set(errorMessage(e)); },
     });
   }

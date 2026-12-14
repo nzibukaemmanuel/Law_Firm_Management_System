@@ -34,7 +34,7 @@ Files live in a private directory behind the `DocumentStorage` interface (S3-com
 
 ## Known limitations / to do
 
-- Email delivery is behind `MessageSender`; production has no provider until Phase 4 (non-dev profiles log only that a message was not delivered). Dev profile prints messages including links to the log.
+- Email delivery is behind `MessageSender`; production has no email provider yet (Phase 4 reminders and notifications use it, so they stay in-app until a provider is chosen) (non-dev profiles log only that a message was not delivered). Dev profile prints messages including links to the log.
 - MFA enrolment shows the secret and an otpauth URI (no QR image yet).
 - Refresh is single-use: two simultaneous refreshes from different tabs can trip reuse detection. The SPA uses a single-flight refresh per tab.
 - Account recovery for a lost MFA device is by administrator reset only.
@@ -43,3 +43,9 @@ Files live in a private directory behind the `DocumentStorage` interface (S3-com
 ## Rwanda data protection (Law No. 058/2021)
 
 Designed for data minimisation, purpose limitation, retention policies, access restriction, audit trails and subject-rights workflows. **No automatic compliance is claimed.** Registration, DPO/DPIA duties, hosting location and cross-border transfer must be validated by qualified Rwandan privacy counsel.
+
+## Calendar, tasks and notifications (Phase 4)
+- Calendar events and tasks follow the matter's record-level rule: not visible means 404. Attendees and assignees must themselves be able to see the matter, so scheduling cannot be used to leak a matter's existence.
+- Notification text and reminder emails are deliberately generic ("A task was assigned to you"); no matter name, client or note content is stored in them. The recipient opens the record, where access rules apply.
+- Notifications can only be read or marked by their owner.
+- Scheduled reminders run every 15 minutes in the application process, once per item (events within 24 hours; tasks due by tomorrow or overdue, firm time zone Africa/Kigali). If more than one application instance is run, add a distributed lock before enabling the job on all of them.

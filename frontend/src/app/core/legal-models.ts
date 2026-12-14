@@ -85,3 +85,24 @@ export function toLocalInput(iso: string): string {
 export function fromLocalInput(v: string | null | undefined): string | null {
   return v ? new Date(v).toISOString() : null;
 }
+
+export const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'MOBILE_MONEY', 'CARD', 'CHEQUE'];
+export interface InvoiceSummary {
+  id: string; invoiceNumber?: string; matterId: string; matterReference: string; clientName: string;
+  status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'VOID'; total: number; paidAmount: number; balance: number;
+  issuedOn?: string; dueDate?: string; overdue: boolean;
+}
+export interface InvoiceItem { lineNo: number; description: string; quantity: number; unitAmount: number; amount: number; }
+export interface PaymentItem { id: string; amount: number; method: string; reference?: string; paidOn: string; recordedBy: string; }
+export interface InvoiceDetail {
+  summary: InvoiceSummary; taxRate: number; subtotal: number; taxAmount: number; notes?: string; voidReason?: string;
+  items: InvoiceItem[]; payments: PaymentItem[]; canIssue: boolean; canVoid: boolean; canRecordPayment: boolean;
+}
+export interface TimeEntryItem { id: string; matterId: string; matterReference: string; userName: string; workDate: string; hours: number; hourlyRate: number; amount: number; billable: boolean; description: string; invoiceId?: string; }
+export interface ExpenseItem { id: string; matterId?: string; matterReference?: string; incurredOn: string; amount: number; description: string; billable: boolean; invoiceId?: string; }
+export interface BillingSummary { outstanding: number; overdue: number; collectedThisMonth: number; draftCount: number; issuedCount: number; }
+
+/** Whole Rwandan francs, e.g. "RWF 118,000". */
+export function rwf(n: number | null | undefined): string {
+  return 'RWF ' + new Intl.NumberFormat('en-US').format(n ?? 0);
+}

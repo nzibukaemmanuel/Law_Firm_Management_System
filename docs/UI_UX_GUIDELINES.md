@@ -12,3 +12,6 @@ Charts are horizontal SVG bars in a single brand hue (Slate Blue), one chart per
 
 ## Screens (Phase 3)
 Dashboard, Clients (list, detail, create/edit, Excel import), Conflict checks, Matters (list, create, detail with overview, parties, lawyers, timeline, documents, activity tabs) and Documents. Duplicate warnings list the matching clients and require an explicit "Save anyway".
+
+## Calendar, tasks and notifications (Phase 4)
+Calendar is a month list grouped by day (accessible, works on small screens) with type filter and an event dialog for rescheduling, cancelling and completing; reasons are mandatory for reschedule/cancel. Tasks are a filterable table (assigned to me, created by me, everything visible, overdue only) with a detail dialog for status and comments. The header bell shows the unread count, refreshes every minute and marks items read on click. The dashboard shows "My tasks" and "Next 7 days".

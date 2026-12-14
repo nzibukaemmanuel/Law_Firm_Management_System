@@ -45,6 +45,23 @@ See `.env.prod.example`. The API also reads `STORAGE_LOCAL_PATH`, `COOKIE_SECURE
 ## Local development
 `docker-compose.yml` starts only PostgreSQL (host port 5433) and Redis (6380). Run the API with `./mvnw spring-boot:run` (profile `dev`) and the web app with `npx ng serve`.
 
+Spring does not read `.env`. For a local run, create the git-ignored file `backend/config/application.yml` (Spring loads it when the API is started from the `backend` folder) with at least:
+
+```yaml
+lexora:
+  security:
+    jwt-secret: "<at least 32 random bytes>"
+    encryption-key: "<base64 of 32 random bytes>"
+  bootstrap:            # first administrator, created only when the database has no users
+    admin-email: "..."
+    admin-password: "..."
+  dev-seed:             # optional, development only: one test account per role, random passwords
+    enabled: true
+    credentials-file: ../dev-credentials-local.txt
+```
+
+Without the two security values the API refuses to start ("JWT_SECRET must be set"). Never enable `dev-seed` in production; it refuses to run under the `prod` profile. Database settings can be overridden with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`; do not hard-code passwords in `application.yml`.
+
 ## Email and SMS
 
 Both are optional and switched on by configuration in `.env.prod`:

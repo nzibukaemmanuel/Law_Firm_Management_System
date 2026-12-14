@@ -107,3 +107,36 @@ Error codes added: `DUPLICATE_SUSPECTED`, `INVALID_TRANSITION`, `REASON_REQUIRED
 |---|---|---|---|
 | GET | /clients/import-template | CLIENT_IMPORT | Downloads the `.xlsx` template |
 | POST | /clients/import (multipart: `file`, `dryRun` default **true**) | CLIENT_IMPORT | `.xlsx` only, max 5 MB and 1000 rows, exact headers required, formulas are never evaluated. Returns `{dryRun,total,imported,duplicates,errors,rows[{row,outcome,displayName,reference,message}]}`; outcomes `IMPORTED`, `WOULD_IMPORT`, `DUPLICATE`, `ERROR`. Suspected duplicates are skipped, existing clients are never overwritten. |
+
+## Calendar (Phase 4)
+Visibility: creator, attendees, anyone who can read the linked matter, or `MATTER_READ_ALL`. Not visible = 404. Hearings and deadlines require a matter; every attendee must be an active staff user who can see that matter (`INVALID_ATTENDEE`). Only `SCHEDULED` events can be changed (`INVALID_TRANSITION` otherwise).
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /calendar/events?from=&to=&type=&matterId= | CALENDAR_READ | Default next 30 days; range limited to one year (`INVALID_RANGE`); max 500 |
+| GET | /calendar/events/{id} | CALENDAR_READ + visible | `canEdit` tells the UI whether to show actions |
+| POST | /calendar/events | CALENDAR_WRITE (+ matter write when linked) | `eventType` APPOINTMENT, HEARING, DEADLINE, MEETING; notifies attendees |
+| PUT | /calendar/events/{id} | creator or matter writer | Title, notes, location, court, attendees |
+| POST | /calendar/events/{id}/reschedule | same | `{startsAt, endsAt?, reason}`; reason required; counts reschedules; resets the reminder |
+| POST | /calendar/events/{id}/cancel | same | `{reason}` required |
+| POST | /calendar/events/{id}/complete | same | |
+
+## Tasks (Phase 4)
+Visibility: assignee, creator, or anyone who can read the linked matter (needs `TASK_READ`). The assignee must hold `TASK_READ` and, for matter tasks, be assigned to the matter or hold `MATTER_READ_ALL` (`INVALID_ASSIGNEE`). A task cannot be moved to another matter.
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /tasks?scope=mine\|created\|all&status=&matterId=&overdue= | TASK_READ | `overdue` uses the firm time zone (Africa/Kigali) |
+| GET | /tasks/{id} | TASK_READ + visible | Task with comments |
+| POST | /tasks | TASK_WRITE (+ matter write when linked) | Notifies the assignee |
+| PUT | /tasks/{id} | creator or matter writer | Re-assigning notifies the new assignee |
+| POST | /tasks/{id}/status | assignee, creator or matter writer | OPEN, IN_PROGRESS, DONE, CANCELLED; DONE stamps `completedAt`; creator is notified |
+| POST | /tasks/{id}/comments | anyone who can see the task | |
+
+## Notifications (Phase 4)
+Only the caller's own notifications are ever returned; marking someone else's is a silent no-op.
+| Method | Path | Notes |
+|---|---|---|
+| GET | /notifications?unreadOnly= | `{unread, items[]}` (latest 50) |
+| POST | /notifications/{id}/read | |
+| POST | /notifications/read-all | |
+
+Dashboard additions: `myTasks {open, overdue, dueThisWeek}` (needs `TASK_READ`) and `upcoming[]` (next 7 days, needs `CALENDAR_READ`, same visibility as the calendar).

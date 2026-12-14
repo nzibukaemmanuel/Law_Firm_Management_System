@@ -1,0 +1,223 @@
+package rw.lexora.tasks;
+
+import java.sql.Date;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import rw.lexora.audit.AuditService;
+import rw.lexora.common.api.ApiException;
+import rw.lexora.identity.security.CurrentUser;
+import rw.lexora.matters.MatterAccessService;
+import rw.lexora.matters.MatterService;
+import rw.lexora.notification.NotificationService;
+import rw.lexora.tasks.TaskDtos.*;
+
+/**
+ * Tasks with assignment and comments.
+ * Visibility (needs TASK_READ): the assignee, the creator, or anyone who can read the linked matter.
+ * Editing the task itself: TASK_WRITE and the creator or someone who can write the matter.
+ * The assignee can always change the status of, and comment on, their own task.
+ */
+@Service
+@Transactional
+public class TaskService {
+    static final Set<String> STATUSES = Set.of("OPEN", "IN_PROGRESS", "DONE", "CANCELLED");
+    static final Set<String> PRIORITIES = Set.of("LOW", "NORMAL", "HIGH", "URGENT");
+
+    private final JdbcTemplate jdbc;
+    private final MatterAccessService matters;
+    private final NotificationService notifications;
+    private final AuditService audit;
+
+    public TaskService(JdbcTemplate jdbc, MatterAccessService matters, NotificationService notifications,
+                       AuditService audit) {
+        this.jdbc = jdbc;
+        this.matters = matters;
+        this.notifications = notifications;
+        this.audit = audit;
+    }
+
+    private record Row(UUID id, UUID matterId, UUID assigneeId, UUID createdBy, String status) {}
+
+    @Transactional(readOnly = true)
+    public List<Task> list(String scope, String status, UUID matterId, boolean overdueOnly) {
+        UUID me = CurrentUser.require().id();
+        boolean all = CurrentUser.has("MATTER_READ_ALL");
+        boolean matterRead = CurrentUser.has("MATTER_READ");
+        String mode = scope == null ? "mine" : scope.toLowerCase();
+        LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
+        List<UUID> ids = jdbc.query("""
+                select t.id from tasks t
+                where (?::text is null or t.status = ?) and (?::uuid is null or t.matter_id = ?::uuid)
+                  and (? = false or (t.due_date < ? and t.status in ('OPEN','IN_PROGRESS')))
+                  and (case ? when 'mine' then t.assignee_id = ? when 'created' then t.created_by = ? else
+                       (t.assignee_id = ? or t.created_by = ? or (t.matter_id is not null and
+                          (? = true or (? = true and exists (select 1 from matter_assignments a
+                                         where a.matter_id = t.matter_id and a.user_id = ?))))) end)
+                order by (t.status in ('DONE','CANCELLED')), t.due_date nulls last, t.created_at desc limit 300
+                """, (rs, i) -> rs.getObject(1, UUID.class), status, status, matterId, matterId, overdueOnly,
+                Date.valueOf(today), mode, me, me, me, me, all, matterRead, me);
+        return ids.stream().map(this::load).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TaskDetail get(UUID id) {
+        requireVisible(id);
+        return new TaskDetail(load(id), comments(id));
+    }
+
+    public Task create(TaskRequest req) {
+        String priority = req.priority() == null ? "NORMAL" : req.priority().toUpperCase();
+        if (!PRIORITIES.contains(priority)) throw ApiException.badRequest("INVALID_PRIORITY", "Unknown priority");
+        if (req.matterId() != null) matters.requireWritable(req.matterId());
+        requireAssignee(req.assigneeId(), req.matterId());
+        UUID id = jdbc.queryForObject("""
+                insert into tasks (title, description, matter_id, assignee_id, priority, due_date, created_by)
+                values (?, ?, ?, ?, ?, ?, ?) returning id
+                """, UUID.class, req.title().trim(), req.description(), req.matterId(), req.assigneeId(), priority,
+                req.dueDate() == null ? null : Date.valueOf(req.dueDate()), CurrentUser.require().id());
+        notifications.notifyUser(req.assigneeId(), "TASK_ASSIGNED", "A task was assigned to you", "/tasks");
+        audit.record("TASK_CREATED", "TASK", id.toString(), Map.of("priority", priority));
+        return load(id);
+    }
+
+    public Task update(UUID id, TaskRequest req) {
+        Row r = requireVisible(id);
+        if (!canEdit(r)) throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You may not edit this task");
+        if (req.matterId() != null && !req.matterId().equals(r.matterId())
+                || req.matterId() == null && r.matterId() != null) {
+            throw ApiException.badRequest("MATTER_LOCKED", "A task cannot be moved to another matter");
+        }
+        String priority = req.priority() == null ? "NORMAL" : req.priority().toUpperCase();
+        if (!PRIORITIES.contains(priority)) throw ApiException.badRequest("INVALID_PRIORITY", "Unknown priority");
+        requireAssignee(req.assigneeId(), r.matterId());
+        jdbc.update("""
+                update tasks set title = ?, description = ?, assignee_id = ?, priority = ?, due_date = ?,
+                    reminder_sent_at = case when due_date is distinct from ? then null else reminder_sent_at end,
+                    updated_at = now() where id = ?
+                """, req.title().trim(), req.description(), req.assigneeId(), priority,
+                req.dueDate() == null ? null : Date.valueOf(req.dueDate()),
+                req.dueDate() == null ? null : Date.valueOf(req.dueDate()), id);
+        if (!req.assigneeId().equals(r.assigneeId())) {
+            notifications.notifyUser(req.assigneeId(), "TASK_ASSIGNED", "A task was assigned to you", "/tasks");
+        }
+        audit.record("TASK_UPDATED", "TASK", id.toString(), null);
+        return load(id);
+    }
+
+    public Task changeStatus(UUID id, StatusRequest req) {
+        Row r = requireVisible(id);
+        String status = req.status().toUpperCase();
+        if (!STATUSES.contains(status)) throw ApiException.badRequest("INVALID_STATUS", "Unknown status");
+        if (!canChangeStatus(r)) throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You may not change this task");
+        jdbc.update("""
+                update tasks set status = ?, completed_at = case when ? = 'DONE' then now() else null end,
+                    updated_at = now() where id = ?
+                """, status, status, id);
+        if (!r.createdBy().equals(CurrentUser.require().id())) {
+            notifications.notifyUser(r.createdBy(), "TASK_STATUS", "A task you created is now "
+                    + status.toLowerCase().replace('_', ' '), "/tasks");
+        }
+        audit.record("TASK_STATUS_CHANGED", "TASK", id.toString(), Map.of("status", status));
+        return load(id);
+    }
+
+    public Comment comment(UUID id, CommentRequest req) {
+        Row r = requireVisible(id);
+        UUID me = CurrentUser.require().id();
+        UUID cid = jdbc.queryForObject(
+                "insert into task_comments (task_id, author_id, body) values (?, ?, ?) returning id",
+                UUID.class, id, me, req.body().trim());
+        notifications.notifyUser(r.assigneeId(), "TASK_COMMENT", "New comment on a task", "/tasks");
+        notifications.notifyUser(r.createdBy(), "TASK_COMMENT", "New comment on a task", "/tasks");
+        return comments(id).stream().filter(c -> c.id().equals(cid)).findFirst().orElseThrow();
+    }
+
+    // ---- helpers -----------------------------------------------------------------------------------------
+
+    private void requireAssignee(UUID userId, UUID matterId) {
+        Boolean ok = jdbc.queryForObject("""
+                select exists (select 1 from users u
+                  join user_roles ur on ur.user_id = u.id join role_permissions rp on rp.role_id = ur.role_id
+                  join permissions p on p.id = rp.permission_id
+                  where u.id = ? and u.status = 'ACTIVE' and p.code = 'TASK_READ')
+                """, Boolean.class, userId);
+        boolean sees = matterId == null || Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (select 1 from matter_assignments where matter_id = ? and user_id = ?)
+                    or exists (select 1 from user_roles ur join role_permissions rp on rp.role_id = ur.role_id
+                               join permissions p on p.id = rp.permission_id
+                               where ur.user_id = ? and p.code = 'MATTER_READ_ALL')
+                """, Boolean.class, matterId, userId, userId));
+        if (!Boolean.TRUE.equals(ok) || !sees) {
+            throw ApiException.badRequest("INVALID_ASSIGNEE", "This person cannot be assigned the task");
+        }
+    }
+
+    private Row row(UUID id) {
+        List<Row> rows = jdbc.query("select id, matter_id, assignee_id, created_by, status from tasks where id = ?",
+                (rs, i) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5)), id);
+        if (rows.isEmpty()) throw ApiException.notFound("Task");
+        return rows.get(0);
+    }
+
+    private boolean visible(Row r) {
+        UUID me = CurrentUser.require().id();
+        return r.assigneeId().equals(me) || r.createdBy().equals(me)
+                || r.matterId() != null && matters.canRead(r.matterId());
+    }
+
+    private Row requireVisible(UUID id) {
+        Row r = row(id);
+        if (!CurrentUser.has("TASK_READ") || !visible(r)) throw ApiException.notFound("Task");
+        return r;
+    }
+
+    private boolean canEdit(Row r) {
+        if (!CurrentUser.has("TASK_WRITE")) return false;
+        return r.createdBy().equals(CurrentUser.require().id())
+                || r.matterId() != null && matters.canWrite(r.matterId());
+    }
+
+    private boolean canChangeStatus(Row r) {
+        return r.assigneeId().equals(CurrentUser.require().id()) || canEdit(r);
+    }
+
+    private List<Comment> comments(UUID taskId) {
+        return jdbc.query("""
+                select c.id, c.author_id, u.full_name, c.body, c.created_at from task_comments c
+                join users u on u.id = c.author_id where c.task_id = ? order by c.created_at
+                """, (rs, i) -> new Comment(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                rs.getString(3), rs.getString(4), rs.getTimestamp(5).toInstant()), taskId);
+    }
+
+    private Task load(UUID id) {
+        Row r = row(id);
+        boolean edit = canEdit(r);
+        boolean status = canChangeStatus(r);
+        LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
+        return jdbc.queryForObject("""
+                select t.*, m.reference as matter_reference, a.full_name as assignee_name, c.full_name as creator_name
+                from tasks t left join matters m on m.id = t.matter_id
+                join users a on a.id = t.assignee_id join users c on c.id = t.created_by where t.id = ?
+                """, (rs, i) -> {
+            LocalDate due = rs.getDate("due_date") == null ? null : rs.getDate("due_date").toLocalDate();
+            String st = rs.getString("status");
+            boolean open = "OPEN".equals(st) || "IN_PROGRESS".equals(st);
+            Instant done = rs.getTimestamp("completed_at") == null ? null : rs.getTimestamp("completed_at").toInstant();
+            return new Task(id, rs.getString("title"), rs.getString("description"),
+                    rs.getObject("matter_id", UUID.class), rs.getString("matter_reference"),
+                    rs.getObject("assignee_id", UUID.class), rs.getString("assignee_name"), rs.getString("priority"),
+                    st, due, open && due != null && due.isBefore(today), done,
+                    rs.getObject("created_by", UUID.class), rs.getString("creator_name"), edit, status,
+                    rs.getTimestamp("created_at").toInstant());
+        }, id);
+    }
+}

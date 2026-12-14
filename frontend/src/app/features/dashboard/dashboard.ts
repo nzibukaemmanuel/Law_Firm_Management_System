@@ -73,7 +73,26 @@ import { BarChart } from './bar-chart';
           </ul>
         </div>
 
-        <p class="mt-4 text-xs text-navy/50">Hearings, tasks and billing widgets appear here as those modules are added.</p>
+        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+          @if (d.myTasks; as t) {
+            <a routerLink="/tasks" class="lx-card block transition hover:ring-gold">
+              <h2 class="text-sm font-semibold text-navy">My tasks</h2>
+              <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div><dd class="font-serif text-3xl font-semibold text-navy">{{ t.open }}</dd><dt class="text-xs text-navy/60">Open</dt></div>
+                <div><dd class="font-serif text-3xl font-semibold" [class.text-danger]="t.overdue > 0">{{ t.overdue }}</dd><dt class="text-xs text-navy/60">Overdue</dt></div>
+                <div><dd class="font-serif text-3xl font-semibold text-navy">{{ t.dueThisWeek }}</dd><dt class="text-xs text-navy/60">Due this week</dt></div>
+              </dl></a>
+          }
+          @if (d.upcoming; as u) {
+            <div class="lx-card"><h2 class="text-sm font-semibold text-navy">Next 7 days</h2>
+              <ul class="mt-3 divide-y divide-navy/5 text-sm">
+                @for (e of u; track e.id) {
+                  <li class="flex items-center justify-between gap-3 py-2"><a routerLink="/calendar" class="truncate text-navy hover:text-gold-dark"><span class="font-medium">{{ e.eventType.toLowerCase() }}</span> {{ e.title }}</a>
+                    <time class="shrink-0 text-xs text-navy/60" [attr.datetime]="e.startsAt">{{ e.startsAt | date: 'EEE d MMM, HH:mm' }}</time></li>
+                } @empty { <li class="py-6 text-center text-navy/60">Nothing scheduled.</li> }
+              </ul></div>
+          }
+        </div>
       }
     </section>
   `,

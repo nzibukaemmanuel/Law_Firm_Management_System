@@ -16,5 +16,5 @@ Conventions: UUID primary keys (`gen_random_uuid()`), `timestamptz` in UTC, snak
 - **V6 `documents`**: `document_categories` (seeded), `retention_policies` (**intentionally empty**: periods are a legal decision), `document_folders` (schema only, no API yet), `documents`, `document_versions` (storage key, SHA-256, size), `document_permissions` (explicit grants), `document_access_log` (append-only: trigger rejects UPDATE). File bytes are never stored in the database.
 
 ## Planned (per phase)
-P4 appointments, hearings, deadlines, tasks, task_assignments, task_comments, notifications; P5 invoices, invoice_items, payments (unique idempotency key), expenses, time_entries; P6 messages, communication_log, client_users; P7 consent_records, approval_workflows; plus staff and branches.
+P4 (built, V7): `calendar_events` (type, matter, times, court, status, reschedule_count, reminder_sent_at), `calendar_event_attendees`, `tasks`, `task_comments`, `notifications` - tasks have a single assignee, so there is no task_assignments table; P5 invoices, invoice_items, payments (unique idempotency key), expenses, time_entries; P6 messages, communication_log, client_users; P7 consent_records, approval_workflows; plus staff and branches.
 See `ER_DIAGRAM.md`.

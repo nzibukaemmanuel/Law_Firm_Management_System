@@ -174,6 +174,32 @@ public class DocumentService {
         return detail(load(id), true);
     }
 
+    /**
+     * Turns a file that a client sent (already validated and held in private storage) into a normal document.
+     * The caller has checked that the current user may write to the matter, or read the client.
+     */
+    public UUID createFromStaged(String storageKey, String filename, String contentType, long size, String sha256,
+                                 String title, UUID matterId, UUID clientId, UUID categoryId,
+                                 Confidentiality confidentiality, boolean sharedWithClient, String comment) {
+        if (categoryId != null) requireCategory(categoryId);
+        UUID id = UUID.randomUUID();
+        UUID me = CurrentUser.require().id();
+        jdbc.update("""
+                insert into documents (id, title, matter_id, client_id, category_id, confidentiality, shared_with_client,
+                                       created_by)
+                values (?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, title, matterId, clientId, categoryId,
+                (confidentiality == null ? Confidentiality.GENERAL : confidentiality).name(), sharedWithClient, me);
+        jdbc.update("""
+                insert into document_versions (document_id, version_no, storage_key, original_filename, content_type,
+                                               size_bytes, sha256, comment, uploaded_by)
+                values (?, 1, ?, ?, ?, ?, ?, ?, ?)
+                """, id, storageKey, filename, contentType, size, sha256, comment, me);
+        log(id, 1, "UPLOAD");
+        audit.record("DOCUMENT_UPLOADED", DOCUMENT, id.toString(), Map.of("sizeBytes", size, "source", "CLIENT_PORTAL"));
+        return id;
+    }
+
     public DocumentDetail addVersion(UUID id, MultipartFile file, String comment) {
         Doc d = writable(id);
         if ("ARCHIVED".equals(d.status())) throw ApiException.conflict("Archived documents cannot receive new versions");

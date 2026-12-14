@@ -2,10 +2,12 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { ImportReport, pretty } from '../../core/legal-models';
+import { ClientPaging } from '../../core/ui/client-paging';
+import { Pager } from '../../core/ui/pager';
 
 @Component({
   selector: 'lx-client-import',
-  imports: [RouterLink],
+  imports: [RouterLink, Pager],
   template: `
     <section class="mx-auto max-w-4xl">
       <a routerLink="/clients" class="text-sm text-navy/60 hover:text-navy">&larr; All clients</a>
@@ -32,13 +34,14 @@ import { ImportReport, pretty } from '../../core/legal-models';
           <p class="mt-2 text-sm">{{ r.total }} row(s): <strong>{{ r.imported }}</strong> {{ r.dryRun ? 'ready to import' : 'imported' }},
             <strong>{{ r.duplicates }}</strong> skipped as duplicates, <strong>{{ r.errors }}</strong> with errors.</p>
           <div class="mt-3 overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="border-b border-navy/10 text-xs uppercase text-navy/60"><tr><th class="py-2">Row</th><th>Client</th><th>Outcome</th><th>Details</th></tr></thead>
-              <tbody>@for (x of r.rows; track x.row) {
+            <table class="lx-table">
+              <thead><tr><th>Row</th><th>Client</th><th>Outcome</th><th>Details</th></tr></thead>
+              <tbody>@for (x of paging.rows(); track x.row) {
                 <tr class="border-b border-navy/5"><td class="py-2">{{ x.row }}</td><td>{{ x.displayName || '-' }} {{ x.reference || '' }}</td>
                   <td><span [class]="x.outcome === 'ERROR' ? 'lx-badge-bad' : x.outcome === 'DUPLICATE' ? 'lx-badge-neutral' : 'lx-badge-ok'">{{ pretty(x.outcome) }}</span></td>
                   <td class="text-navy/70">{{ x.message }}</td></tr> }</tbody>
             </table>
+            <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
           </div>
         </div>
       }
@@ -50,6 +53,7 @@ export class ClientImportPage {
   protected readonly pretty = pretty;
   protected readonly file = signal<File | null>(null);
   protected readonly report = signal<ImportReport | null>(null);
+  protected readonly paging = new ClientPaging(() => this.report()?.rows ?? []);
   protected readonly busy = signal(false);
   protected readonly checked = signal(false);
   protected readonly error = signal<string | null>(null);

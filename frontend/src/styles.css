@@ -31,7 +31,21 @@
 @utility lx-btn-primary { @apply lx-btn bg-navy text-white hover:bg-slate-brand; }
 @utility lx-btn-accent { @apply lx-btn bg-gold text-navy hover:brightness-95; }
 @utility lx-btn-ghost { @apply lx-btn bg-transparent text-navy ring-1 ring-navy/15 hover:bg-soft; }
-@utility lx-input { @apply block w-full rounded-lg border border-navy/20 bg-white px-3 py-2 text-sm text-navy placeholder:text-navy/40 focus:border-gold focus:outline-none; }
+@utility lx-input {
+  @apply block w-full rounded-lg border border-navy/20 bg-white px-3 py-2 text-sm text-navy placeholder:text-navy/40 focus:border-gold focus:outline-none;
+  /* Drop-downs: our own chevron, a gold focus ring and readable, roomy options. */
+  &:is(select) {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-9 transition hover:border-navy/40 focus:ring-2 focus:ring-gold/40;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23142C43' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.65rem center;
+    background-size: 1.1rem;
+  }
+  &:is(select):disabled { @apply cursor-not-allowed bg-soft opacity-60; }
+  & option { background-color: #ffffff; color: var(--color-navy); padding: 0.5rem 0.75rem; font-size: 0.875rem; }
+  & option:checked { background-color: #efe6d3; color: var(--color-navy); font-weight: 600; }
+  & option:disabled { color: rgb(20 44 67 / 0.4); }
+  & optgroup { color: var(--color-slate-brand); font-weight: 600; font-style: normal; }
+}
 @utility lx-label { @apply mb-1 block text-sm font-medium text-navy; }
 /* Data tables: use inside <div class="lx-card overflow-x-auto p-0"> and finish with <lx-pager>. */
 @utility lx-table {

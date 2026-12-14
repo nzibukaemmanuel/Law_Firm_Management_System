@@ -284,11 +284,15 @@ public class DocumentService {
         Doc d = readable(id);
         int version = versionNo == null ? d.currentVersionNo() : versionNo;
         var row = jdbc.query("""
-                select storage_key, original_filename, content_type, size_bytes from document_versions
+                select storage_key, original_filename, content_type, size_bytes, scan_status from document_versions
                 where document_id = ? and version_no = ?
                 """, rs -> rs.next() ? new String[]{rs.getString(1), rs.getString(2), rs.getString(3),
-                String.valueOf(rs.getLong(4))} : null, id, version);
+                String.valueOf(rs.getLong(4)), rs.getString(5)} : null, id, version);
         if (row == null) throw ApiException.notFound("Document version");
+        if ("QUARANTINED".equals(row[4])) {
+            throw new ApiException(HttpStatus.LOCKED, "FILE_QUARANTINED",
+                    "This file was found to contain malware and has been quarantined. Contact an administrator.");
+        }
         log(id, version, inline ? "VIEW" : "DOWNLOAD");
         audit.record(inline ? "DOCUMENT_VIEWED" : "DOCUMENT_DOWNLOADED", DOCUMENT, id.toString(), Map.of("version", version));
         try {

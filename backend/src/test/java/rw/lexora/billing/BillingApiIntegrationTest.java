@@ -143,6 +143,6 @@ class BillingApiIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/billing/summary"), acc)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.draftCount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
         mvc.perform(as(get("/api/v1/billing/summary"), lawyer)).andExpect(status().isForbidden());
-        Assertions.assertEquals(409, post(acc, "/api/v1/billing/invoices/" + id + "/void", "{'reason':'x'}").getResponse().getStatus() == 200 ? 409 : 0);
+        Assertions.assertEquals(200, post(acc, "/api/v1/billing/invoices/" + id + "/void", "{'reason':'Not needed'}").getResponse().getStatus());
     }
 }

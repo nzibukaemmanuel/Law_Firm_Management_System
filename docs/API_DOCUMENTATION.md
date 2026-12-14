@@ -6,14 +6,14 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 - Auth: `Authorization: Bearer <access token>`; the refresh token travels only in the `lexora_rt` HttpOnly cookie.
 - Pagination (`PageResponse`): `items, page, size, totalElements, totalPages` (`page` is 0-based, `size` capped at 100).
 - Every response carries `X-Correlation-Id`. Financial writes (Phase 5) require an `Idempotency-Key` header.
-- Error codes you will meet: `VALIDATION_FAILED` (400), `INVALID_CREDENTIALS`/`INVALID_SESSION`/`MFA_REQUIRED`/`INVALID_MFA_CODE` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `ACCOUNT_LOCKED` (423), `RATE_LIMITED` (429), plus `WEAK_PASSWORD`, `INVALID_TOKEN`, `PROTECTED_ROLE`, `SELF_LOCKOUT`, `UNKNOWN_ROLE`, `UNKNOWN_PERMISSION` (400).
+- Error codes you will meet: `VALIDATION_FAILED` (400), `INVALID_CREDENTIALS`/`INVALID_SESSION`/`MFA_REQUIRED`/`INVALID_MFA_CODE` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `ACCOUNT_LOCKED` (423), `RATE_LIMITED` (429), `FILE_INFECTED` (400, upload blocked by the virus scanner), `SCAN_UNAVAILABLE` (503, scanner unreachable; retry later), plus `WEAK_PASSWORD`, `INVALID_TOKEN`, `PROTECTED_ROLE`, `SELF_LOCKOUT`, `UNKNOWN_ROLE`, `UNKNOWN_PERMISSION` (400).
 
 ## Public
 | Method | Path | Purpose |
 |---|---|---|
 | GET | /system/info | Product/API info |
 | GET | /actuator/health | Liveness/readiness |
-| POST | /auth/login | `{email,password,mfaCode?}` -> `{accessToken,expiresIn,user}` + refresh cookie |
+| POST | /auth/login | `{email,password,mfaCode?}` (`mfaCode` is the 6-digit code or a recovery code) -> `{accessToken,expiresIn,user}` + refresh cookie. `user.mfaSetupRequired` is true for a privileged user who has not enrolled |
 | POST | /auth/refresh | Rotate refresh cookie -> new access token |
 | POST | /auth/logout | Revoke the session, clear cookie (204) |
 | POST | /auth/forgot-password | `{email}` -> always 202 |
@@ -26,7 +26,7 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 | POST | /auth/logout-all | Revoke all sessions (204) |
 | POST | /auth/change-password | `{currentPassword,newPassword}`; revokes all sessions (204) |
 | POST | /auth/mfa/setup | Generate TOTP secret -> `{secret,otpauthUri}` |
-| POST | /auth/mfa/enable | `{code}` confirms enrolment (204) |
+| POST | /auth/mfa/enable | `{code}` confirms enrolment -> `{recoveryCodes:[8 codes]}`, shown once |
 
 ## Administration
 | Method | Path | Permission | Purpose |
@@ -61,7 +61,7 @@ Record-level rule: read = `MATTER_READ_ALL`, or `MATTER_READ` and assigned; writ
 |---|---|---|---|
 | GET | /matters?q=&status=&category=&priority=&client=&lead= | MATTER_READ / READ_ALL | Search, filtered by assignment |
 | GET | /matters/{id} | same + assignment | Detail with parties, lawyers, conflict check, access flags |
-| POST | /matters | MATTER_WRITE | Create; creator becomes lead unless `leadUserId` is given (needs MATTER_ASSIGN for others). Optional `conflictCheckId` must be cleared (409 `CONFLICT_NOT_CLEARED`) |
+| POST | /matters | MATTER_WRITE | Create; creator becomes lead unless `leadUserId` is given (needs MATTER_ASSIGN for others). A cleared `conflictCheckId` is required (400 `CONFLICT_CHECK_REQUIRED`; 409 `CONFLICT_NOT_CLEARED` if not cleared). A user with CONFLICT_REVIEW may instead send `conflictOverrideReason`; it is stored on the matter and audited as `MATTER_CONFLICT_OVERRIDDEN` |
 | PUT | /matters/{id} | MATTER_WRITE + assigned | Update details |
 | POST | /matters/{id}/status | MATTER_WRITE + assigned | `{status, reason}`; invalid transitions 400 `INVALID_TRANSITION`; reason required to close, archive or reopen |
 | PUT | /matters/{id}/lawyers | lead or MATTER_ASSIGN | `{leadUserId, supportingUserIds}` |
@@ -107,3 +107,109 @@ Error codes added: `DUPLICATE_SUSPECTED`, `INVALID_TRANSITION`, `REASON_REQUIRED
 |---|---|---|---|
 | GET | /clients/import-template | CLIENT_IMPORT | Downloads the `.xlsx` template |
 | POST | /clients/import (multipart: `file`, `dryRun` default **true**) | CLIENT_IMPORT | `.xlsx` only, max 5 MB and 1000 rows, exact headers required, formulas are never evaluated. Returns `{dryRun,total,imported,duplicates,errors,rows[{row,outcome,displayName,reference,message}]}`; outcomes `IMPORTED`, `WOULD_IMPORT`, `DUPLICATE`, `ERROR`. Suspected duplicates are skipped, existing clients are never overwritten. |
+
+## Calendar (Phase 4)
+Visibility: creator, attendees, anyone who can read the linked matter, or `MATTER_READ_ALL`. Not visible = 404. Hearings and deadlines require a matter; every attendee must be an active staff user who can see that matter (`INVALID_ATTENDEE`). Only `SCHEDULED` events can be changed (`INVALID_TRANSITION` otherwise).
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /calendar/events?from=&to=&type=&matterId= | CALENDAR_READ | Default next 30 days; range limited to one year (`INVALID_RANGE`); max 500 |
+| GET | /calendar/events/{id} | CALENDAR_READ + visible | `canEdit` tells the UI whether to show actions |
+| POST | /calendar/events | CALENDAR_WRITE (+ matter write when linked) | `eventType` APPOINTMENT, HEARING, DEADLINE, MEETING; notifies attendees |
+| PUT | /calendar/events/{id} | creator or matter writer | Title, notes, location, court, attendees |
+| POST | /calendar/events/{id}/reschedule | same | `{startsAt, endsAt?, reason}`; reason required; counts reschedules; resets the reminder |
+| POST | /calendar/events/{id}/cancel | same | `{reason}` required |
+| POST | /calendar/events/{id}/complete | same | |
+
+## Tasks (Phase 4)
+Visibility: assignee, creator, or anyone who can read the linked matter (needs `TASK_READ`). The assignee must hold `TASK_READ` and, for matter tasks, be assigned to the matter or hold `MATTER_READ_ALL` (`INVALID_ASSIGNEE`). A task cannot be moved to another matter.
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /tasks?scope=mine\|created\|all&status=&matterId=&overdue= | TASK_READ | `overdue` uses the firm time zone (Africa/Kigali) |
+| GET | /tasks/{id} | TASK_READ + visible | Task with comments |
+| POST | /tasks | TASK_WRITE (+ matter write when linked) | Notifies the assignee |
+| PUT | /tasks/{id} | creator or matter writer | Re-assigning notifies the new assignee |
+| POST | /tasks/{id}/status | assignee, creator or matter writer | OPEN, IN_PROGRESS, DONE, CANCELLED; DONE stamps `completedAt`; creator is notified |
+| POST | /tasks/{id}/comments | anyone who can see the task | |
+
+## Notifications (Phase 4)
+Only the caller's own notifications are ever returned; marking someone else's is a silent no-op.
+| Method | Path | Notes |
+|---|---|---|
+| GET | /notifications?unreadOnly= | `{unread, items[]}` (latest 50) |
+| POST | /notifications/{id}/read | |
+| POST | /notifications/read-all | |
+
+Dashboard additions: `myTasks {open, overdue, dueThisWeek}` (needs `TASK_READ`) and `upcoming[]` (next 7 days, needs `CALENDAR_READ`, same visibility as the calendar).
+
+## Billing (Phase 5)
+Money is whole Rwandan francs (integers). Invoice totals and tax are computed on the server; the client never sends a total. Invoices belong to one matter. Visibility: `BILLING_READ` and either an accounting role (BILLING_WRITE / EXPENSE_WRITE / PAYMENT_RECORD) or access to the matter; drafts are visible only to `BILLING_WRITE`. Otherwise 404.
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /billing/time-entries | MATTER_WRITE + assigned | Own time only; hours 0.01-24 |
+| GET | /billing/time-entries?matterId=&unbilled= | MATTER_WRITE or BILLING_READ | Own entries, or the matter's entries for assigned staff; accountants see all |
+| POST | /billing/expenses | EXPENSE_WRITE | Matter optional |
+| GET | /billing/expenses?matterId=&unbilled= | BILLING_READ | |
+| GET | /billing/invoices?status=&matterId= | BILLING_READ | |
+| GET | /billing/invoices/{id} | BILLING_READ + visible | Items, payments, balance, `canIssue/canVoid/canRecordPayment` |
+| POST | /billing/invoices | BILLING_WRITE | From unbilled time/expense ids and/or manual lines; `taxRate` per invoice; creates a DRAFT |
+| POST | /billing/invoices/{id}/issue | BILLING_WRITE | Assigns `LEX-YYYY-NNNN`, freezes it |
+| POST | /billing/invoices/{id}/void | BILLING_WRITE | `{reason}`; not allowed once a payment exists; releases time and expenses |
+| POST | /billing/invoices/{id}/payments | PAYMENT_RECORD | `{amount, method, reference, paidOn, idempotencyKey}` |
+| GET | /billing/summary | REPORT_FINANCE or BILLING_WRITE | Outstanding, overdue, collected this month |
+
+Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invoice row is locked while applying, so concurrent requests cannot overpay; amount above the balance returns `OVERPAYMENT` (409); the same `idempotencyKey` with the same invoice and amount returns the existing result without recording again; the same key for anything else returns `IDEMPOTENCY_KEY_REUSED`. Payments cannot be edited or deleted (a database trigger blocks it). Error codes added: `ENTRY_NOT_BILLABLE`, `NO_ITEMS`, `ZERO_TOTAL`, `INVALID_METHOD`, `OVERPAYMENT`, `IDEMPOTENCY_KEY_REUSED`.
+
+## Client communications (Phase 6, staff)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /clients/{id}/portal-users | PORTAL_MANAGE | Portal accounts of this client |
+| POST | /clients/{id}/portal-users | PORTAL_MANAGE | `{email, fullName}`; creates a CLIENT-role user (PENDING) and sends the standard invite |
+| DELETE | /clients/{id}/portal-users/{userId} | PORTAL_MANAGE | Disables the account and revokes its sessions |
+| GET | /clients/{id}/messages | CLIENT_READ | Thread; messages on matters the caller cannot read are hidden; marks client messages as seen |
+| POST | /clients/{id}/messages | COMMUNICATION_SEND | `{body, matterId?}`; the matter must belong to the client and be readable by the sender; notifies the client |
+| GET / POST | /clients/{id}/communications | CLIENT_READ / COMMUNICATION_SEND | Log of calls, meetings, emails, letters, SMS, other (`channel`, `direction`, `summary`, `occurredAt`) |
+
+## Client portal (Phase 6, client)
+Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
+| Method | Path | Notes |
+|---|---|---|
+| GET | /portal/me | Client name and reference |
+| GET | /portal/matters | Reference, title, status, category, opened date, lead lawyer only (no notes, parties, timeline) |
+| GET | /portal/documents | Only `shared_with_client`, ACTIVE, not HIGHLY_CONFIDENTIAL, belonging to the client or the client's matters |
+| GET | /portal/documents/{id}/download | Same filter, else 404; logged in the document access log |
+| GET | /portal/invoices | ISSUED, PARTIALLY_PAID and PAID invoices only, with lines and balance (no drafts, no void) |
+| POST | /portal/uploads | Multipart `file`, optional `matterId` (must be the client's), optional `note`. Same file checks as staff uploads. Held for review, not yet a document. At most 20 pending (429 `TOO_MANY_PENDING`) |
+| GET | /portal/uploads | The client's own uploads with status PENDING, ACCEPTED or REJECTED and the reviewer's reason |
+| POST / GET | /portal/appointments | `{preferredStart (future), durationMinutes 15-240, topic, note?, matterId?}`; lists the client's own requests. At most 10 pending |
+| GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
+
+Other change: malformed JSON, missing parameters/parts and wrongly typed values now return 400 `BAD_REQUEST` instead of 500.
+
+## Reports (Phase 7)
+Firm-wide, read-only aggregates from live data; never returns notes, documents or message text. Each report also has a `.csv` form (attachment, formula-safe: cells starting with `= + - @` are prefixed with a quote); exports are audit-logged.
+| Method | Path | Permission | Content |
+|---|---|---|---|
+| GET | /reports/operations (.csv) | REPORT_OPERATIONS | Opened/closed per month (12), by status, open matters by age, open workload per lawyer |
+| GET | /reports/finance (.csv) | REPORT_FINANCE | Invoiced vs collected per month, receivables ageing, top outstanding clients, unbilled work (RWF) |
+| GET | /reports/staff (.csv) | REPORT_STAFF | Billable and non-billable hours per person, last 3 months (hours x 100) |
+
+## Consent and data-subject requests (Phase 7)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /clients/{id}/consent | CLIENT_READ | `current` position per purpose (latest entry) and full `history` |
+| POST | /clients/{id}/consent | CLIENT_WRITE | `{purpose, granted, method, notes?}`; purposes SERVICE_DELIVERY, MARKETING, THIRD_PARTY_SHARING, CROSS_BORDER_TRANSFER, PORTAL_COMMUNICATION. Append-only: withdrawing is a new entry |
+| GET / POST | /clients/{id}/data-requests | CLIENT_READ / CLIENT_WRITE | Types ACCESS, CORRECTION, ERASURE, OBJECTION, PORTABILITY; due date is 30 days after opening (confirm the legal period with counsel) |
+| GET | /privacy/data-requests?status= | PRIVACY_MANAGE | Queue, oldest due first, with `overdue` |
+| POST | /privacy/data-requests/{id}/decision | PRIVACY_MANAGE | `{fulfilled, notes}`; decided once; recording a decision does not itself delete or export data |
+
+## Client requests (Phase 9, staff)
+Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff who can read that matter; accepting or confirming needs write access to it. A decision is final (409 afterwards).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /portal-requests/uploads?status= | Default PENDING |
+| POST | /portal-requests/uploads/{id}/accept | `{title?, matterId?, categoryId?, confidentiality?, sharedWithClient?}`. Creates a normal document (default GENERAL, shared with the client) |
+| POST | /portal-requests/uploads/{id}/reject | `{reason}`. The stored file is deleted |
+| GET | /portal-requests/appointments?status= | Default PENDING |
+| POST | /portal-requests/appointments/{id}/confirm | `{startsAt?, durationMinutes?, location?, responseNote?, attendeeIds?}`. Creates an APPOINTMENT calendar event |
+| POST | /portal-requests/appointments/{id}/decline | `{reason}` |

@@ -1,2 +1,61 @@
 # Deployment Guide
-Local: see `PROJECT_OVERVIEW.md`. Production (Phase 8): containerised backend on a cloud host, managed PostgreSQL with encrypted backups, private object storage, HTTPS, centralised logging/monitoring, GitHub Actions CI/CD. Hosting region to be confirmed after privacy review.
+
+## What runs
+`docker-compose.prod.yml` starts four containers on a private network: PostgreSQL 17, Redis 7, the Spring Boot API (`backend/Dockerfile`, non-root, Java 21, `prod` profile) and the web container (`frontend/Dockerfile`: nginx serving the Angular build and proxying `/api/` to the API). Only the web container publishes a port (`WEB_PORT`, default 8080). Documents live in the `documents` volume and the database in `pgdata`.
+
+TLS is **not** terminated by this stack. Put a load balancer or reverse proxy with a valid certificate in front of the web container. HTTPS is required: the `prod` profile makes the refresh cookie `Secure`-only.
+
+## First deployment
+1. Install Docker with the Compose plugin on the server.
+2. Copy `.env.prod.example` to `.env.prod` and fill in every value. Generate secrets with `openssl rand -base64 48` (JWT_SECRET) and `openssl rand -base64 32` (ENCRYPTION_KEY). Never commit `.env.prod` (it is git-ignored). Store a copy of the secrets in the firm's password manager: losing ENCRYPTION_KEY makes stored MFA seeds unreadable.
+3. `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`
+4. Wait until `docker compose ... ps` shows the backend as healthy, then run `scripts/verify-stack.sh https://your-address` (checks health, anonymous access denied, API schema hidden, security headers).
+5. Sign in with `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`, enable MFA on that account, create the real administrator accounts, then remove the bootstrap values from `.env.prod`.
+6. Database migrations (Flyway) run automatically at start-up.
+
+## Updating
+Pull the new code, then `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`. Take a backup first (below). Migrations are forward-only; to roll back an application version after a migration ran, restore the backup taken before the update.
+
+## Backup and restore
+- `scripts/backup.sh [dir]` writes a PostgreSQL custom-format dump, a tar of the document store and a SHA-256 checksum file. Schedule it (for example nightly with cron), copy the files **off the server** and encrypt them at rest. Keep at least 30 days; the firm sets the real retention.
+- `scripts/restore.sh <db-dump> <documents-tar>` checks the files are readable and match their checksums, asks you to type `RESTORE`, stops the API, recreates the database from the dump, replaces the documents and restarts.
+- A backup is only proven when it has been restored. Restore into a spare environment at least quarterly and run `scripts/verify-stack.sh`. The round trip (back up, change data, restore, confirm the change is gone) was run against this stack during Phase 8.
+- Not covered: point-in-time recovery. For a recovery-point target tighter than the backup interval, enable PostgreSQL WAL archiving or use a managed database with PITR.
+
+## Health, logs and monitoring
+- `GET /actuator/health/liveness` and `/readiness` (no details are shown). The containers have health checks.
+- Logs go to stdout (`docker compose logs backend`). Every request carries an `X-Correlation-Id` that also appears in error responses and logs. Security events and data changes are in the `audit_log` table, readable by users with `AUDIT_READ`.
+- Add external uptime monitoring against `/healthz` and alerting on container restarts and low disk space (documents and database volumes).
+
+## Go-live checklist
+- [ ] HTTPS in front of the web container, certificate renewal automated
+- [ ] `.env.prod` secrets generated, stored safely, not in git
+- [ ] Bootstrap admin replaced, MFA on for Administrator and Managing Partner (decision pending)
+- [ ] Production email provider configured (decision pending; until then reminders and invitations are not emailed)
+- [ ] Object storage provider chosen or local volume backed up (decision pending)
+- [ ] Backup scheduled, copied off-site, restore tested
+- [ ] Retention periods and privacy notice agreed with counsel (Law 058/2021)
+- [ ] Data migration dry run signed off (see DATA_MIGRATION.md)
+- [ ] Penetration test or independent security review done
+- [ ] Staff trained, roles and permissions reviewed
+
+## Environment variables
+See `.env.prod.example`. The API also reads `STORAGE_LOCAL_PATH`, `COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL`, set by the compose file from `PUBLIC_URL`.
+
+## Local development
+`docker-compose.yml` starts only PostgreSQL (host port 5433) and Redis (6380). Run the API with `./mvnw spring-boot:run` (profile `dev`) and the web app with `npx ng serve`.
+
+## Email and SMS
+
+Both are optional and switched on by configuration in `.env.prod`:
+
+| Setting | Purpose |
+|---|---|
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LEXORA_MAIL_FROM` | SMTP server and the sender address. All of host and from address are needed. |
+| `SMS_USERNAME`, `SMS_API_KEY`, `SMS_SENDER_ID` | Africa's Talking account. Use username `sandbox` and `SMS_BASE_URL=https://api.sandbox.africastalking.com` to test without sending real messages. |
+
+Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets will not arrive. A delivery failure is logged without the address or text. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.
+
+## Virus scanning
+
+The production stack runs ClamAV (`clamav` service, internal network only) and the backend refuses to start without it (`ANTIVIRUS_HOST=clamav` is set in `docker-compose.prod.yml`). Plan for about 1.5 GB of memory for the scanner. The first start downloads the signature database and the backend waits until the scanner is healthy; signatures are kept in the `clamav-db` volume and refreshed automatically, which needs outbound internet access from that container. If the scanner is down, uploads fail with 503 until it is back. To check it by hand, upload the standard EICAR test file: it must be refused with `FILE_INFECTED`. Do not keep the EICAR file on a machine with desktop antivirus, which will quarantine it.

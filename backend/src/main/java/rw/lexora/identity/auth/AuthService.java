@@ -34,11 +34,14 @@ public class AuthService {
     private final AuditService audit;
     private final CryptoService crypto;
     private final TotpService totp;
+    private final MfaPolicy mfaPolicy;
+    private final MfaRecoveryService recovery;
     private final String dummyHash;
 
     public AuthService(UserRepository users, RefreshTokenRepository refreshTokens, PasswordTokenService passwordTokens,
                        PasswordEncoder encoder, JwtService jwt, SecurityProperties props, AuditService audit,
-                       CryptoService crypto, TotpService totp) {
+                       CryptoService crypto, TotpService totp, MfaPolicy mfaPolicy,
+                       MfaRecoveryService recovery) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.passwordTokens = passwordTokens;
@@ -48,6 +51,8 @@ public class AuthService {
         this.audit = audit;
         this.crypto = crypto;
         this.totp = totp;
+        this.mfaPolicy = mfaPolicy;
+        this.recovery = recovery;
         this.dummyHash = encoder.encode("lexora-timing-equaliser");
     }
 
@@ -79,7 +84,14 @@ public class AuthService {
             if (req.mfaCode() == null || req.mfaCode().isBlank()) {
                 throw new ApiException(HttpStatus.UNAUTHORIZED, "MFA_REQUIRED", "Enter your authentication code");
             }
-            if (!totp.verify(crypto.decrypt(user.getMfaSecretEncrypted()), req.mfaCode().trim())) {
+            String code = req.mfaCode().trim();
+            boolean ok = code.matches("\\d{6}")
+                    ? totp.verify(crypto.decrypt(user.getMfaSecretEncrypted()), code)
+                    : recovery.consume(user.getId(), code);
+            if (ok && !code.matches("\\d{6}")) {
+                audit.write(user.getId(), email, "MFA_RECOVERY_CODE_USED", "USER", user.getId().toString(), "SUCCESS", null);
+            }
+            if (!ok) {
                 registerFailure(user, "bad_mfa_code");
                 throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_MFA_CODE", "Invalid authentication code");
             }
@@ -171,7 +183,7 @@ public class AuthService {
         return new MfaSetupResponse(secret, totp.otpauthUri("Lexora", user.getEmail(), secret));
     }
 
-    public void enableMfa(UUID userId, String code) {
+    public MfaEnabledResponse enableMfa(UUID userId, String code) {
         User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         if (user.getMfaSecretEncrypted() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "MFA_NOT_SET_UP", "Start MFA set-up first");
@@ -181,11 +193,16 @@ public class AuthService {
         }
         user.setMfaEnabled(true);
         audit.record("MFA_ENABLED", "USER", userId.toString(), null);
+        return new MfaEnabledResponse(recovery.generate(userId));
     }
 
     @Transactional(readOnly = true)
     public UserSummary me(UUID userId) {
-        return UserSummary.from(users.findById(userId).orElseThrow(() -> ApiException.notFound("User")));
+        return summary(users.findById(userId).orElseThrow(() -> ApiException.notFound("User")));
+    }
+
+    private UserSummary summary(User u) {
+        return UserSummary.from(u, mfaPolicy.isRequired(u), mfaPolicy.mustEnrol(u));
     }
 
     private LoginResult issue(User user, UUID family, ClientInfo ci) {
@@ -198,7 +215,7 @@ public class AuthService {
         t.setCreatedIp(ci.ip());
         t.setUserAgent(ci.userAgent());
         refreshTokens.save(t);
-        return new LoginResult(new AuthResponse(jwt.issue(user), jwt.ttlSeconds(), UserSummary.from(user)), raw);
+        return new LoginResult(new AuthResponse(jwt.issue(user), jwt.ttlSeconds(), summary(user)), raw);
     }
 
     private void registerFailure(User user, String reason) {

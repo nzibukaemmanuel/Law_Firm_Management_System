@@ -12,3 +12,16 @@ Charts are horizontal SVG bars in a single brand hue (Slate Blue), one chart per
 
 ## Screens (Phase 3)
 Dashboard, Clients (list, detail, create/edit, Excel import), Conflict checks, Matters (list, create, detail with overview, parties, lawyers, timeline, documents, activity tabs) and Documents. Duplicate warnings list the matching clients and require an explicit "Save anyway".
+
+## Calendar, tasks and notifications (Phase 4)
+Calendar is a month list grouped by day (accessible, works on small screens) with type filter and an event dialog for rescheduling, cancelling and completing; reasons are mandatory for reschedule/cancel. Tasks are a filterable table (assigned to me, created by me, everything visible, overdue only) with a detail dialog for status and comments. The header bell shows the unread count, refreshes every minute and marks items read on click. The dashboard shows "My tasks" and "Next 7 days".
+
+## Billing (Phase 5)
+One Billing page: summary cards (finance roles), invoice table filtered by status, and dialogs for invoice detail (issue, void with reason, record payment), new invoice (pick unbilled time and expenses or add a manual line), log time and add expense. Amounts use tabular figures and the "RWF 118,000" format. A payment form keeps one idempotency key per attempt, so retrying after a network failure cannot double-record.
+
+## Client portal and communications (Phase 6)
+Clients sign in with the same login and are taken straight to a simple portal: My matters (plain status and lawyer), Documents (download), Invoices (lines and balance, payment instructions), Messages (a short thread with a phone-for-urgent note). Staff see portal access, messages and a communication log on the client page, with a reminder that messages are client-visible.
+Clients also have **Send a document** (a file, optional matter and note, with a status of Waiting for review, Accepted or Rejected plus the firm's reason) and **Appointments** (preferred time, length, a short topic, with a warning not to put confidential details in it). Staff handle both under **Client requests** (Practice menu): accept or reject a document, confirm or decline an appointment; rejecting and declining require a reason the client will see.
+
+## Reports and privacy (Phase 7)
+Reports show every figure as a table (readable by screen readers, no colour dependence) with a CSV download; finance values use the "RWF 118,000" format. The client page shows each consent purpose as Granted, Withdrawn or Not recorded, with history, and a form to log data-subject requests; privacy managers get a Data requests queue with overdue items highlighted.

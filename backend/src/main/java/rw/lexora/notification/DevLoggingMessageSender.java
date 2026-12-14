@@ -2,12 +2,14 @@ package rw.lexora.notification;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /** Development only: prints messages (including reset links) to the log. */
 @Component
 @Profile("dev")
+@ConditionalOnExpression("'${spring.mail.host:}' == ''")
 public class DevLoggingMessageSender implements MessageSender {
     private static final Logger log = LoggerFactory.getLogger(DevLoggingMessageSender.class);
 

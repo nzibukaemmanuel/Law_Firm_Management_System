@@ -107,6 +107,36 @@ class ConflictApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void matterNeedsAConflictCheckUnlessAPartnerOverrides() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String mp = token(user("MANAGING_PARTNER"));
+        String clientId = createClient(lawyer, uniq(), "Override");
+        String category = firstCategoryId(lawyer);
+        String base = "{'title':'T','clientId':'%s','categoryId':'%s'%s}";
+
+        mvc.perform(as(post("/api/v1/matters"), lawyer).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(base.formatted(clientId, category, ""))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("CONFLICT_CHECK_REQUIRED"));
+
+        // A lawyer cannot override, even with a reason.
+        mvc.perform(as(post("/api/v1/matters"), lawyer).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(base.formatted(clientId, category, ",'conflictOverrideReason':'urgent'"))))
+                .andExpect(status().isForbidden());
+
+        // A blank reason is the same as no reason.
+        mvc.perform(as(post("/api/v1/matters"), mp).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(base.formatted(clientId, category, ",'conflictOverrideReason':'  '"))))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(as(post("/api/v1/matters"), mp).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(base.formatted(clientId, category, ",'conflictOverrideReason':'Existing client, checked by hand'"))))
+                .andExpect(status().isCreated());
+        Integer audited = jdbc.queryForObject(
+                "select count(*) from audit_log where action = 'MATTER_CONFLICT_OVERRIDDEN'", Integer.class);
+        org.assertj.core.api.Assertions.assertThat(audited).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
     void receptionistCannotRunConflictChecks() throws Exception {
         String r = token(user("RECEPTIONIST"));
         mvc.perform(as(post("/api/v1/conflicts/checks"), r).contentType(MediaType.APPLICATION_JSON)

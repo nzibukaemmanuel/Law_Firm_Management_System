@@ -33,8 +33,8 @@ import { AuthLayout } from './auth-layout';
         @if (mfaRequired()) {
           <div>
             <label class="lx-label" for="mfa">Authentication code</label>
-            <input id="mfa" class="lx-input tracking-widest" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
-                   formControlName="mfaCode" placeholder="6-digit code" />
+            <input id="mfa" class="lx-input tracking-widest" inputmode="text" maxlength="16" autocomplete="one-time-code"
+                   formControlName="mfaCode" placeholder="6-digit code or recovery code" />
           </div>
         }
         @if (error()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
@@ -66,7 +66,7 @@ export class Login {
     this.error.set(null);
     const { email, password, mfaCode } = this.form.getRawValue();
     this.auth.login(email.trim(), password, mfaCode).subscribe({
-      next: () => this.router.navigateByUrl(this.safeReturnUrl()),
+      next: () => this.router.navigateByUrl(this.auth.hasAny(['PORTAL_ACCESS']) && !this.auth.hasAny(['DASHBOARD_VIEW']) ? '/portal' : this.safeReturnUrl()),
       error: (e) => {
         this.busy.set(false);
         if (errorCode(e) === 'MFA_REQUIRED') { this.mfaRequired.set(true); return; }

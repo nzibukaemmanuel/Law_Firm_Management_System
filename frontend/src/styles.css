@@ -30,4 +30,5 @@
 @utility lx-badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
 @utility lx-badge-ok { @apply lx-badge bg-success/10 text-success; }
 @utility lx-badge-bad { @apply lx-badge bg-danger/10 text-danger; }
+@utility lx-badge-warn { @apply lx-badge bg-warning/10 text-warning; }
 @utility lx-badge-neutral { @apply lx-badge bg-navy/10 text-navy; }

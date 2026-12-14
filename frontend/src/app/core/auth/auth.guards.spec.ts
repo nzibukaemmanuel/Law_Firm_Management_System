@@ -8,13 +8,16 @@ describe('route guards', () => {
   const authenticated = signal(false);
   let allowed: string[] = [];
 
+  let currentUser: { mfaSetupRequired?: boolean } | null = null;
+
   beforeEach(() => {
+    currentUser = null;
     authenticated.set(false);
     allowed = [];
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { isAuthenticated: authenticated, hasAny: (c?: string[]) => !c?.length || c.some((x) => allowed.includes(x)) } },
+        { provide: AuthService, useValue: { isAuthenticated: authenticated, user: () => currentUser, hasAny: (c?: string[]) => !c?.length || c.some((x) => allowed.includes(x)) } },
       ],
     });
   });
@@ -25,6 +28,13 @@ describe('route guards', () => {
   it('authGuard sends anonymous users to login with a return URL', () => {
     const result = run(authGuard) as UrlTree;
     expect(TestBed.inject(Router).serializeUrl(result)).toBe('/login?returnUrl=%2Fadmin%2Fusers');
+  });
+
+  it('authGuard sends a user who must set up MFA to the account page', () => {
+    authenticated.set(true);
+    currentUser = { mfaSetupRequired: true };
+    expect((run(authGuard, {}, '/matters') as UrlTree).toString()).toBe('/account');
+    expect(run(authGuard, {}, '/account')).toBe(true);
   });
 
   it('authGuard lets signed-in users through', () => {

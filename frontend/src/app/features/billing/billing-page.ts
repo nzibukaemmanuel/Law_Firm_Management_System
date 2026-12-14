@@ -1,0 +1,310 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ApiService, errorMessage } from '../../core/api.service';
+import { AuthService } from '../../core/auth/auth.service';
+import {
+  BillingSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
+} from '../../core/legal-models';
+import { PageResponse } from '../../core/models';
+import { Modal } from '../../core/ui/modal';
+
+const STATUS_BADGE: Record<string, string> = {
+  DRAFT: 'lx-badge-neutral', ISSUED: 'lx-badge-warn', PARTIALLY_PAID: 'lx-badge-warn', PAID: 'lx-badge-ok', VOID: 'lx-badge-bad',
+};
+
+@Component({
+  selector: 'lx-billing',
+  imports: [ReactiveFormsModule, DatePipe, Modal],
+  template: `
+    <section class="mx-auto max-w-6xl">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 class="font-serif text-3xl font-semibold text-navy">Billing</h1>
+          <p class="text-navy/60">Invoices, payments, time and expenses. Amounts are in Rwandan francs.</p></div>
+        <div class="flex flex-wrap gap-2">
+          @if (canLogTime()) { <button class="lx-btn-ghost" type="button" (click)="openTime()">Log time</button> }
+          @if (canExpense()) { <button class="lx-btn-ghost" type="button" (click)="openExpense()">Add expense</button> }
+          @if (canInvoice()) { <button class="lx-btn-primary" type="button" (click)="openInvoice()">New invoice</button> }
+        </div>
+      </div>
+
+      @if (summary(); as s) {
+        <div class="mt-5 grid gap-4 sm:grid-cols-3">
+          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/60">Outstanding</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.outstanding) }}</p><p class="text-xs text-navy/60">{{ s.issuedCount }} open invoices</p></div>
+          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/60">Overdue</p><p class="mt-2 font-serif text-3xl font-semibold" [class.text-danger]="s.overdue > 0">{{ rwf(s.overdue) }}</p></div>
+          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/60">Collected this month</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.collectedThisMonth) }}</p></div>
+        </div>
+      }
+      @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
+
+      <div class="mt-5 flex items-center gap-2">
+        <label class="lx-label mb-0" for="bl-st">Status</label>
+        <select id="bl-st" class="lx-input w-44" [value]="status()" (change)="setStatus($any($event.target).value)">
+          <option value="">All</option>@for (s of statuses; track s) { <option [value]="s">{{ pretty(s) }}</option> }</select>
+      </div>
+      <div class="lx-card mt-3 overflow-x-auto p-0">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+            <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Client / matter</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3 text-right">Balance</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th></tr>
+          </thead>
+          <tbody>
+            @for (i of invoices(); track i.id) {
+              <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(i.id)" (keydown.enter)="view(i.id)">
+                <td class="px-4 py-3 font-medium">{{ i.invoiceNumber || 'Draft' }}</td>
+                <td class="px-4 py-3">{{ i.clientName }}<span class="block text-xs text-navy/60">{{ i.matterReference }}</span></td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.total) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
+                <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
+                <td class="px-4 py-3"><span [class]="badge(i.status)">{{ pretty(i.status) }}</span></td>
+              </tr>
+            } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No invoices.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (detail(); as d) {
+      <lx-modal [heading]="d.summary.invoiceNumber || 'Draft invoice'" (closed)="detail.set(null)">
+        <p class="flex flex-wrap items-center gap-2 text-sm"><span [class]="badge(d.summary.status)">{{ pretty(d.summary.status) }}</span>
+          <span class="text-navy/60">{{ d.summary.clientName }} - {{ d.summary.matterReference }}</span></p>
+        <table class="mt-3 w-full text-sm">
+          <thead class="text-xs uppercase text-navy/60"><tr><th class="py-1 text-left">Description</th><th class="py-1 text-right">Qty</th><th class="py-1 text-right">Unit</th><th class="py-1 text-right">Amount</th></tr></thead>
+          <tbody>@for (it of d.items; track it.lineNo) {
+            <tr class="border-t border-navy/5"><td class="py-1.5 pr-2">{{ it.description }}</td><td class="text-right tabular-nums">{{ it.quantity }}</td><td class="text-right tabular-nums">{{ it.unitAmount }}</td><td class="text-right tabular-nums">{{ it.amount }}</td></tr>
+          }</tbody>
+        </table>
+        <dl class="mt-3 ml-auto grid w-64 grid-cols-2 gap-y-1 text-sm">
+          <dt class="text-navy/60">Subtotal</dt><dd class="text-right tabular-nums">{{ rwf(d.subtotal) }}</dd>
+          <dt class="text-navy/60">Tax ({{ d.taxRate }}%)</dt><dd class="text-right tabular-nums">{{ rwf(d.taxAmount) }}</dd>
+          <dt class="font-semibold">Total</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(d.summary.total) }}</dd>
+          <dt class="text-navy/60">Paid</dt><dd class="text-right tabular-nums">{{ rwf(d.summary.paidAmount) }}</dd>
+          <dt class="font-semibold">Balance</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(d.summary.balance) }}</dd>
+        </dl>
+        @if (d.voidReason) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm">Voided: {{ d.voidReason }}</p> }
+        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Payments</h3>
+        <ul class="mt-1 divide-y divide-navy/5 text-sm">
+          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/50">by {{ p.recordedBy }}</span></span><span class="tabular-nums">{{ rwf(p.amount) }}</span></li>
+          } @empty { <li class="py-1.5 text-navy/60">No payments yet.</li> }
+        </ul>
+        @if (formError()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+        @if (d.canRecordPayment) {
+          <form [formGroup]="payForm" (ngSubmit)="pay(d)" class="mt-4 grid gap-2 border-t border-navy/10 pt-4 sm:grid-cols-4" novalidate>
+            <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
+            <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
+            <div><label class="lx-label" for="py-r">Reference</label><input id="py-r" class="lx-input" formControlName="reference" /></div>
+            <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" /></div>
+            <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record payment</button></div>
+          </form>
+        }
+        <div class="mt-4 flex flex-wrap justify-end gap-2">
+          @if (d.canIssue) { <button class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
+          @if (d.canVoid) {
+            <label class="sr-only" for="vd-r">Reason to void</label>
+            <input id="vd-r" class="lx-input w-56" placeholder="Reason to void" [value]="voidReason()" (input)="voidReason.set($any($event.target).value)" />
+            <button class="lx-btn-ghost text-danger" type="button" [disabled]="busy()" (click)="voidIt(d)">Void</button>
+          }
+        </div>
+      </lx-modal>
+    }
+
+    @if (mode() === 'invoice') {
+      <lx-modal heading="New invoice" (closed)="mode.set(null)">
+        <form [formGroup]="invForm" (ngSubmit)="createInvoice()" class="space-y-3" novalidate>
+          <div><label class="lx-label" for="iv-m">Matter</label>
+            <select id="iv-m" class="lx-input" formControlName="matterId" (change)="loadUnbilled()"><option value="">Choose a matter</option>
+              @for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
+          @if (unbilledTime().length || unbilledExp().length) {
+            <fieldset><legend class="lx-label">Unbilled work to include</legend>
+              <div class="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-navy/10 p-2 text-sm">
+                @for (t of unbilledTime(); track t.id) { <label class="flex items-center gap-2"><input type="checkbox" [checked]="pickedTime().has(t.id)" (change)="pick(pickedTime, t.id)" /> {{ t.workDate }} {{ t.userName }} - {{ t.description }} ({{ t.hours }}h, {{ rwf(t.amount) }})</label> }
+                @for (e of unbilledExp(); track e.id) { <label class="flex items-center gap-2"><input type="checkbox" [checked]="pickedExp().has(e.id)" (change)="pick(pickedExp, e.id)" /> {{ e.incurredOn }} Expense - {{ e.description }} ({{ rwf(e.amount) }})</label> }
+              </div></fieldset>
+          } @else if (invForm.controls.matterId.value) { <p class="text-sm text-navy/60">No unbilled time or expenses on this matter. You can add a manual line below.</p> }
+          <div class="grid gap-2 sm:grid-cols-3">
+            <div class="sm:col-span-3"><label class="lx-label" for="iv-d">Manual line (optional)</label><input id="iv-d" class="lx-input" formControlName="itemDescription" placeholder="Description, e.g. Fixed fee" /></div>
+            <div><label class="lx-label" for="iv-q">Quantity</label><input id="iv-q" type="number" min="0.01" step="0.01" class="lx-input" formControlName="itemQuantity" /></div>
+            <div><label class="lx-label" for="iv-u">Unit amount (RWF)</label><input id="iv-u" type="number" min="0" class="lx-input" formControlName="itemUnit" /></div>
+            <div><label class="lx-label" for="iv-t">Tax rate %</label><input id="iv-t" type="number" min="0" max="100" class="lx-input" formControlName="taxRate" /></div>
+          </div>
+          <div><label class="lx-label" for="iv-due">Due date</label><input id="iv-due" type="date" class="lx-input" formControlName="dueDate" /></div>
+          <p class="text-xs text-navy/60">Tax is entered per invoice; confirm the applicable rate with the firm's accountant.</p>
+          @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+          <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="mode.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Create draft</button></div>
+        </form>
+      </lx-modal>
+    }
+
+    @if (mode() === 'time') {
+      <lx-modal heading="Log time" (closed)="mode.set(null)">
+        <form [formGroup]="timeForm" (ngSubmit)="saveTime()" class="space-y-3" novalidate>
+          <div><label class="lx-label" for="tm-m">Matter</label><select id="tm-m" class="lx-input" formControlName="matterId"><option value="">Choose a matter</option>@for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
+          <div class="grid gap-2 sm:grid-cols-3">
+            <div><label class="lx-label" for="tm-d">Date</label><input id="tm-d" type="date" class="lx-input" formControlName="workDate" /></div>
+            <div><label class="lx-label" for="tm-h">Hours</label><input id="tm-h" type="number" step="0.25" min="0.25" max="24" class="lx-input" formControlName="hours" /></div>
+            <div><label class="lx-label" for="tm-r">Hourly rate (RWF)</label><input id="tm-r" type="number" min="0" class="lx-input" formControlName="hourlyRate" /></div>
+          </div>
+          <div><label class="lx-label" for="tm-x">What was done</label><input id="tm-x" class="lx-input" formControlName="description" /></div>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="billable" /> Billable</label>
+          @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+          <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="mode.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button></div>
+        </form>
+      </lx-modal>
+    }
+
+    @if (mode() === 'expense') {
+      <lx-modal heading="Add expense" (closed)="mode.set(null)">
+        <form [formGroup]="expForm" (ngSubmit)="saveExpense()" class="space-y-3" novalidate>
+          <div><label class="lx-label" for="ex-m">Matter</label><select id="ex-m" class="lx-input" formControlName="matterId"><option value="">Firm overhead (no matter)</option>@for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <div><label class="lx-label" for="ex-d">Date</label><input id="ex-d" type="date" class="lx-input" formControlName="incurredOn" /></div>
+            <div><label class="lx-label" for="ex-a">Amount (RWF)</label><input id="ex-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
+          </div>
+          <div><label class="lx-label" for="ex-x">Description</label><input id="ex-x" class="lx-input" formControlName="description" /></div>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="billable" /> Billable to the client</label>
+          @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+          <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="mode.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button></div>
+        </form>
+      </lx-modal>
+    }
+  `,
+})
+export class BillingPage {
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly fb = inject(FormBuilder).nonNullable;
+  protected readonly pretty = pretty;
+  protected readonly rwf = rwf;
+  protected readonly statuses = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID'];
+  protected readonly methods = PAYMENT_METHODS;
+  protected readonly invoices = signal<InvoiceSummary[]>([]);
+  protected readonly summary = signal<BillingSummary | null>(null);
+  protected readonly detail = signal<InvoiceDetail | null>(null);
+  protected readonly matters = signal<MatterSummary[]>([]);
+  protected readonly unbilledTime = signal<TimeEntryItem[]>([]);
+  protected readonly unbilledExp = signal<ExpenseItem[]>([]);
+  protected readonly pickedTime = signal<Set<string>>(new Set());
+  protected readonly pickedExp = signal<Set<string>>(new Set());
+  protected readonly status = signal('');
+  protected readonly mode = signal<'invoice' | 'time' | 'expense' | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly formError = signal<string | null>(null);
+  protected readonly voidReason = signal('');
+  protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));
+  protected readonly canExpense = computed(() => this.auth.hasAny(['EXPENSE_WRITE']));
+  protected readonly canLogTime = computed(() => this.auth.hasAny(['MATTER_WRITE']));
+
+  private readonly today = () => new Date().toISOString().slice(0, 10);
+  protected readonly payForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['MOBILE_MONEY'], reference: [''], paidOn: [this.today()] });
+  protected readonly invForm = this.fb.group({ matterId: ['', Validators.required], itemDescription: [''], itemQuantity: [1], itemUnit: [0], taxRate: [0], dueDate: [''] });
+  protected readonly timeForm = this.fb.group({ matterId: ['', Validators.required], workDate: [this.today()], hours: [1, [Validators.required, Validators.min(0.01)]], hourlyRate: [0, Validators.required], description: ['', Validators.required], billable: [true] });
+  protected readonly expForm = this.fb.group({ matterId: [''], incurredOn: [this.today()], amount: [0, [Validators.required, Validators.min(1)]], description: ['', Validators.required], billable: [true] });
+
+  constructor() {
+    this.load();
+    if (this.auth.hasAny(['REPORT_FINANCE', 'BILLING_WRITE'])) {
+      this.api.get<BillingSummary>('/billing/summary').subscribe({ next: (s) => this.summary.set(s), error: () => undefined });
+    }
+  }
+
+  protected badge(s: string): string { return STATUS_BADGE[s] ?? 'lx-badge-neutral'; }
+  protected setStatus(s: string): void { this.status.set(s); this.load(); }
+
+  private load(): void {
+    this.api.get<InvoiceSummary[]>(`/billing/invoices${this.status() ? '?status=' + this.status() : ''}`).subscribe({
+      next: (l) => { this.invoices.set(l); this.error.set(null); },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
+  private ensureMatters(): void {
+    if (!this.matters().length) this.api.get<PageResponse<MatterSummary>>('/matters?size=100').subscribe({ next: (p) => this.matters.set(p.items), error: () => undefined });
+  }
+
+  protected view(id: string): void {
+    this.formError.set(null);
+    this.voidReason.set('');
+    this.api.get<InvoiceDetail>(`/billing/invoices/${id}`).subscribe({
+      next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today() }); },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
+  private after(d: InvoiceDetail): void { this.busy.set(false); this.detail.set(d); this.formError.set(null); this.load(); this.refreshSummary(); }
+  private refreshSummary(): void {
+    if (this.summary()) this.api.get<BillingSummary>('/billing/summary').subscribe((s) => this.summary.set(s));
+  }
+  private fail(e: unknown): void { this.busy.set(false); this.formError.set(errorMessage(e)); }
+
+  protected issue(d: InvoiceDetail): void {
+    this.busy.set(true);
+    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/issue`).subscribe({ next: (r) => this.after(r), error: (e) => this.fail(e) });
+  }
+  protected voidIt(d: InvoiceDetail): void {
+    if (!this.voidReason().trim()) { this.formError.set('Give a reason for voiding.'); return; }
+    this.busy.set(true);
+    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/void`, { reason: this.voidReason().trim() }).subscribe({ next: (r) => this.after(r), error: (e) => this.fail(e) });
+  }
+
+  /** One idempotency key per form submission attempt: a retry after a timeout cannot record twice. */
+  private payKey: string | null = null;
+  protected pay(d: InvoiceDetail): void {
+    const v = this.payForm.getRawValue();
+    if (this.payForm.invalid || v.amount < 1) { this.formError.set('Enter an amount.'); return; }
+    this.payKey ??= crypto.randomUUID();
+    this.busy.set(true);
+    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {
+      amount: Math.round(v.amount), method: v.method, reference: v.reference || null, paidOn: v.paidOn, idempotencyKey: this.payKey,
+    }).subscribe({
+      next: (r) => { this.payKey = null; this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today() }); },
+      error: (e) => this.fail(e),
+    });
+  }
+
+  protected openInvoice(): void {
+    this.invForm.reset({ matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '' });
+    this.unbilledTime.set([]); this.unbilledExp.set([]); this.pickedTime.set(new Set()); this.pickedExp.set(new Set());
+    this.formError.set(null); this.ensureMatters(); this.mode.set('invoice');
+  }
+  protected pick(sig: typeof this.pickedTime, id: string): void {
+    const s = new Set(sig()); if (s.has(id)) s.delete(id); else s.add(id); sig.set(s);
+  }
+  protected loadUnbilled(): void {
+    const m = this.invForm.controls.matterId.value;
+    this.pickedTime.set(new Set()); this.pickedExp.set(new Set());
+    if (!m) { this.unbilledTime.set([]); this.unbilledExp.set([]); return; }
+    this.api.get<TimeEntryItem[]>(`/billing/time-entries?matterId=${m}&unbilled=true`).subscribe({ next: (t) => this.unbilledTime.set(t), error: () => this.unbilledTime.set([]) });
+    this.api.get<ExpenseItem[]>(`/billing/expenses?matterId=${m}&unbilled=true`).subscribe({ next: (e) => this.unbilledExp.set(e), error: () => this.unbilledExp.set([]) });
+  }
+  protected createInvoice(): void {
+    const v = this.invForm.getRawValue();
+    if (!v.matterId) { this.formError.set('Choose a matter.'); return; }
+    const items = v.itemDescription.trim() ? [{ description: v.itemDescription.trim(), quantity: v.itemQuantity, unitAmount: Math.round(v.itemUnit) }] : [];
+    this.busy.set(true);
+    this.api.post<InvoiceDetail>('/billing/invoices', {
+      matterId: v.matterId, taxRate: v.taxRate, dueDate: v.dueDate || null, timeEntryIds: [...this.pickedTime()], expenseIds: [...this.pickedExp()], items,
+    }).subscribe({
+      next: (d) => { this.busy.set(false); this.mode.set(null); this.load(); this.refreshSummary(); this.detail.set(d); },
+      error: (e) => this.fail(e),
+    });
+  }
+
+  protected openTime(): void { this.timeForm.reset({ matterId: '', workDate: this.today(), hours: 1, hourlyRate: 0, description: '', billable: true }); this.formError.set(null); this.ensureMatters(); this.mode.set('time'); }
+  protected saveTime(): void {
+    if (this.timeForm.invalid) { this.formError.set('Matter, hours, rate and description are required.'); return; }
+    this.busy.set(true);
+    this.api.post('/billing/time-entries', { ...this.timeForm.getRawValue(), hourlyRate: Math.round(this.timeForm.getRawValue().hourlyRate) }).subscribe({
+      next: () => { this.busy.set(false); this.mode.set(null); }, error: (e) => this.fail(e),
+    });
+  }
+
+  protected openExpense(): void { this.expForm.reset({ matterId: '', incurredOn: this.today(), amount: 0, description: '', billable: true }); this.formError.set(null); this.ensureMatters(); this.mode.set('expense'); }
+  protected saveExpense(): void {
+    if (this.expForm.invalid) { this.formError.set('Amount and description are required.'); return; }
+    const v = this.expForm.getRawValue();
+    this.busy.set(true);
+    this.api.post('/billing/expenses', { ...v, matterId: v.matterId || null, amount: Math.round(v.amount) }).subscribe({
+      next: () => { this.busy.set(false); this.mode.set(null); }, error: (e) => this.fail(e),
+    });
+  }
+}

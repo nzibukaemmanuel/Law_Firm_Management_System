@@ -47,6 +47,17 @@ management:
       enabled: false   # Redis is optional until caching is introduced
 
 lexora:
+  mail:
+    from: ${LEXORA_MAIL_FROM:}
+  sms:
+    base-url: ${SMS_BASE_URL:https://api.africastalking.com}
+    username: ${SMS_USERNAME:}
+    api-key: ${SMS_API_KEY:}
+    sender-id: ${SMS_SENDER_ID:}
+  antivirus:
+    host: ${ANTIVIRUS_HOST:}
+    port: ${ANTIVIRUS_PORT:3310}
+    timeout-seconds: 60
   storage:
     local-path: ${STORAGE_LOCAL_PATH:./data/documents}
   frontend-url: ${FRONTEND_URL:http://localhost:4200}

@@ -1,5 +1,109 @@
 # Implementation Progress
 
+## Phase 8 - Hardening, deployment and end-to-end checks - COMPLETE for what can be verified here (branch `phase-8-hardening-deployment`)
+
+**Completed**
+- Production Docker images (non-root, health checks), `docker-compose.prod.yml`, nginx with security headers and SPA fallback, `.env.prod.example`.
+- Backup, restore (with pre-checks and confirmation) and stack smoke-test scripts. The stack was built and started, the smoke test passed, and a backup-change-restore round trip was verified.
+- Security headers on API and web, `prod` profile (secure cookie, no Swagger), 404/405/415/400 instead of 500.
+- CI: image build and dependency audit jobs; Dependabot.
+- End-to-end API journey test across all modules; security hardening tests.
+- Deployment guide with go-live checklist; testing strategy updated.
+
+**Defects found and fixed during this phase**: unknown paths returned 500; nginx dropped security headers in locations that set their own; restore deleted documents before validating the archive; `.env.prod` was not git-ignored; the image build depended on the local pom Java version.
+
+**Tests executed**: backend **109/109 pass**, frontend **35/35 pass**, `ng build` and both Docker builds succeed.
+
+**Not done / cannot be done by me**: penetration test; load test; browser end-to-end tests; accessibility audit; TLS and real domain; production email, object storage and monitoring accounts; mobile app; every open decision listed in earlier phases. **Do not treat the system as production-ready until the go-live checklist in DEPLOYMENT_GUIDE.md is complete.**
+
+---
+
+## Phase 7 - Reports, consent and data requests - PARTIAL (branch `phase-7-reports-privacy`)
+
+**Completed**
+- Migration V10: consent ledger, data-subject requests, `PRIVACY_MANAGE`.
+- Reports: operations, finance (monthly, ageing, top balances, unbilled work), staff time; CSV export, formula-safe and audited.
+- Consent recording and history, data-request queue with due dates and decisions.
+- Frontend: Reports page, consent and requests on the client page, Data requests queue.
+
+**Tests executed**: backend `./mvnw test` **102/102 pass** (95 + reports 4 + privacy 3). Frontend `ng test` **35/35 pass**, `ng build` succeeds. Not walked through in a browser by a person.
+
+**Not built**
+- Approval workflows (for example approval before voiding or writing off an invoice) - the rules are a firm decision.
+- Staff directory, leave management and branches (leave scope undecided).
+- Charts in reports (tables only), scheduled or emailed reports, PDF output, report filters by date range.
+- Automated retention enforcement and erasure execution; breach register; DPIA records.
+
+**Decisions required**: legal response period for data requests and who may decide them; which actions need approval and by whom; leave-management scope; report distribution (email schedule); retention periods.
+
+---
+
+## Phase 6 - Client portal and communications - PARTIAL (branch `phase-6-client-portal`)
+
+**Completed (web + API)**
+- Migration V9: portal accounts, secure messages, communication log; permission `PORTAL_MANAGE`.
+- Staff: invite/revoke portal users, message a client, log calls/meetings/emails.
+- Portal: matters (status only), shared documents with logged downloads, issued invoices, messages. Strict per-client isolation, tested.
+- Malformed requests now return 400 instead of 500.
+- Frontend: portal page, client page communications section, login redirect for portal users.
+
+**Tests executed**: backend `./mvnw test` **95/95 pass** (89 + 6 portal). Frontend `ng test` **34/34 pass**, `ng build` succeeds. Not walked through in a browser by a person.
+
+**Not built yet**
+- **Mobile app (Ionic/Capacitor)** - a separate project against this same API; not started.
+- Email delivery of messages (no provider), SMS, push notifications, online payment by the client, e-signature, client-side document upload, appointment booking by clients, client MFA enforcement.
+- Document folders API and virus scanning (carried over).
+
+**Decisions required**: email/SMS provider; whether clients may upload documents or book appointments; should portal accounts require MFA; mobile scope (staff app, client app, or both) and distribution (store or private); data-residency of messages.
+
+---
+
+## Phase 5 - Billing and payments - COMPLETE (branch `phase-5-billing-payments`)
+
+**Completed**
+- Migration V8: invoices, items, time entries, expenses, append-only payments.
+- Time entries (own time on assigned matters), expenses, invoices (draft, issue with sequential number, void with reason), payments with idempotency key, row-locked balance check, overpayment rejection, DB-level immutability.
+- Billing summary (outstanding, overdue, collected this month).
+- Frontend: Billing page with invoice detail, payment, new invoice, time and expense dialogs.
+
+**Tests executed**: backend `./mvnw test` **89/89 pass** (82 + 7 billing). Frontend `ng test` **29/29 pass**, `ng build` succeeds. Not walked through in a browser by a person.
+
+**Known gaps**
+- Tax: rate is typed per invoice; Rwanda VAT/withholding rules and EBM/e-invoicing integration are not implemented pending the firm and accountant.
+- No payment reversal or credit notes (a wrong payment needs a correcting process to be designed), no PDF invoice output, no email sending, no client portal payment.
+- No trust/client-money accounting (should be designed with the firm's accountant and the Bar rules).
+- Single currency (RWF); no mobile-money provider integration, so payments are recorded manually.
+- Invoice numbers come from a database sequence, so a rolled-back issue can leave a gap.
+- Financial reports beyond the summary (Phase 7) are not built.
+
+**Decisions required**: VAT/withholding tax rules and invoice template; whether EBM receipts are required; payment methods and Mobile Money provider; invoice number format; handling of client trust money; credit-note and refund policy.
+
+---
+
+## Phase 4 - Calendar, tasks and notifications - COMPLETE (branch `phase-4-calendar-tasks-notifications`)
+
+**Completed**
+- Migration V7: calendar events, attendees, tasks, task comments, notifications.
+- Calendar API: appointments, hearings, deadlines, meetings; reschedule (with reason and count), cancel, complete; record-level visibility; attendees validated against matter access.
+- Tasks API: assignment, priorities, due dates, status, comments, overdue filter (Africa/Kigali date).
+- Notifications: in-app inbox API; scheduled reminders every 15 minutes (events within 24 h, tasks due or overdue), once per item; reminder email goes through `MessageSender` with generic text.
+- Dashboard: My tasks and Next 7 days.
+- Frontend: Calendar, Tasks, notification bell, dashboard widgets.
+
+**Tests executed**: backend `./mvnw test` **82/82 pass** (66 + calendar 7, tasks 6, reminders/notifications/dashboard 3). Frontend `ng test` **26/26 pass**, `ng build` succeeds.
+
+**Known gaps**
+- No production email provider (decision pending), so reminders are in-app only outside dev; the dev profile logs the email.
+- No double-booking warning when an attendee already has an overlapping event.
+- No recurring events, iCal/Google calendar sync, week or day grid view, or SMS reminders.
+- Attendee and assignee pickers use the matter staffing list, which roles without matter permissions (for example receptionist) cannot load; they can still schedule appointments without attendees.
+- Reminder job is not cluster-safe (single instance assumed).
+- Screens were not walked through in a browser by a person.
+
+**Decisions required**: production email provider and sender domain; reminder lead times (currently 24 h); who may see firm-wide calendars (currently `MATTER_READ_ALL` holders only); court-calendar or Rwanda public-holiday rules for deadline calculation.
+
+---
+
 ## Phase 3 - Core legal operations - COMPLETE (parts 1 and 2)
 
 **Completed (backend, tested)**
@@ -72,7 +176,7 @@
 
 **Local setup changes**: new required environment variables `JWT_SECRET`, `ENCRYPTION_KEY`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (see `.env.example`). Start the API with the `dev` profile to print invite/reset links to the log.
 
-**Next: Phase 3** - dashboard shell, client management, conflict checking, matters with record-level access (assigned lawyers), status history, documents with private storage.
+
 
 ---
 
@@ -80,3 +184,21 @@
 **Completed**: Spring Boot 4.2 / Java 21 skeleton, Flyway V1, API envelope, correlation ids, global error handler, deny-by-default security, OpenAPI; Angular 22 standalone app with Tailwind brand tokens; Docker Compose (PostgreSQL 17, Redis 7); documentation set.
 **Tests**: backend 3/3, frontend 1/1 at the time.
 **Environment notes**: dev machine already runs Apache on :8080 and PostgreSQL on :5432, so Lexora uses API 8081 / PostgreSQL 5433 / Redis 6380.
+
+---
+
+## Phase 9 - Decisions applied (in progress, 2026-12-14)
+Decisions are in `DECISIONS.md`.
+**Done**: invoice numbers `LEX-YYYY-NNNN`; conflict check required to open a matter, partner override with a reason (migration V11, audited). Found while testing: no role could override, because Managing Partner lacked `MATTER_WRITE`; it was granted (editing still needs assignment to the matter).
+**Tests**: backend 125/125, frontend 41/41, `ng build` succeeds.
+Email through SMTP and SMS through Africa's Talking are in place, switched on by configuration. Staff with a phone number get a generic SMS with reminders. Tested against a local stand-in server, not against the real providers.
+MFA is enforced for administrators and managing partners, with one-time recovery codes (migration V12); portal users can enable it from their account page as before.
+Clients can send documents (held until staff accept them) and request appointments (confirmed onto the calendar by staff); migration V13.
+**Not yet done**: staff mobile app.
+
+---
+
+## Phase 10 - Virus scanning (2026-12-14)
+**Completed**: ClamAV in the production stack; every file that is uploaded is scanned before storage; fail-closed when the scanner is down; production refuses to start without it; blocked files are audited.
+**Tests**: backend 133/133. Real ClamAV verified on the production stack (EICAR blocked, clean file accepted, scanner stopped gives 503).
+**Not done**: scanning of files already stored, re-scanning when signatures update, quarantine review screen, scan of the Excel client import (it is parsed and not stored).

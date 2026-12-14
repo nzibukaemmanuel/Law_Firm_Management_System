@@ -7,6 +7,8 @@ export interface Dashboard {
   workload?: { userId: string; name: string; leadMatters: number; supportingMatters: number }[];
   conflictsAwaitingReview?: number;
   recentActivity: { type: string; title: string; reference: string; matterId: string; at: string }[];
+  myTasks?: { open: number; overdue: number; dueThisWeek: number };
+  upcoming?: { id: string; eventType: string; title: string; matterReference?: string; startsAt: string }[];
 }
 
 export interface ClientSummary { id: string; reference: string; type: 'INDIVIDUAL' | 'CORPORATE'; status: string; displayName: string; email?: string; phone?: string; city?: string; createdAt: string; }
@@ -56,3 +58,72 @@ export const STATUS_BADGE: Record<string, string> = {
   ACTIVE: 'lx-badge-ok', NEW: 'lx-badge-neutral', UNDER_REVIEW: 'lx-badge-neutral', PENDING: 'lx-badge-neutral', ON_HOLD: 'lx-badge-neutral',
   CLOSED: 'lx-badge-neutral', ARCHIVED: 'lx-badge-neutral', PROSPECT: 'lx-badge-neutral', INACTIVE: 'lx-badge-neutral',
 };
+
+export const EVENT_TYPES = ['APPOINTMENT', 'HEARING', 'DEADLINE', 'MEETING'];
+export interface CalendarEvent {
+  id: string; eventType: string; title: string; description?: string; matterId?: string; matterReference?: string;
+  startsAt: string; endsAt?: string; location?: string; court?: string; status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  rescheduleCount: number; statusReason?: string; attendees: { id: string; name: string }[]; canEdit: boolean;
+}
+export interface TaskItem {
+  id: string; title: string; description?: string; matterId?: string; matterReference?: string; assigneeId: string; assigneeName: string;
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'; status: 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'; dueDate?: string; overdue: boolean;
+  createdByName: string; canEdit: boolean; canChangeStatus: boolean;
+}
+export interface TaskComment { id: string; authorName: string; body: string; createdAt: string; }
+export interface TaskDetail { task: TaskItem; comments: TaskComment[]; }
+export interface NotificationItem { id: string; kind: string; title: string; link?: string; read: boolean; createdAt: string; }
+export interface Inbox { unread: number; items: NotificationItem[]; }
+
+/** Value for a datetime-local input from an ISO instant (local time). */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+/** ISO instant from a datetime-local value, or null when empty. */
+export function fromLocalInput(v: string | null | undefined): string | null {
+  return v ? new Date(v).toISOString() : null;
+}
+
+export const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'MOBILE_MONEY', 'CARD', 'CHEQUE'];
+export interface InvoiceSummary {
+  id: string; invoiceNumber?: string; matterId: string; matterReference: string; clientName: string;
+  status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'VOID'; total: number; paidAmount: number; balance: number;
+  issuedOn?: string; dueDate?: string; overdue: boolean;
+}
+export interface InvoiceItem { lineNo: number; description: string; quantity: number; unitAmount: number; amount: number; }
+export interface PaymentItem { id: string; amount: number; method: string; reference?: string; paidOn: string; recordedBy: string; }
+export interface InvoiceDetail {
+  summary: InvoiceSummary; taxRate: number; subtotal: number; taxAmount: number; notes?: string; voidReason?: string;
+  items: InvoiceItem[]; payments: PaymentItem[]; canIssue: boolean; canVoid: boolean; canRecordPayment: boolean;
+}
+export interface TimeEntryItem { id: string; matterId: string; matterReference: string; userName: string; workDate: string; hours: number; hourlyRate: number; amount: number; billable: boolean; description: string; invoiceId?: string; }
+export interface ExpenseItem { id: string; matterId?: string; matterReference?: string; incurredOn: string; amount: number; description: string; billable: boolean; invoiceId?: string; }
+export interface BillingSummary { outstanding: number; overdue: number; collectedThisMonth: number; draftCount: number; issuedCount: number; }
+
+/** Whole Rwandan francs, e.g. "RWF 118,000". */
+export function rwf(n: number | null | undefined): string {
+  return 'RWF ' + new Intl.NumberFormat('en-US').format(n ?? 0);
+}
+
+export interface PortalUserItem { userId: string; email: string; fullName: string; status: string; }
+export interface MessageItem { id: string; matterId?: string; matterReference?: string; senderKind: 'STAFF' | 'CLIENT'; senderName: string; body: string; createdAt: string; read: boolean; }
+export interface CommunicationItem { id: string; matterReference?: string; channel: string; direction: string; summary: string; occurredAt: string; loggedBy: string; }
+export interface PortalMe { clientName: string; clientReference: string; fullName: string; }
+export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; }
+export interface PortalDocument { id: string; title: string; category?: string; matterReference?: string; versionNo: number; updatedAt: string; }
+export interface PortalInvoice { id: string; invoiceNumber: string; matterReference: string; status: string; total: number; paidAmount: number; balance: number; issuedOn: string; dueDate?: string; lines: { description: string; amount: number }[]; }
+export interface UploadItem { id: string; clientId: string; clientName: string; matterId?: string; matterReference?: string; filename: string; sizeBytes: number; note?: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; reviewNote?: string; documentId?: string; createdAt: string; }
+export interface AppointmentItem { id: string; clientId: string; clientName: string; matterId?: string; matterReference?: string; preferredStart: string; durationMinutes: number; topic: string; note?: string; status: 'PENDING' | 'CONFIRMED' | 'DECLINED'; responseNote?: string; eventId?: string; createdAt: string; }
+export const CHANNELS = ['CALL', 'MEETING', 'EMAIL', 'LETTER', 'SMS', 'OTHER'];
+
+export interface ReportPoint { label: string; a: number; b: number; }
+export interface ReportSection { heading: string; columns: string[]; rows: ReportPoint[]; }
+export interface ReportData { title: string; sections: ReportSection[]; }
+export interface ConsentEntry { id: string; purpose: string; granted: boolean; method: string; notes?: string; recordedBy: string; recordedAt: string; }
+export interface ConsentView { current: { purpose: string; granted?: boolean; since?: string }[]; history: ConsentEntry[]; }
+export interface DataRequestItem { id: string; clientId: string; clientName: string; requestType: string; details: string; status: 'OPEN' | 'FULFILLED' | 'REJECTED'; dueDate: string; overdue: boolean; decisionNotes?: string; createdAt: string; }
+export const CONSENT_PURPOSES = ['SERVICE_DELIVERY', 'MARKETING', 'THIRD_PARTY_SHARING', 'CROSS_BORDER_TRANSFER', 'PORTAL_COMMUNICATION'];
+export const CONSENT_METHODS = ['WRITTEN', 'VERBAL', 'ELECTRONIC', 'ENGAGEMENT_LETTER'];
+export const REQUEST_TYPES = ['ACCESS', 'CORRECTION', 'ERASURE', 'OBJECTION', 'PORTABILITY'];

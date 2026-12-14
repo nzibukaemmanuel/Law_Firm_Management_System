@@ -35,7 +35,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, JwtService jwt, UserRepository users, SecurityProperties props)
+    SecurityFilterChain filterChain(HttpSecurity http, JwtService jwt, UserRepository users, SecurityProperties props,
+                                    rw.lexora.identity.security.MfaPolicy mfaPolicy)
             throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable) // stateless bearer-token API; no cookie sessions
@@ -45,7 +46,11 @@ public class SecurityConfig {
             .headers(h -> h
                 .contentTypeOptions(Customizer.withDefaults())
                 .frameOptions(f -> f.deny())
-                .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000)))
+                .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000))
+                .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                .referrerPolicy(r -> r.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                .permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=(), payment=()"))
+                .cacheControl(Customizer.withDefaults()))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/system/info").permitAll()
@@ -54,7 +59,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/docs/**", "/api/v1/swagger-ui/**", "/api/v1/swagger-ui.html").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(new RateLimitFilter(props.rateLimitPerMinute()), UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(new JwtAuthenticationFilter(jwt, users), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(new JwtAuthenticationFilter(jwt, users, mfaPolicy), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

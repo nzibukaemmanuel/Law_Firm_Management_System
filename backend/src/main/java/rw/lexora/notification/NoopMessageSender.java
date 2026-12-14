@@ -2,12 +2,14 @@ package rw.lexora.notification;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-/** Used until an email provider is configured (Phase 4). Never logs message bodies. */
+/** Used when no SMTP server is configured. Never logs message bodies. */
 @Component
 @Profile("!dev")
+@ConditionalOnExpression("'${spring.mail.host:}' == ''")
 public class NoopMessageSender implements MessageSender {
     private static final Logger log = LoggerFactory.getLogger(NoopMessageSender.class);
 

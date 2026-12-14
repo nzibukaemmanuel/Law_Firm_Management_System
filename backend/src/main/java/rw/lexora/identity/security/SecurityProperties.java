@@ -16,5 +16,6 @@ public record SecurityProperties(
         @DefaultValue("false") boolean cookieSecure,
         @DefaultValue("20") int rateLimitPerMinute,
         @DefaultValue("5") int maxFailedAttempts,
-        @DefaultValue("15") int lockMinutes) {
+        @DefaultValue("15") int lockMinutes,
+        @DefaultValue("true") boolean mfaEnforced) {
 }

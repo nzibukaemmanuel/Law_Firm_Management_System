@@ -25,7 +25,7 @@ import rw.lexora.matters.MatterRepositories.MatterRepository;
 @Transactional
 public class MatterService {
     /** The firm operates in Rwanda; business dates use this zone rather than the server default. */
-    static final ZoneId FIRM_ZONE = ZoneId.of("Africa/Kigali");
+    public static final ZoneId FIRM_ZONE = ZoneId.of("Africa/Kigali");
     private static final String ENTITY = "MATTER";
 
     /** Allowed status transitions; anything else is rejected. */
@@ -111,7 +111,20 @@ public class MatterService {
         }
         reference.requireCategory(req.categoryId());
         if (req.departmentId() != null) reference.requireDepartment(req.departmentId());
-        if (req.conflictCheckId() != null) lookups.requireClearedConflictCheck(req.conflictCheckId());
+        boolean override = false;
+        if (req.conflictCheckId() != null) {
+            lookups.requireClearedConflictCheck(req.conflictCheckId());
+        } else {
+            if (req.conflictOverrideReason() == null || req.conflictOverrideReason().isBlank()) {
+                throw ApiException.badRequest("CONFLICT_CHECK_REQUIRED",
+                        "Run a conflict check before opening a matter. A partner may open one without a check by giving a reason.");
+            }
+            if (!CurrentUser.has("CONFLICT_REVIEW")) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                        "Only a partner who can review conflict checks may open a matter without one");
+            }
+            override = true;
+        }
 
         UUID me = CurrentUser.require().id();
         UUID lead = req.leadUserId() == null ? me : req.leadUserId();
@@ -134,6 +147,10 @@ public class MatterService {
         m.setJurisdiction(blankToNull(req.jurisdiction()));
         m.setCaseNumber(blankToNull(req.caseNumber()));
         m.setConflictCheckId(req.conflictCheckId());
+        if (override) {
+            m.setConflictOverrideReason(req.conflictOverrideReason().trim());
+            m.setConflictOverrideBy(me);
+        }
         m.setOpenedOn(LocalDate.now(FIRM_ZONE));
         m.setCreatedBy(me);
         final Matter saved = matters.save(m);
@@ -142,6 +159,10 @@ public class MatterService {
         timeline.recordStatus(saved.getId(), null, MatterStatus.NEW, null);
         audit.record("MATTER_CREATED", ENTITY, saved.getId().toString(),
                 Map.of("reference", saved.getReference(), "clientId", saved.getClientId().toString()));
+        if (override) {
+            audit.record("MATTER_CONFLICT_OVERRIDDEN", ENTITY, saved.getId().toString(),
+                    Map.of("reference", saved.getReference()));
+        }
         return detail(saved);
     }
 

@@ -1,0 +1,18 @@
+# Production profile. Secrets and hosts come from the environment; nothing here is a secret.
+lexora:
+  security:
+    cookie-secure: true          # refresh cookie only over HTTPS
+  antivirus:
+    required: true               # refuse to start without a scanner
+springdoc:
+  api-docs:
+    enabled: false               # no public API schema in production
+  swagger-ui:
+    enabled: false
+management:
+  endpoint:
+    health:
+      show-details: never
+logging:
+  level:
+    root: INFO

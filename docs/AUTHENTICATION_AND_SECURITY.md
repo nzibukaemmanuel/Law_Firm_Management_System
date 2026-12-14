@@ -10,7 +10,7 @@
 | Rotation & theft detection | Every refresh issues a new token in the same *family*. Presenting an already-used token revokes the entire family and is audited (`REFRESH_TOKEN_REUSE_DETECTED`). |
 | Lockout | 5 consecutive failures lock the account for 15 min (HTTP 423); counters reset on success or password reset. |
 | Enumeration resistance | Unknown account and wrong password return the same 401; a dummy hash check equalises timing; `forgot-password` always returns 202. |
-| MFA | RFC 6238 TOTP. Seeds are encrypted with AES-256-GCM (`ENCRYPTION_KEY`). Login returns `MFA_REQUIRED` until a valid code is supplied. Administrators can reset a user's MFA. *Policy decision pending: enforce MFA for privileged roles.* |
+| MFA | RFC 6238 TOTP. Seeds are encrypted with AES-256-GCM (`ENCRYPTION_KEY`). Login returns `MFA_REQUIRED` until a valid code is supplied. Administrators can reset a user's MFA. **Enforced for administrators and managing partners** (`lexora.security.mfa-enforced`, default on): until they enable MFA they can sign in but every endpoint except `/api/v1/auth/*` returns 403 `MFA_ENROLMENT_REQUIRED`, and their profile shows no permissions. Other roles and portal users may enable it. Enabling MFA returns 8 one-time recovery codes (stored only as SHA-256 hashes); a recovery code can be typed in place of the 6-digit code at login and is audited as `MFA_RECOVERY_CODE_USED`. An administrator reset clears the codes. |
 | Password reset / invite | One-time tokens (60 min reset, 72 h invite), hashed at rest, single use, invalidate all refresh tokens on completion. |
 | Rate limiting | Per-IP sliding window (default 20/min) on login, refresh, forgot and reset. In-memory: move to Redis before running multiple instances; configure trusted forwarded headers at the proxy. |
 | Sessions | Logout revokes the session family; "sign out everywhere" and password change revoke all of a user's refresh tokens. |
@@ -34,12 +34,46 @@ Files live in a private directory behind the `DocumentStorage` interface (S3-com
 
 ## Known limitations / to do
 
-- Email delivery is behind `MessageSender`; production has no provider until Phase 4 (non-dev profiles log only that a message was not delivered). Dev profile prints messages including links to the log.
+- Email delivery is behind `MessageSender`; production has no email provider yet (Phase 4 reminders and notifications use it, so they stay in-app until a provider is chosen) (non-dev profiles log only that a message was not delivered). Dev profile prints messages including links to the log.
 - MFA enrolment shows the secret and an otpauth URI (no QR image yet).
 - Refresh is single-use: two simultaneous refreshes from different tabs can trip reuse detection. The SPA uses a single-flight refresh per tab.
-- Account recovery for a lost MFA device is by administrator reset only.
+- Lost authenticator: use a recovery code, or ask an administrator to reset MFA. If the only administrator loses both, recovery needs database access. Keep at least two administrators.
+- A TOTP code can be reused within its 30-90 second window (no replay cache yet).
 - CSRF protection is disabled because the API is bearer-token based; the only cookie is `SameSite=Strict` and path-scoped to `/auth`. Revisit if cross-site deployments are introduced.
 
 ## Rwanda data protection (Law No. 058/2021)
 
 Designed for data minimisation, purpose limitation, retention policies, access restriction, audit trails and subject-rights workflows. **No automatic compliance is claimed.** Registration, DPO/DPIA duties, hosting location and cross-border transfer must be validated by qualified Rwandan privacy counsel.
+
+## Calendar, tasks and notifications (Phase 4)
+- Calendar events and tasks follow the matter's record-level rule: not visible means 404. Attendees and assignees must themselves be able to see the matter, so scheduling cannot be used to leak a matter's existence.
+- Notification text and reminder emails are deliberately generic ("A task was assigned to you"); no matter name, client or note content is stored in them. The recipient opens the record, where access rules apply.
+- Notifications can only be read or marked by their owner.
+- Scheduled reminders run every 15 minutes in the application process, once per item (events within 24 hours; tasks due by tomorrow or overdue, firm time zone Africa/Kigali). If more than one application instance is run, add a distributed lock before enabling the job on all of them.
+
+## Billing (Phase 5)
+- Financial separation: lawyers can read invoices of their own matters and log their own time but cannot create invoices or record payments; accountants can bill and record payments but have no access to privileged notes; receptionists have no billing access; the managing partner can read everything and change nothing financial.
+- Payments are append-only (trigger), idempotent on a client key, and applied under a row lock; every invoice, void and payment action is written to the audit log.
+- Money is stored as integers; the server computes subtotals, tax and balances.
+
+## Client portal (Phase 6)
+- Isolation by construction: every portal query starts from the client linked to the signed-in user in `client_users`. No endpoint accepts a client id, so an ID-swap cannot reach another client. Tests cover cross-client matters, documents, invoices and messages.
+- A client never sees privileged notes, the internal timeline, other parties, internal or HIGHLY_CONFIDENTIAL documents, draft or void invoices, or staff other than the lead lawyer.
+- The CLIENT role holds only `PORTAL_ACCESS`, so staff endpoints reject it; staff cannot call portal endpoints.
+- Client uploads are checked like staff uploads (type list, size, file signature), held in private storage and not part of any matter until staff accept them. Rejected files are deleted. Notifications about uploads and appointments are generic and never include a file name or topic. A client can have at most 20 pending uploads and 10 pending appointment requests. Every uploaded file (staff upload, new version, client upload) is scanned by ClamAV before it is stored. An infected file is refused (400 `FILE_INFECTED`) and the block is audited as `UPLOAD_BLOCKED_INFECTED` with the signature name, in its own transaction so the record survives the rollback. If the scanner cannot be reached the upload is refused (503 `SCAN_UNAVAILABLE`), never accepted unscanned. The production profile will not start without `ANTIVIRUS_HOST`. A clean scan does not prove a file is safe: ClamAV finds known threats only, and files should still be opened with care.
+- Portal accounts are created by staff with `PORTAL_MANAGE`, activated through the normal invite link (the password is chosen by the client), and revoking disables the account and its refresh tokens. Same lockout, rate limits and optional MFA as staff.
+- Every portal document download is written to the append-only document access log and the audit log.
+- Messages are visible to the client; staff are told so in the UI. Notifications are generic (no content).
+
+## Reports and privacy (Phase 7)
+- Reports are limited by `REPORT_OPERATIONS`, `REPORT_FINANCE` and `REPORT_STAFF` (managing partner holds all three, accountant finance only). They aggregate only and are never exposed to portal users. CSV export neutralises spreadsheet formulas and every export is audit-logged.
+- Consent is an append-only ledger (database trigger blocks edits and deletes); the current position of a purpose is its latest entry.
+- Data-subject requests carry a response deadline and a recorded decision by a `PRIVACY_MANAGE` holder. Actually erasing, correcting or exporting data is a supervised manual step, because legal-hold, retention and billing records may have to be kept; automated erasure is deliberately not offered.
+
+## Hardening (Phase 8)
+- API responses carry `Content-Security-Policy: default-src 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, HSTS and `Cache-Control: no-store`. The web container adds an application CSP (self only, no inline scripts) and the same headers on every route.
+- Unknown paths return 404, wrong methods 405, wrong content types 415 and malformed requests 400, never a 500 and never a stack trace or SQL text.
+- The `prod` profile turns on Secure cookies and switches off the API schema and Swagger UI; actuator exposes only health and info, without details.
+- Containers run as non-root users; only the web container publishes a port; the database and Redis are on an internal network.
+- CI builds both images, audits frontend dependencies (fails on high or critical) and Dependabot proposes weekly updates for Maven, npm, Docker and GitHub Actions.
+- Known limits: the rate limiter is in memory (per instance); `style-src` allows inline styles because Angular component styles need it; no WAF or intrusion detection; no independent penetration test yet.

@@ -87,9 +87,8 @@ public class AuthController {
     }
 
     @PostMapping("/mfa/enable")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void mfaEnable(@Valid @RequestBody MfaCodeRequest req) {
-        auth.enableMfa(CurrentUser.require().id(), req.code());
+    public ApiResponse<MfaEnabledResponse> mfaEnable(@Valid @RequestBody MfaCodeRequest req) {
+        return ApiResponse.ok(auth.enableMfa(CurrentUser.require().id(), req.code()));
     }
 
     private ApiResponse<AuthResponse> respond(LoginResult r, HttpServletResponse res) {

@@ -12,7 +12,7 @@ import rw.lexora.identity.security.CurrentUser;
 /**
  * Real aggregates, scoped by what the caller may see: matter figures follow the same record-level rule as the
  * matter list (assigned matters, or all with MATTER_READ_ALL). Sections the caller has no permission for are
- * omitted rather than shown empty. Hearings, tasks and finance widgets arrive with their modules.
+ * omitted rather than shown empty. Tasks and upcoming events come from the Phase 4 modules; finance widgets arrive in Phase 5.
  */
 @Service
 @Transactional(readOnly = true)
@@ -28,8 +28,13 @@ public class DashboardService {
 
     public record ClientStats(long total, long active, long newThisMonth, List<Count> byStatus) {}
 
+    public record Upcoming(UUID id, String eventType, String title, String matterReference, Instant startsAt) {}
+
+    public record TaskStats(long open, long overdue, long dueThisWeek) {}
+
     public record Dashboard(boolean firmWide, MatterStats matters, ClientStats clients, List<Workload> workload,
-                            Long conflictsAwaitingReview, List<Activity> recentActivity) {}
+                            Long conflictsAwaitingReview, List<Activity> recentActivity, TaskStats myTasks,
+                            List<Upcoming> upcoming) {}
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -47,7 +52,9 @@ public class DashboardService {
                 CurrentUser.has("CLIENT_READ") ? clientStats() : null,
                 firm ? workload() : null,
                 CurrentUser.has("CONFLICT_REVIEW") ? conflictsAwaitingReview() : null,
-                mattersVisible ? recentActivity(p) : List.of());
+                mattersVisible ? recentActivity(p) : List.of(),
+                CurrentUser.has("TASK_READ") ? myTasks(p) : null,
+                CurrentUser.has("CALENDAR_READ") ? upcoming(p) : List.of());
     }
 
     private static final String VISIBLE = """
@@ -113,6 +120,32 @@ public class DashboardService {
             return new Activity(from == null ? "MATTER_OPENED" : "STATUS_CHANGED", title, rs.getString("reference"),
                     rs.getObject("matter_id", UUID.class), rs.getTimestamp("changed_at").toInstant());
         });
+    }
+
+    private TaskStats myTasks(MapSqlParameterSource p) {
+        var q = new MapSqlParameterSource(p.getValues()).addValue("today", java.sql.Date.valueOf(
+                java.time.LocalDate.now(rw.lexora.matters.MatterService.FIRM_ZONE)));
+        return jdbc.queryForObject("""
+                select count(*) as open,
+                       count(*) filter (where due_date < :today::date) as overdue,
+                       count(*) filter (where due_date >= :today::date and due_date <= :today::date + 7) as week
+                from tasks where assignee_id = :uid and status in ('OPEN', 'IN_PROGRESS')
+                """, q, (rs, i) -> new TaskStats(rs.getLong("open"), rs.getLong("overdue"), rs.getLong("week")));
+    }
+
+    /** Next seven days, limited to events the caller may see (creator, attendee, or readable matter). */
+    private List<Upcoming> upcoming(MapSqlParameterSource p) {
+        return jdbc.query("""
+                select e.id, e.event_type, e.title, m.reference, e.starts_at from calendar_events e
+                left join matters m on m.id = e.matter_id
+                where e.status = 'SCHEDULED' and e.starts_at >= now() and e.starts_at < now() + interval '7 days'
+                  and (:all = true or e.created_by = :uid
+                       or exists (select 1 from calendar_event_attendees a where a.event_id = e.id and a.user_id = :uid)
+                       or (e.matter_id is not null and exists (select 1 from matter_assignments x
+                            where x.matter_id = e.matter_id and x.user_id = :uid)))
+                order by e.starts_at limit 8
+                """, p, (rs, i) -> new Upcoming(rs.getObject("id", UUID.class), rs.getString("event_type"),
+                rs.getString("title"), rs.getString("reference"), rs.getTimestamp("starts_at").toInstant()));
     }
 
     private static String label(String code) {

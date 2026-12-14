@@ -12,7 +12,7 @@ public final class AuthDtos {
 
     public record LoginRequest(@NotBlank @Email @Size(max = 254) String email,
                                @NotBlank @Size(max = 128) String password,
-                               @Size(max = 10) String mfaCode) {}
+                               @Size(max = 16) String mfaCode) {}
 
     public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 254) String email) {}
 
@@ -26,12 +26,16 @@ public final class AuthDtos {
 
     public record MfaSetupResponse(String secret, String otpauthUri) {}
 
+    public record MfaEnabledResponse(List<String> recoveryCodes) {}
+
     public record UserSummary(UUID id, String email, String fullName, List<String> roles, List<String> permissions,
-                              boolean mfaEnabled) {
-        public static UserSummary from(User u) {
+                              boolean mfaEnabled, boolean mfaRequired, boolean mfaSetupRequired) {
+        /** A user who must enrol in MFA sees no permissions until they have. */
+        public static UserSummary from(User u, boolean mfaRequired, boolean mfaSetupRequired) {
             return new UserSummary(u.getId(), u.getEmail(), u.getFullName(),
                     u.getRoles().stream().map(r -> r.getCode()).sorted().toList(),
-                    u.permissionCodes().stream().sorted().toList(), u.isMfaEnabled());
+                    mfaSetupRequired ? List.of() : u.permissionCodes().stream().sorted().toList(), u.isMfaEnabled(),
+                    mfaRequired, mfaSetupRequired);
         }
     }
 

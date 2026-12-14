@@ -42,6 +42,8 @@ public class Matter {
     private LocalDate closedOn;
     private String closureReason;
     private UUID conflictCheckId;
+    private String conflictOverrideReason;
+    private UUID conflictOverrideBy;
     private UUID createdBy;
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

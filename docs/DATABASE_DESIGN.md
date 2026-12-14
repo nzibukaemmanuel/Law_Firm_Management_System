@@ -29,3 +29,5 @@ See `ER_DIAGRAM.md`.
 - V16: `leave_types`, `leave_requests`; permissions LEAVE_REQUEST (all staff roles) and LEAVE_APPROVE (Administrator, Managing Partner).
 
 - V17: grants the ADMINISTRATOR role every permission except PORTAL_ACCESS.
+- V18: permissions MATTER_WRITE_ALL and CONFIDENTIAL_ACCESS, granted to ADMINISTRATOR.
+

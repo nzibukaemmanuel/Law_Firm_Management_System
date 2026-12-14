@@ -41,7 +41,8 @@ class ClientImportIntegrationTest extends ApiTestBase {
     void dryRunReportsRowsWithoutWritingAnything() throws Exception {
         String t = token(user("ADMINISTRATOR"));
         String last = "Imp" + u();
-        byte[] wb = workbook(new String[]{"INDIVIDUAL", "Aline", last, "", "", "", "a@b.rw", "0780000000", "Kigali", "Rwanda"},
+        String email = "import-" + u() + "@test.rw";
+        byte[] wb = workbook(new String[]{"INDIVIDUAL", "Aline", last, "", "", "", email, "0780000000", "Kigali", "Rwanda"},
                 new String[]{"CORPORATE", "", "", "", "", "", "", "", "", ""},
                 new String[]{"BOGUS", "x", "y"});
         mvc.perform(as(multipart("/api/v1/clients/import").file(file(wb)), t)).andExpect(status().isOk())

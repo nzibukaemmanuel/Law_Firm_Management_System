@@ -21,13 +21,22 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
     networks: [internal]
+  # Virus scanner for uploaded files. Not published outside the internal network. The first start downloads the
+  # signature database and can take several minutes; the backend waits until the scanner reports healthy.
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: [clamav-db:/var/lib/clamav]
+    networks: [internal]
   backend:
     build: ./backend
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
+      clamav: { condition: service_healthy }
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      ANTIVIRUS_HOST: clamav
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
@@ -62,5 +71,6 @@ services:
 volumes:
   pgdata:
   documents:
+  clamav-db:
 networks:
   internal:

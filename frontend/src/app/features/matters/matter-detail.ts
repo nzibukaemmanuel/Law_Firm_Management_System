@@ -6,6 +6,7 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterDetail, Party, pretty, STATUS_BADGE, TimelineEntry } from '../../core/legal-models';
 import { Modal } from '../../core/ui/modal';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { DocumentsPanel } from '../documents/documents-panel';
 
 type Tab = 'overview' | 'parties' | 'lawyers' | 'timeline' | 'documents' | 'activity';
@@ -16,7 +17,7 @@ const NEXT: Record<string, string[]> = {
 
 @Component({
   selector: 'lx-matter-detail',
-  imports: [RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel],
+  imports: [RowMenu, RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel],
   template: `
     <section class="mx-auto max-w-5xl">
       <a routerLink="/matters" class="text-sm text-navy/60 hover:text-navy">&larr; All matters</a>
@@ -64,7 +65,7 @@ const NEXT: Record<string, string[]> = {
                   @for (p of d.parties; track p.id) {
                     <li class="flex items-center justify-between py-2"><span><span class="font-medium">{{ p.name }}</span> <span class="lx-badge-neutral">{{ pretty(p.type) }}</span>
                       <span class="block text-xs text-navy/60">{{ p.description }} {{ p.email }} {{ p.phone }}</span></span>
-                      @if (d.access.canWrite) { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="removeParty(p)">Remove</button> }</li>
+                      @if (d.access.canWrite) { <lx-row-menu [actions]="partyActions" [label]="'Actions for ' + p.name" (selected)="removeParty(p)" /> }</li>
                   } @empty { <li class="py-4 text-navy/60">No parties recorded.</li> }
                 </ul>
                 @if (d.access.canWrite) {
@@ -212,6 +213,8 @@ export class MatterDetailPage {
       next: () => { this.partyForm.reset({ name: '', type: 'OPPOSING_PARTY' }); this.reload(); }, error: (e) => this.error.set(errorMessage(e)),
     });
   }
+  protected readonly partyActions: RowAction[] = [{ id: 'remove', label: 'Remove party', icon: 'trash', danger: true }];
+
   protected removeParty(p: Party): void {
     this.api.delete(`/matters/${this.id()}/parties/${p.id}`).subscribe({ next: () => this.reload(), error: (e) => this.error.set(errorMessage(e)) });
   }

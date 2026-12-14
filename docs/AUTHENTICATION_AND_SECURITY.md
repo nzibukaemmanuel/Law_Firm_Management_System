@@ -101,6 +101,6 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 
 ## Administrator access (V17)
 - The Administrator role holds every permission except PORTAL_ACCESS (client portal accounts only), so an administrator can open every area. New permissions added later must be granted to the role in their own migration.
-- Record-level rules still apply on purpose: a HIGHLY_CONFIDENTIAL document needs the uploader, the matter's lead lawyer or an explicit grant, and changing a matter needs an assignment to it. Reading all matters and clients is allowed.
+- Two explicit override permissions (V18), held by the Administrator role only: `MATTER_WRITE_ALL` (change any matter without an assignment) and `CONFIDENTIAL_ACCESS` (open HIGHLY_CONFIDENTIAL documents without being the uploader, the lead lawyer or granted). Every such opening is audited as `DOCUMENT_CONFIDENTIAL_OVERRIDE`. Other roles, including the Managing Partner, are unchanged. Administrators cannot hand out document grants (only the uploader or lead lawyer can).
 - An administrator must still enrol in MFA first; until then the account sees only the Account page.
 - Every administrator action is audited. Because the role can now read client records, the firm should restrict it to the people who need it.

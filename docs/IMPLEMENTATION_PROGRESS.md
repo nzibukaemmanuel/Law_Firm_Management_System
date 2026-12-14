@@ -1,5 +1,29 @@
 # Implementation Progress
 
+## Phase 4 - Calendar, tasks and notifications - COMPLETE (branch `phase-4-calendar-tasks-notifications`)
+
+**Completed**
+- Migration V7: calendar events, attendees, tasks, task comments, notifications.
+- Calendar API: appointments, hearings, deadlines, meetings; reschedule (with reason and count), cancel, complete; record-level visibility; attendees validated against matter access.
+- Tasks API: assignment, priorities, due dates, status, comments, overdue filter (Africa/Kigali date).
+- Notifications: in-app inbox API; scheduled reminders every 15 minutes (events within 24 h, tasks due or overdue), once per item; reminder email goes through `MessageSender` with generic text.
+- Dashboard: My tasks and Next 7 days.
+- Frontend: Calendar, Tasks, notification bell, dashboard widgets.
+
+**Tests executed**: backend `./mvnw test` **82/82 pass** (66 + calendar 7, tasks 6, reminders/notifications/dashboard 3). Frontend `ng test` **26/26 pass**, `ng build` succeeds.
+
+**Known gaps**
+- No production email provider (decision pending), so reminders are in-app only outside dev; the dev profile logs the email.
+- No double-booking warning when an attendee already has an overlapping event.
+- No recurring events, iCal/Google calendar sync, week or day grid view, or SMS reminders.
+- Attendee and assignee pickers use the matter staffing list, which roles without matter permissions (for example receptionist) cannot load; they can still schedule appointments without attendees.
+- Reminder job is not cluster-safe (single instance assumed).
+- Screens were not walked through in a browser by a person.
+
+**Decisions required**: production email provider and sender domain; reminder lead times (currently 24 h); who may see firm-wide calendars (currently `MATTER_READ_ALL` holders only); court-calendar or Rwanda public-holiday rules for deadline calculation.
+
+---
+
 ## Phase 3 - Core legal operations - COMPLETE (parts 1 and 2)
 
 **Completed (backend, tested)**
@@ -72,7 +96,7 @@
 
 **Local setup changes**: new required environment variables `JWT_SECRET`, `ENCRYPTION_KEY`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (see `.env.example`). Start the API with the `dev` profile to print invite/reset links to the log.
 
-**Next: Phase 3** - dashboard shell, client management, conflict checking, matters with record-level access (assigned lawyers), status history, documents with private storage.
+
 
 ---
 

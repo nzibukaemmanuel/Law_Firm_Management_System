@@ -235,7 +235,12 @@ class AuthFlowIntegrationTest {
         assertThat(noCode.getResponse().getStatus()).isEqualTo(401);
         assertThat((String) JsonPath.read(noCode.getResponse().getContentAsString(), "$.error.code")).isEqualTo("MFA_REQUIRED");
         assertThat(login(u.getEmail(), PW, "000000").getResponse().getStatus()).isEqualTo(401);
-        assertThat(login(u.getEmail(), PW, totp.codeAt(secret, Instant.now())).getResponse().getStatus()).isEqualTo(200);
+        // the enrolment code already used this time step, so it cannot sign in; the next step's code can
+        assertThat(login(u.getEmail(), PW, totp.codeAt(secret, Instant.now())).getResponse().getStatus()).isEqualTo(401);
+        String next = totp.codeAt(secret, Instant.now().plusSeconds(30));
+        assertThat(login(u.getEmail(), PW, next).getResponse().getStatus()).isEqualTo(200);
+        // replaying the accepted code is refused, as is the earlier one
+        assertThat(login(u.getEmail(), PW, next).getResponse().getStatus()).isEqualTo(401);
 
         // the stored seed is encrypted, never plaintext
         String stored = jdbc.queryForObject("select mfa_secret_encrypted from users where id = ?::uuid", String.class, u.getId().toString());

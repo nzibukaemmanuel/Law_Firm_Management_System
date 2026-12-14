@@ -208,3 +208,12 @@ Clients can send documents (held until staff accept them) and request appointmen
 - `mobile/`: Ionic 9 + Capacitor 8 + Angular 22. Sign-in (MFA code / recovery code), calendar (next 14 days), my tasks (mark done), matters (search, read-only detail), time entry (remembers hourly rate), notifications, sign out.
 - Verified: backend 139/139, mobile 28/28, dev and production builds, real-API contract run 20/20.
 - Not done: native Android/iOS builds on a device, offline mode, push notifications, in-app MFA enrolment, store release.
+
+## Phase 12 - MFA hardening (2026-12-14)
+- TOTP replay protection and a QR code on the web MFA set-up screen. Backend 139/139, frontend 42/42. The mobile app does not enrol MFA.
+
+## Phase 13 - Re-scan and quarantine (2026-12-14)
+- Hourly re-scan of stored files, quarantine of infected versions, administrator screen with release-by-reason. Verified by an integration test with a stand-in scanner and a frontend spec; not yet run against real ClamAV on a stack.
+
+## Phase 15 - Leave management (2026-12-14)
+- Leave requests, balances and approval (backend + web screen "Leave"); notifications to approvers and requesters. Not done: mobile screen, public holidays, carry-over, leave on the team calendar, an admin screen for allowances (API only).

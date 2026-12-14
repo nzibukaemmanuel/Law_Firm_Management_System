@@ -14,6 +14,7 @@ const NAV: NavItem[] = [
   { label: 'Matters', path: '/matters', any: ['MATTER_READ', 'MATTER_READ_ALL'], group: 'Practice' },
   { label: 'Documents', path: '/documents', any: ['DOCUMENT_READ'], group: 'Practice' },
   { label: 'Calendar', path: '/calendar', any: ['CALENDAR_READ'], group: 'Work' },
+  { label: 'Leave', path: '/leave', any: ['LEAVE_REQUEST'], group: 'Work' },
   { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], group: 'Work' },
   { label: 'Billing', path: '/billing', any: ['BILLING_READ'], group: 'Finance' },
   { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], group: 'Finance' },
@@ -21,6 +22,7 @@ const NAV: NavItem[] = [
   { label: 'Data requests', path: '/privacy', any: ['PRIVACY_MANAGE'], group: 'Administration' },
   { label: 'Users', path: '/admin/users', any: ['USER_READ'], group: 'Administration' },
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], group: 'Administration' },
+  { label: 'Quarantined files', path: '/admin/quarantine', any: ['SETTINGS_MANAGE'], group: 'Administration' },
   { label: 'My access', path: '/access', any: [], group: 'Account' },
   { label: 'Account & security', path: '/account', any: [], group: 'Account' },
 ];

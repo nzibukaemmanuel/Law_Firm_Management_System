@@ -60,6 +60,7 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Isolation by construction: every portal query starts from the client linked to the signed-in user in `client_users`. No endpoint accepts a client id, so an ID-swap cannot reach another client. Tests cover cross-client matters, documents, invoices and messages.
 - A client never sees privileged notes, the internal timeline, other parties, internal or HIGHLY_CONFIDENTIAL documents, draft or void invoices, or staff other than the lead lawyer.
 - The CLIENT role holds only `PORTAL_ACCESS`, so staff endpoints reject it; staff cannot call portal endpoints.
+- Client uploads are checked like staff uploads (type list, size, file signature), held in private storage and not part of any matter until staff accept them. Rejected files are deleted. Notifications about uploads and appointments are generic and never include a file name or topic. A client can have at most 20 pending uploads and 10 pending appointment requests. No virus scanning yet: add it before go-live.
 - Portal accounts are created by staff with `PORTAL_MANAGE`, activated through the normal invite link (the password is chosen by the client), and revoking disables the account and its refresh tokens. Same lockout, rate limits and optional MFA as staff.
 - Every portal document download is written to the append-only document access log and the audit log.
 - Messages are visible to the client; staff are told so in the UI. Notifications are generic (no content).

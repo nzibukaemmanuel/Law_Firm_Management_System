@@ -190,7 +190,8 @@
 ## Phase 9 - Decisions applied (in progress, 2026-12-14)
 Decisions are in `DECISIONS.md`.
 **Done**: invoice numbers `LEX-YYYY-NNNN`; conflict check required to open a matter, partner override with a reason (migration V11, audited). Found while testing: no role could override, because Managing Partner lacked `MATTER_WRITE`; it was granted (editing still needs assignment to the matter).
-**Tests**: backend 119/119, frontend 36/36, `ng build` succeeds.
+**Tests**: backend 125/125, frontend 41/41, `ng build` succeeds.
 Email through SMTP and SMS through Africa's Talking are in place, switched on by configuration. Staff with a phone number get a generic SMS with reminders. Tested against a local stand-in server, not against the real providers.
 MFA is enforced for administrators and managing partners, with one-time recovery codes (migration V12); portal users can enable it from their account page as before.
-**Not yet done**: portal uploads and appointment requests, staff mobile app.
+Clients can send documents (held until staff accept them) and request appointments (confirmed onto the calendar by staff); migration V13.
+**Not yet done**: staff mobile app, virus scanning of uploads.

@@ -178,6 +178,9 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 | GET | /portal/documents | Only `shared_with_client`, ACTIVE, not HIGHLY_CONFIDENTIAL, belonging to the client or the client's matters |
 | GET | /portal/documents/{id}/download | Same filter, else 404; logged in the document access log |
 | GET | /portal/invoices | ISSUED, PARTIALLY_PAID and PAID invoices only, with lines and balance (no drafts, no void) |
+| POST | /portal/uploads | Multipart `file`, optional `matterId` (must be the client's), optional `note`. Same file checks as staff uploads. Held for review, not yet a document. At most 20 pending (429 `TOO_MANY_PENDING`) |
+| GET | /portal/uploads | The client's own uploads with status PENDING, ACCEPTED or REJECTED and the reviewer's reason |
+| POST / GET | /portal/appointments | `{preferredStart (future), durationMinutes 15-240, topic, note?, matterId?}`; lists the client's own requests. At most 10 pending |
 | GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
 
 Other change: malformed JSON, missing parameters/parts and wrongly typed values now return 400 `BAD_REQUEST` instead of 500.
@@ -198,3 +201,15 @@ Firm-wide, read-only aggregates from live data; never returns notes, documents o
 | GET / POST | /clients/{id}/data-requests | CLIENT_READ / CLIENT_WRITE | Types ACCESS, CORRECTION, ERASURE, OBJECTION, PORTABILITY; due date is 30 days after opening (confirm the legal period with counsel) |
 | GET | /privacy/data-requests?status= | PRIVACY_MANAGE | Queue, oldest due first, with `overdue` |
 | POST | /privacy/data-requests/{id}/decision | PRIVACY_MANAGE | `{fulfilled, notes}`; decided once; recording a decision does not itself delete or export data |
+
+## Client requests (Phase 9, staff)
+Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff who can read that matter; accepting or confirming needs write access to it. A decision is final (409 afterwards).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /portal-requests/uploads?status= | Default PENDING |
+| POST | /portal-requests/uploads/{id}/accept | `{title?, matterId?, categoryId?, confidentiality?, sharedWithClient?}`. Creates a normal document (default GENERAL, shared with the client) |
+| POST | /portal-requests/uploads/{id}/reject | `{reason}`. The stored file is deleted |
+| GET | /portal-requests/appointments?status= | Default PENDING |
+| POST | /portal-requests/appointments/{id}/confirm | `{startsAt?, durationMinutes?, location?, responseNote?, attendeeIds?}`. Creates an APPOINTMENT calendar event |
+| POST | /portal-requests/appointments/{id}/decline | `{reason}` |

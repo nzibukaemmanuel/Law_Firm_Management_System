@@ -31,5 +31,5 @@ Items under "Still open" need an answer from the firm before work starts.
 2. Mandatory conflict check with partner override (done)
 3. Real email and SMS senders (done; needs the firm's SMTP and Africa's Talking accounts)
 4. TOTP MFA (done for staff roles that must use it; portal users can opt in)
-5. Portal uploads and appointment requests
+5. Portal uploads and appointment requests (done; portal MFA is the opt-in from step 4)
 6. Staff mobile app

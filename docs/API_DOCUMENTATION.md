@@ -14,8 +14,8 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 | GET | /system/info | Product/API info |
 | GET | /actuator/health | Liveness/readiness |
 | POST | /auth/login | `{email,password,mfaCode?}` (`mfaCode` is the 6-digit code or a recovery code) -> `{accessToken,expiresIn,user}` + refresh cookie. `user.mfaSetupRequired` is true for a privileged user who has not enrolled |
-| POST | /auth/refresh | Rotate refresh cookie -> new access token |
-| POST | /auth/logout | Revoke the session, clear cookie (204) |
+| POST | /auth/refresh | Rotate refresh cookie -> new access token. With header `X-Lexora-Client: mobile` the token is read from the body `{refreshToken}` instead and the new one is returned in the body |
+| POST | /auth/logout | Revoke the session, clear cookie (204). Mobile: body `{refreshToken}` |
 | POST | /auth/forgot-password | `{email}` -> always 202 |
 | POST | /auth/reset-password | `{token,newPassword}` (also activates invited accounts) (204) |
 

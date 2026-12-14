@@ -202,3 +202,9 @@ Clients can send documents (held until staff accept them) and request appointmen
 **Completed**: ClamAV in the production stack; every file that is uploaded is scanned before storage; fail-closed when the scanner is down; production refuses to start without it; blocked files are audited.
 **Tests**: backend 133/133. Real ClamAV verified on the production stack (EICAR blocked, clean file accepted, scanner stopped gives 503).
 **Not done**: scanning of files already stored, re-scanning when signatures update, quarantine review screen, scan of the Excel client import (it is parsed and not stored).
+
+## Phase 11 - Staff mobile app (2026-12-14, branch `phase-11-staff-mobile-app`)
+- Backend: mobile token flow (header `X-Lexora-Client: mobile`, refresh token in body), CORS header allowed, configurable origins.
+- `mobile/`: Ionic 9 + Capacitor 8 + Angular 22. Sign-in (MFA code / recovery code), calendar (next 14 days), my tasks (mark done), matters (search, read-only detail), time entry (remembers hourly rate), notifications, sign out.
+- Verified: backend 139/139, mobile 28/28, dev and production builds, real-API contract run 20/20.
+- Not done: native Android/iOS builds on a device, offline mode, push notifications, in-app MFA enrolment, store release.

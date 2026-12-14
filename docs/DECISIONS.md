@@ -34,4 +34,4 @@ Added later: virus scanning with ClamAV (not a firm decision, a security control
 3. Real email and SMS senders (done; needs the firm's SMTP and Africa's Talking accounts)
 4. TOTP MFA (done for staff roles that must use it; portal users can opt in)
 5. Portal uploads and appointment requests (done; portal MFA is the opt-in from step 4)
-6. Staff mobile app
+6. Staff mobile app (first version built in Phase 11; see IMPLEMENTATION_PROGRESS)

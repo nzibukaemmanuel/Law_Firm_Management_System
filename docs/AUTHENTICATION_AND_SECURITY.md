@@ -77,3 +77,10 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Containers run as non-root users; only the web container publishes a port; the database and Redis are on an internal network.
 - CI builds both images, audits frontend dependencies (fails on high or critical) and Dependabot proposes weekly updates for Maven, npm, Docker and GitHub Actions.
 - Known limits: the rate limiter is in memory (per instance); `style-src` allows inline styles because Angular component styles need it; no WAF or intrusion detection; no independent penetration test yet.
+
+## Staff mobile app (Phase 11)
+- The app sends `X-Lexora-Client: mobile` on sign-in. Only then does the API return the refresh token in the response body (no cookie). Refresh and logout take it from the body and ignore any cookie; in browser mode the body is ignored. A browser therefore never receives a script-readable refresh token.
+- On the device the refresh token is kept in the iOS Keychain / Android Keystore (secure-storage plugin). In a browser preview it is held in memory only. The access token is never persisted.
+- Refresh tokens rotate; reuse of an old token revokes the whole family (same as the web).
+- The app refuses sign-in for client accounts and for privileged users who still have to enrol in MFA (enrolment is done on the web).
+- CORS: the app's origins (`https://localhost` on Android, `capacitor://localhost` on iOS) must be listed in `CORS_ALLOWED_ORIGINS`.

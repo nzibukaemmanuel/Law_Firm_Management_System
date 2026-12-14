@@ -158,3 +158,26 @@ Money is whole Rwandan francs (integers). Invoice totals and tax are computed on
 | GET | /billing/summary | REPORT_FINANCE or BILLING_WRITE | Outstanding, overdue, collected this month |
 
 Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invoice row is locked while applying, so concurrent requests cannot overpay; amount above the balance returns `OVERPAYMENT` (409); the same `idempotencyKey` with the same invoice and amount returns the existing result without recording again; the same key for anything else returns `IDEMPOTENCY_KEY_REUSED`. Payments cannot be edited or deleted (a database trigger blocks it). Error codes added: `ENTRY_NOT_BILLABLE`, `NO_ITEMS`, `ZERO_TOTAL`, `INVALID_METHOD`, `OVERPAYMENT`, `IDEMPOTENCY_KEY_REUSED`.
+
+## Client communications (Phase 6, staff)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /clients/{id}/portal-users | PORTAL_MANAGE | Portal accounts of this client |
+| POST | /clients/{id}/portal-users | PORTAL_MANAGE | `{email, fullName}`; creates a CLIENT-role user (PENDING) and sends the standard invite |
+| DELETE | /clients/{id}/portal-users/{userId} | PORTAL_MANAGE | Disables the account and revokes its sessions |
+| GET | /clients/{id}/messages | CLIENT_READ | Thread; messages on matters the caller cannot read are hidden; marks client messages as seen |
+| POST | /clients/{id}/messages | COMMUNICATION_SEND | `{body, matterId?}`; the matter must belong to the client and be readable by the sender; notifies the client |
+| GET / POST | /clients/{id}/communications | CLIENT_READ / COMMUNICATION_SEND | Log of calls, meetings, emails, letters, SMS, other (`channel`, `direction`, `summary`, `occurredAt`) |
+
+## Client portal (Phase 6, client)
+Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
+| Method | Path | Notes |
+|---|---|---|
+| GET | /portal/me | Client name and reference |
+| GET | /portal/matters | Reference, title, status, category, opened date, lead lawyer only (no notes, parties, timeline) |
+| GET | /portal/documents | Only `shared_with_client`, ACTIVE, not HIGHLY_CONFIDENTIAL, belonging to the client or the client's matters |
+| GET | /portal/documents/{id}/download | Same filter, else 404; logged in the document access log |
+| GET | /portal/invoices | ISSUED, PARTIALLY_PAID and PAID invoices only, with lines and balance (no drafts, no void) |
+| GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
+
+Other change: malformed JSON, missing parameters/parts and wrongly typed values now return 400 `BAD_REQUEST` instead of 500.

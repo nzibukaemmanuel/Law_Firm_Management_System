@@ -13,3 +13,6 @@ dist/
 backend/data/
 .env.prod
 backups/
+
+# Local development login list written by the dev seeder
+dev-credentials.txt

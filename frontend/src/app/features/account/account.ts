@@ -1,3 +1,4 @@
+import { PasswordToggle } from '../../core/ui/password-toggle';
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -11,7 +12,7 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
 
 @Component({
   selector: 'lx-account',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PasswordToggle],
   template: `
     <section class="mx-auto max-w-3xl space-y-6">
       <h1 class="font-serif text-3xl font-semibold text-navy">Account & security</h1>
@@ -20,9 +21,9 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
         <h2 class="text-lg font-semibold">Change password</h2>
         <form class="mt-4 grid gap-4 sm:max-w-md" [formGroup]="pwForm" (ngSubmit)="changePassword()" novalidate>
           <div><label class="lx-label" for="cur">Current password</label>
-            <input id="cur" class="lx-input" type="password" formControlName="currentPassword" autocomplete="current-password" /></div>
+            <input id="cur" class="lx-input" type="password" lxPasswordToggle formControlName="currentPassword" autocomplete="current-password" /></div>
           <div><label class="lx-label" for="new">New password</label>
-            <input id="new" class="lx-input" type="password" formControlName="newPassword" autocomplete="new-password" />
+            <input id="new" class="lx-input" type="password" lxPasswordToggle formControlName="newPassword" autocomplete="new-password" />
             <p class="mt-1 text-xs" [class.text-danger]="pwForm.controls.newPassword.touched && pwForm.controls.newPassword.invalid">{{ hint }}</p>
             @if (pwForm.touched && pwForm.hasError('same')) { <p class="mt-1 text-xs text-danger">Choose a password different from the current one.</p> }
           </div>

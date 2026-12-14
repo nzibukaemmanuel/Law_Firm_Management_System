@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { IonButton, IonContent, IonInput, IonItem, IonList, IonSpinner } from '@ionic/angular';
+import { IonButton, IonContent, IonInput, IonInputPasswordToggle, IonItem, IonList, IonSpinner } from '@ionic/angular';
 import { errorCode, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { UserSummary } from '../../core/models';
@@ -21,7 +21,7 @@ export function whyNotAllowed(user: UserSummary): string | null {
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, IonContent, IonList, IonItem, IonInput, IonButton, IonSpinner],
+  imports: [ReactiveFormsModule, IonContent, IonList, IonItem, IonInput, IonInputPasswordToggle, IonButton, IonSpinner],
   template: `
     <ion-content class="ion-padding">
       <div style="max-width: 24rem; margin: 12vh auto 0;">
@@ -30,7 +30,7 @@ export function whyNotAllowed(user: UserSummary): string | null {
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <ion-list lines="full">
             <ion-item><ion-input label="Email" labelPlacement="floating" type="email" inputmode="email" autocomplete="username" formControlName="email" /></ion-item>
-            <ion-item><ion-input label="Password" labelPlacement="floating" type="password" autocomplete="current-password" formControlName="password" /></ion-item>
+            <ion-item><ion-input label="Password" labelPlacement="floating" type="password" autocomplete="current-password" formControlName="password"><ion-input-password-toggle slot="end" /></ion-input></ion-item>
             @if (needsCode()) {
               <ion-item><ion-input label="Authentication code or recovery code" labelPlacement="floating" autocomplete="one-time-code" maxlength="16" formControlName="mfaCode" /></ion-item>
             }

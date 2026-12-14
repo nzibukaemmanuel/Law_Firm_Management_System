@@ -1,3 +1,4 @@
+import { PasswordToggle } from '../../core/ui/password-toggle';
 import { Component, inject, input, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -10,7 +11,7 @@ const matches = (g: AbstractControl): ValidationErrors | null =>
 
 @Component({
   selector: 'lx-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, AuthLayout],
+  imports: [ReactiveFormsModule, RouterLink, AuthLayout, PasswordToggle],
   template: `
     <lx-auth-layout>
       <h2 class="font-serif text-3xl font-semibold text-navy">Choose a new password</h2>
@@ -21,12 +22,12 @@ const matches = (g: AbstractControl): ValidationErrors | null =>
         <form class="mt-6 space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <div>
             <label class="lx-label" for="np">New password</label>
-            <input id="np" class="lx-input" type="password" formControlName="newPassword" autocomplete="new-password" />
+            <input id="np" class="lx-input" type="password" lxPasswordToggle formControlName="newPassword" autocomplete="new-password" />
             <p class="mt-1 text-xs" [class.text-danger]="form.controls.newPassword.touched && form.controls.newPassword.invalid">{{ hint }}</p>
           </div>
           <div>
             <label class="lx-label" for="cp">Confirm password</label>
-            <input id="cp" class="lx-input" type="password" formControlName="confirm" autocomplete="new-password" />
+            <input id="cp" class="lx-input" type="password" lxPasswordToggle formControlName="confirm" autocomplete="new-password" />
             @if (form.touched && form.hasError('mismatch')) { <p class="mt-1 text-xs text-danger">Passwords do not match.</p> }
           </div>
           @if (error()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }

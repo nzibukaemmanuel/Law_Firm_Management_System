@@ -1,3 +1,4 @@
+import { PasswordToggle } from '../../core/ui/password-toggle';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { AuthLayout } from './auth-layout';
 
 @Component({
   selector: 'lx-login',
-  imports: [ReactiveFormsModule, RouterLink, AuthLayout],
+  imports: [ReactiveFormsModule, RouterLink, AuthLayout, PasswordToggle],
   template: `
     <lx-auth-layout>
       <h2 class="font-serif text-3xl font-semibold text-navy">Sign in</h2>
@@ -25,7 +26,7 @@ import { AuthLayout } from './auth-layout';
         </div>
         <div>
           <label class="lx-label" for="password">Password</label>
-          <input id="password" class="lx-input" type="password" formControlName="password" autocomplete="current-password" />
+          <input id="password" class="lx-input" type="password" lxPasswordToggle formControlName="password" autocomplete="current-password" />
           @if (form.controls.password.touched && form.controls.password.invalid) {
             <p class="mt-1 text-xs text-danger">Enter your password.</p>
           }

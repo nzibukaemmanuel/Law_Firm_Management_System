@@ -194,4 +194,11 @@ Decisions are in `DECISIONS.md`.
 Email through SMTP and SMS through Africa's Talking are in place, switched on by configuration. Staff with a phone number get a generic SMS with reminders. Tested against a local stand-in server, not against the real providers.
 MFA is enforced for administrators and managing partners, with one-time recovery codes (migration V12); portal users can enable it from their account page as before.
 Clients can send documents (held until staff accept them) and request appointments (confirmed onto the calendar by staff); migration V13.
-**Not yet done**: staff mobile app, virus scanning of uploads.
+**Not yet done**: staff mobile app.
+
+---
+
+## Phase 10 - Virus scanning (2026-12-14)
+**Completed**: ClamAV in the production stack; every file that is uploaded is scanned before storage; fail-closed when the scanner is down; production refuses to start without it; blocked files are audited.
+**Tests**: backend 133/133. Real ClamAV verified on the production stack (EICAR blocked, clean file accepted, scanner stopped gives 503).
+**Not done**: scanning of files already stored, re-scanning when signatures update, quarantine review screen, scan of the Excel client import (it is parsed and not stored).

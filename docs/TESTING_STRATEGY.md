@@ -30,3 +30,6 @@ Lawyer cannot open an unassigned matter - passing. Accountant cannot read privil
 ## Not covered yet
 - Browser end-to-end tests (Playwright) - the full journey is tested at API level; screens have only been unit-tested and were not walked through by a person.
 - Load and soak testing; penetration test; accessibility audit with assistive technology; mobile app.
+
+## Virus scanning
+`ClamAvScannerTest` checks the clamd INSTREAM framing, chunking, the FOUND and ERROR replies and an unreachable scanner against a stand-in server, plus the production refusal to start without a scanner. `VirusScanIntegrationTest` uses a stub scanner to prove that staff uploads, new versions and client uploads are all scanned, that nothing is stored for an infected file, that the audit record survives, and that a scanner outage refuses the upload. The real scanner was exercised by hand against the production stack with the EICAR test file (blocked, signature Eicar-Test-Signature, audited) and with the scanner stopped (503). That manual check is not part of CI.

@@ -55,3 +55,7 @@ Both are optional and switched on by configuration in `.env.prod`:
 | `SMS_USERNAME`, `SMS_API_KEY`, `SMS_SENDER_ID` | Africa's Talking account. Use username `sandbox` and `SMS_BASE_URL=https://api.sandbox.africastalking.com` to test without sending real messages. |
 
 Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets will not arrive. A delivery failure is logged without the address or text. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.
+
+## Virus scanning
+
+The production stack runs ClamAV (`clamav` service, internal network only) and the backend refuses to start without it (`ANTIVIRUS_HOST=clamav` is set in `docker-compose.prod.yml`). Plan for about 1.5 GB of memory for the scanner. The first start downloads the signature database and the backend waits until the scanner is healthy; signatures are kept in the `clamav-db` volume and refreshed automatically, which needs outbound internet access from that container. If the scanner is down, uploads fail with 503 until it is back. To check it by hand, upload the standard EICAR test file: it must be refused with `FILE_INFECTED`. Do not keep the EICAR file on a machine with desktop antivirus, which will quarantine it.

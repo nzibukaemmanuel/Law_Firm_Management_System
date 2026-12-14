@@ -3,6 +3,10 @@ package rw.lexora.documents;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import rw.lexora.audit.AuditService;
 import org.springframework.web.multipart.MultipartFile;
 import rw.lexora.common.api.ApiException;
 
@@ -28,6 +32,20 @@ public class FileValidator {
             Map.entry("jpg", "image/jpeg"),
             Map.entry("jpeg", "image/jpeg"));
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FileValidator.class);
+
+    private final VirusScanner scanner;
+    private final AuditService audit;
+    private final TransactionTemplate independent;
+
+    public FileValidator(VirusScanner scanner, AuditService audit, PlatformTransactionManager tx) {
+        this.scanner = scanner;
+        this.audit = audit;
+        // The audit record of a blocked file must survive the rollback of the upload that caused it.
+        this.independent = new TransactionTemplate(tx);
+        this.independent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
     public record Validated(String filename, String contentType, byte[] bytes) {}
 
     public Validated validate(MultipartFile file) {
@@ -51,7 +69,25 @@ public class FileValidator {
         if (!signatureMatches(ext, bytes)) {
             throw ApiException.badRequest("FILE_CONTENT_MISMATCH", "The file content does not match its extension");
         }
+        scan(filename, bytes);
         return new Validated(filename, type, bytes);
+    }
+
+    /** Refuses infected files, and refuses to guess when the scanner cannot be reached. */
+    private void scan(String filename, byte[] bytes) {
+        VirusScanner.ScanResult result;
+        try {
+            result = scanner.scan(bytes);
+        } catch (java.io.IOException e) {
+            log.error("Virus scan failed: {}", e.getClass().getSimpleName());
+            throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "SCAN_UNAVAILABLE",
+                    "The file could not be checked for viruses right now. Please try again shortly.");
+        }
+        if (!result.clean()) {
+            independent.executeWithoutResult(t -> audit.record("UPLOAD_BLOCKED_INFECTED", "FILE", null,
+                    java.util.Map.of("signature", String.valueOf(result.signature()), "sizeBytes", bytes.length)));
+            throw ApiException.badRequest("FILE_INFECTED", "This file was blocked because it may contain a virus");
+        }
     }
 
     /** Strips any path and control characters; the name is for display and downloads only, never for storage. */

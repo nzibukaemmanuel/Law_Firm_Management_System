@@ -2,6 +2,8 @@
 lexora:
   security:
     cookie-secure: true          # refresh cookie only over HTTPS
+  antivirus:
+    required: true               # refuse to start without a scanner
 springdoc:
   api-docs:
     enabled: false               # no public API schema in production

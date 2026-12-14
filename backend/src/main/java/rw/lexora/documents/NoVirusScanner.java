@@ -23,6 +23,9 @@ public class NoVirusScanner implements VirusScanner {
     }
 
     @Override
+    public boolean active() { return false; }
+
+    @Override
     public ScanResult scan(byte[] content) {
         return ScanResult.ok();
     }

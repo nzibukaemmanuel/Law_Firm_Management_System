@@ -52,7 +52,11 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
           <button class="lx-btn-accent mt-4" type="button" (click)="startMfa()" [disabled]="busy()">Set up authenticator</button>
         } @else {
           <ol class="mt-3 list-decimal space-y-3 pl-5 text-sm">
-            <li>In your authenticator app add a time-based account using this key:
+            <li>Scan this code with your authenticator app:
+              @if (qr()) {
+                <img class="mt-2 h-44 w-44 rounded-lg border border-navy/10 bg-white p-2" [src]="qr()!" alt="QR code for the authenticator app" />
+              }
+              <span class="mt-2 block">Or add a time-based account manually using this key:</span>
               <p class="mt-1 break-all rounded-lg bg-soft p-3 font-mono text-sm tracking-wider">{{ setup()!.secret }}</p>
               <details class="mt-1 text-xs text-navy/60"><summary class="cursor-pointer">Or use the otpauth link</summary>
                 <p class="mt-1 break-all font-mono">{{ setup()!.otpauthUri }}</p></details>
@@ -88,6 +92,7 @@ export class Account {
   protected readonly mfaError = signal<string | null>(null);
   protected readonly setup = signal<MfaSetup | null>(null);
   protected readonly recoveryCodes = signal<string[]>([]);
+  protected readonly qr = signal<string | null>(null);
 
   protected readonly pwForm = this.fb.group(
     { currentPassword: ['', Validators.required], newPassword: ['', [Validators.required, passwordPolicy]] },
@@ -108,9 +113,20 @@ export class Account {
   protected startMfa(): void {
     this.busy.set(true);
     this.api.post<MfaSetup>('/auth/mfa/setup').subscribe({
-      next: (s) => { this.setup.set(s); this.busy.set(false); },
+      next: (s) => { this.setup.set(s); this.busy.set(false); void this.drawQr(s.otpauthUri); },
       error: (e) => { this.busy.set(false); this.mfaError.set(errorMessage(e)); },
     });
+  }
+
+  /** Drawn in the browser so the secret never goes to a third-party QR service. */
+  private async drawQr(uri: string): Promise<void> {
+    try {
+      const { toString } = await import('qrcode');
+      const svg = await toString(uri, { type: 'svg', margin: 0 });
+      this.qr.set('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+    } catch {
+      this.qr.set(null); // the manual key is still shown
+    }
   }
 
   protected enableMfa(): void {
@@ -118,7 +134,7 @@ export class Account {
     this.busy.set(true);
     this.mfaError.set(null);
     this.api.post<MfaEnabled>('/auth/mfa/enable', this.mfaForm.getRawValue()).subscribe({
-      next: (r) => this.auth.reloadProfile().subscribe(() => { this.recoveryCodes.set(r.recoveryCodes); this.setup.set(null); this.busy.set(false); }),
+      next: (r) => this.auth.reloadProfile().subscribe(() => { this.recoveryCodes.set(r.recoveryCodes); this.setup.set(null); this.qr.set(null); this.busy.set(false); }),
       error: (e) => { this.busy.set(false); this.mfaError.set(errorMessage(e)); },
     });
   }

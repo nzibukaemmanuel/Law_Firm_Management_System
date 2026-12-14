@@ -42,6 +42,21 @@ public class TotpService {
         return ok;
     }
 
+    /** The time step whose code matches (within the tolerance window), if any. */
+    public java.util.OptionalLong matchingStep(String secret, String code, Instant now) {
+        if (code == null || !code.matches("\\d{6}")) {
+            return java.util.OptionalLong.empty();
+        }
+        long step = now.getEpochSecond() / 30;
+        long found = -1;
+        for (int d = -1; d <= 1; d++) {
+            if (MessageDigest.isEqual(codeForStep(secret, step + d).getBytes(), code.getBytes())) {
+                found = step + d;
+            }
+        }
+        return found < 0 ? java.util.OptionalLong.empty() : java.util.OptionalLong.of(found);
+    }
+
     public String codeAt(String secret, Instant time) {
         return codeForStep(secret, time.getEpochSecond() / 30);
     }

@@ -77,3 +77,24 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Containers run as non-root users; only the web container publishes a port; the database and Redis are on an internal network.
 - CI builds both images, audits frontend dependencies (fails on high or critical) and Dependabot proposes weekly updates for Maven, npm, Docker and GitHub Actions.
 - Known limits: the rate limiter is in memory (per instance); `style-src` allows inline styles because Angular component styles need it; no WAF or intrusion detection; no independent penetration test yet.
+
+## Staff mobile app (Phase 11)
+- The app sends `X-Lexora-Client: mobile` on sign-in. Only then does the API return the refresh token in the response body (no cookie). Refresh and logout take it from the body and ignore any cookie; in browser mode the body is ignored. A browser therefore never receives a script-readable refresh token.
+- On the device the refresh token is kept in the iOS Keychain / Android Keystore (secure-storage plugin). In a browser preview it is held in memory only. The access token is never persisted.
+- Refresh tokens rotate; reuse of an old token revokes the whole family (same as the web).
+- The app refuses sign-in for client accounts and for privileged users who still have to enrol in MFA (enrolment is done on the web).
+- CORS: the app's origins (`https://localhost` on Android, `capacitor://localhost` on iOS) must be listed in `CORS_ALLOWED_ORIGINS`.
+
+## MFA hardening (Phase 12)
+- Replay protection: the TOTP time step of each accepted code is stored (`users.mfa_last_step`, claimed with one atomic UPDATE). A code for that step or an earlier one is refused, so an observed code cannot be reused. Consequence: the code used to confirm enrolment cannot also be used to sign in; wait for the next code.
+- The set-up screen draws a QR code in the browser (the `qrcode` package); the secret is not sent to any external QR service. The text key stays as a fallback.
+
+## Re-scanning and quarantine (Phase 13)
+- Each stored file version has a scan status (UNSCANNED, CLEAN, QUARANTINED). When a real scanner is configured, an hourly job scans unscanned versions first, then re-scans clean ones older than `lexora.antivirus.rescan-after-days` (default 7), `rescan-batch-size` (default 50) per run.
+- An infected version is quarantined: it is kept in storage but every download or preview returns 423 `FILE_QUARANTINED`, including the client portal. The event is audited as `DOCUMENT_QUARANTINED` (actor "system").
+- Administrators (SETTINGS_MANAGE) see the list under Administration > Quarantined files, can scan now, and can release a file with a written reason (`DOCUMENT_QUARANTINE_RELEASED`).
+- If the scanner or the file is unavailable the version is left as it was and retried next run. Excel client imports are still not scanned.
+
+## Development accounts and user deletion (Phase 14)
+- `DevUserSeeder` (off by default; `lexora.dev-seed.enabled=true`) creates one account per staff role (`*@lexora.example`) with random passwords written to the git-ignored `dev-credentials.txt`. It refuses to start under the `prod` profile. There are no fixed passwords anywhere.
+- `DELETE /api/v1/users/{id}` (USER_MANAGE) permanently removes an account that appears in no other record. Otherwise 409 `USER_HAS_HISTORY` (disable it instead). You cannot delete yourself or the last active administrator. Audited as `USER_DELETED`.

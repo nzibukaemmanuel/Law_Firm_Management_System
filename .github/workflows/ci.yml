@@ -51,6 +51,26 @@ jobs:
       - name: Production build
         run: npx ng build
 
+  mobile:
+    name: Mobile (Ionic, tests and build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Unit tests
+        run: npx ng test --watch=false
+      - name: Production build
+        run: npx ng build
+
   docker:
     name: Docker images build
     runs-on: ubuntu-latest

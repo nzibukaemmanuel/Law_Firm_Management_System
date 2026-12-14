@@ -1,65 +1,119 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { Icon, IconName } from '../../core/ui/icon';
 import { NotificationBell } from '../notifications/notification-bell';
 
-interface NavItem { label: string; path: string; any: string[]; exact?: boolean; group: string; }
+interface NavItem { label: string; path: string; any: string[]; icon: IconName; exact?: boolean; group: string; }
 
 /** Only items for which the user holds at least one permission are shown (UX only; the API enforces access). */
 const NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/', any: ['DASHBOARD_VIEW'], exact: true, group: 'Workspace' },
-  { label: 'My portal', path: '/portal', any: ['PORTAL_ACCESS'], group: 'Workspace' },
-  { label: 'Clients', path: '/clients', any: ['CLIENT_READ'], group: 'Practice' },
-  { label: 'Conflict checks', path: '/conflicts', any: ['CONFLICT_CHECK', 'CONFLICT_REVIEW'], group: 'Practice' },
-  { label: 'Matters', path: '/matters', any: ['MATTER_READ', 'MATTER_READ_ALL'], group: 'Practice' },
-  { label: 'Documents', path: '/documents', any: ['DOCUMENT_READ'], group: 'Practice' },
-  { label: 'Calendar', path: '/calendar', any: ['CALENDAR_READ'], group: 'Work' },
-  { label: 'Leave', path: '/leave', any: ['LEAVE_REQUEST'], group: 'Work' },
-  { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], group: 'Work' },
-  { label: 'Billing', path: '/billing', any: ['BILLING_READ'], group: 'Finance' },
-  { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], group: 'Finance' },
-  { label: 'Client requests', path: '/portal-requests', any: ['PORTAL_MANAGE'], group: 'Practice' },
-  { label: 'Data requests', path: '/privacy', any: ['PRIVACY_MANAGE'], group: 'Administration' },
-  { label: 'Users', path: '/admin/users', any: ['USER_READ'], group: 'Administration' },
-  { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], group: 'Administration' },
-  { label: 'Quarantined files', path: '/admin/quarantine', any: ['SETTINGS_MANAGE'], group: 'Administration' },
-  { label: 'My access', path: '/access', any: [], group: 'Account' },
-  { label: 'Account & security', path: '/account', any: [], group: 'Account' },
+  { label: 'Dashboard', path: '/', any: ['DASHBOARD_VIEW'], icon: 'dashboard', exact: true, group: 'Workspace' },
+  { label: 'My portal', path: '/portal', any: ['PORTAL_ACCESS'], icon: 'home', group: 'Workspace' },
+  { label: 'Clients', path: '/clients', any: ['CLIENT_READ'], icon: 'users', group: 'Practice' },
+  { label: 'Conflict checks', path: '/conflicts', any: ['CONFLICT_CHECK', 'CONFLICT_REVIEW'], icon: 'scale', group: 'Practice' },
+  { label: 'Matters', path: '/matters', any: ['MATTER_READ', 'MATTER_READ_ALL'], icon: 'briefcase', group: 'Practice' },
+  { label: 'Documents', path: '/documents', any: ['DOCUMENT_READ'], icon: 'folder', group: 'Practice' },
+  { label: 'Calendar', path: '/calendar', any: ['CALENDAR_READ'], icon: 'calendar', group: 'Work' },
+  { label: 'Leave', path: '/leave', any: ['LEAVE_REQUEST'], icon: 'sun', group: 'Work' },
+  { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], icon: 'tasks', group: 'Work' },
+  { label: 'Billing', path: '/billing', any: ['BILLING_READ'], icon: 'receipt', group: 'Finance' },
+  { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], icon: 'chart', group: 'Finance' },
+  { label: 'Client requests', path: '/portal-requests', any: ['PORTAL_MANAGE'], icon: 'inbox', group: 'Practice' },
+  { label: 'Data requests', path: '/privacy', any: ['PRIVACY_MANAGE'], icon: 'shield', group: 'Administration' },
+  { label: 'Users', path: '/admin/users', any: ['USER_READ'], icon: 'user', group: 'Administration' },
+  { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], icon: 'key', group: 'Administration' },
+  { label: 'Quarantined files', path: '/admin/quarantine', any: ['SETTINGS_MANAGE'], icon: 'alert', group: 'Administration' },
+  { label: 'My access', path: '/access', any: [], icon: 'lock', group: 'Account' },
+  { label: 'Account & security', path: '/account', any: [], icon: 'user', group: 'Account' },
 ];
+
+const COLLAPSED_KEY = 'lexora.sidebar.collapsed';
+const DESKTOP = '(min-width: 1024px)';
 
 @Component({
   selector: 'lx-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, Icon],
+  host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
-    <div class="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
-      <aside class="bg-navy text-white lg:sticky lg:top-0 lg:block lg:h-screen" [class.hidden]="!menuOpen()">
-        <div class="flex h-16 items-center border-b border-navy/10 bg-white px-4"><img src="brand/lexora-logo-wide.png" alt="LEXORA Law Firm Management System" class="h-11 w-auto" /></div>
-        <nav class="px-3 pb-6 pt-4" aria-label="Main">
-          @for (g of groups(); track g.name) {
-            <p class="mt-5 px-3 text-xs font-semibold uppercase tracking-wider text-white/40">{{ g.name }}</p>
-            @for (item of g.items; track item.path) {
-              <a [routerLink]="item.path" routerLinkActive="bg-white/10 text-gold" [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                 class="mt-1 block rounded-lg px-3 py-2 text-sm text-white/80 transition hover:bg-white/5 hover:text-white"
-                 (click)="menuOpen.set(false)">{{ item.label }}</a>
+    <a href="#main-content" class="sr-only z-50 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+       (click)="skipToMain($event)">Skip to main content</a>
+
+    <div class="min-h-screen transition-[grid-template-columns] duration-200 lg:grid motion-reduce:transition-none"
+         [class]="rail() ? 'lg:grid-cols-[4.5rem_1fr]' : 'lg:grid-cols-[16rem_1fr]'">
+
+      @if (menuOpen()) {
+        <div class="fixed inset-0 z-30 bg-navy/50 lg:hidden" aria-hidden="true" (click)="menuOpen.set(false)"></div>
+      }
+
+      <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-navy text-white transition-transform duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0"
+             [class.translate-x-0]="menuOpen()" [class.-translate-x-full]="!menuOpen()" [attr.inert]="drawerHidden() ? '' : null">
+        <div class="flex h-16 shrink-0 items-center border-b border-navy/10 bg-white" [class]="rail() ? 'justify-center px-2' : 'px-4'">
+          @if (rail()) {
+            <img src="brand/lexora-icon.png" alt="LEXORA" class="h-10 w-10 rounded-lg" />
+          } @else {
+            <img src="brand/lexora-logo-wide.png" alt="LEXORA Law Firm Management System" class="h-11 w-auto" />
+          }
+          <button type="button" class="ml-auto rounded-lg p-2 text-navy hover:bg-soft lg:hidden" aria-label="Close menu" (click)="menuOpen.set(false)">
+            <lx-icon name="close" />
+          </button>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main">
+          @for (g of groups(); track g.name; let first = $first) {
+            @if (rail()) {
+              @if (!first) { <hr class="mx-2 my-3 border-white/10" /> }
+            } @else {
+              <p class="px-3 text-xs font-semibold uppercase tracking-wider text-white/60" [class]="first ? 'mt-2' : 'mt-5'">{{ g.name }}</p>
             }
+            <ul class="mt-1 space-y-1">
+              @for (item of g.items; track item.path) {
+                <li>
+                  <a [routerLink]="item.path" routerLinkActive="bg-white/10 text-gold" #rla="routerLinkActive"
+                     [routerLinkActiveOptions]="{ exact: !!item.exact }" [attr.aria-current]="rla.isActive ? 'page' : null"
+                     [attr.title]="rail() ? item.label : null" [attr.aria-label]="rail() ? item.label : null"
+                     class="group flex items-center gap-3 rounded-lg py-2 text-sm text-white/85 transition hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-gold"
+                     [class]="rail() ? 'justify-center px-2' : 'px-3'" (click)="menuOpen.set(false)">
+                    <lx-icon [name]="item.icon" />
+                    @if (!rail()) { <span class="truncate">{{ item.label }}</span> }
+                  </a>
+                </li>
+              }
+            </ul>
           }
         </nav>
+
+        <div class="hidden shrink-0 border-t border-white/10 p-3 lg:block">
+          <button type="button" (click)="toggleRail()" [attr.aria-expanded]="!collapsed()" aria-controls="sidebar"
+                  [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'" [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+                  class="flex w-full items-center gap-3 rounded-lg py-2 text-sm text-white/85 transition hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-gold"
+                  [class]="rail() ? 'justify-center px-2' : 'px-3'">
+            <lx-icon [name]="collapsed() ? 'expand' : 'collapse'" />
+            @if (!rail()) { <span>Collapse</span> }
+          </button>
+        </div>
       </aside>
 
       <div class="flex min-w-0 flex-col">
-        <header class="flex h-16 items-center justify-between border-b border-navy/10 bg-white px-4 sm:px-8">
-          <button class="lx-btn-ghost lg:hidden" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">Menu</button>
+        <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-navy/10 bg-white px-3 sm:px-6 lg:px-8">
+          <button class="lx-btn-ghost !px-2.5 lg:hidden" type="button" (click)="menuOpen.set(!menuOpen())" aria-controls="sidebar"
+                  [attr.aria-expanded]="menuOpen()" aria-label="Open menu">
+            <lx-icon name="menu" />
+          </button>
           <span class="hidden lg:block"></span>
-          <div class="flex items-center gap-3">
+          <div class="flex min-w-0 items-center gap-2 sm:gap-3">
             <lx-notification-bell />
-            <div class="text-right leading-tight">
-              <p class="text-sm font-medium text-navy">{{ user()?.fullName }}</p>
-              <p class="text-xs text-navy/60">{{ roleLabel() }}</p>
+            <div class="hidden min-w-0 text-right leading-tight sm:block">
+              <p class="truncate text-sm font-medium text-navy">{{ user()?.fullName }}</p>
+              <p class="truncate text-xs text-navy/70">{{ roleLabel() }}</p>
             </div>
-            <button class="lx-btn-ghost" type="button" (click)="signOut()">Sign out</button>
+            <button class="lx-btn-ghost !px-2.5 sm:!px-4" type="button" (click)="signOut()" aria-label="Sign out">
+              <lx-icon name="logout" /><span class="hidden sm:inline">Sign out</span>
+            </button>
           </div>
         </header>
-        <main class="flex-1 p-4 sm:p-8"><router-outlet /></main>
+        <main id="main-content" #main tabindex="-1" class="flex-1 p-4 outline-none sm:p-6 lg:p-8"><router-outlet /></main>
       </div>
     </div>
   `,
@@ -67,8 +121,15 @@ const NAV: NavItem[] = [
 export class Shell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly main = viewChild<ElementRef<HTMLElement>>('main');
   protected readonly user = this.auth.user;
   protected readonly menuOpen = signal(false);
+  protected readonly collapsed = signal(readCollapsed());
+  private readonly desktop = signal(isDesktop());
+  /** The icon-only rail applies on wide screens; the small-screen drawer is always full width. */
+  protected readonly rail = computed(() => this.collapsed() && this.desktop());
+  /** On small screens the closed drawer is off-canvas, so keep it out of the tab order and the accessibility tree. */
+  protected readonly drawerHidden = computed(() => !this.desktop() && !this.menuOpen());
   protected readonly roleLabel = computed(() => (this.user()?.roles ?? []).map((r) => r.replace(/_/g, ' ').toLowerCase()).join(', '));
   protected readonly groups = computed(() => {
     this.user(); // re-evaluate when the profile changes
@@ -76,7 +137,37 @@ export class Shell {
     return [...new Set(visible.map((n) => n.group))].map((name) => ({ name, items: visible.filter((n) => n.group === name) }));
   });
 
+  constructor() {
+    const media = typeof matchMedia === 'function' ? matchMedia(DESKTOP) : null;
+    const onChange = (e: MediaQueryListEvent): void => { this.desktop.set(e.matches); if (e.matches) this.menuOpen.set(false); };
+    media?.addEventListener('change', onChange);
+    // After navigating, move focus to the page so keyboard and screen-reader users start at the new content.
+    const nav = this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe(() => {
+      this.main()?.nativeElement.focus({ preventScroll: true });
+    });
+    inject(DestroyRef).onDestroy(() => { media?.removeEventListener('change', onChange); nav.unsubscribe(); });
+  }
+
+  protected toggleRail(): void {
+    const next = !this.collapsed();
+    this.collapsed.set(next);
+    try { localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0'); } catch { /* storage unavailable: keep it for this visit only */ }
+  }
+
+  protected skipToMain(event: Event): void {
+    event.preventDefault(); // a plain #fragment link would fight the router's <base href>
+    this.main()?.nativeElement.focus();
+  }
+
   protected signOut(): void {
     this.auth.logout().subscribe(() => this.router.navigate(['/login']));
   }
+}
+
+function isDesktop(): boolean {
+  return typeof matchMedia === 'function' ? matchMedia(DESKTOP).matches : true;
+}
+
+function readCollapsed(): boolean {
+  try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; }
 }

@@ -14,6 +14,7 @@ const NAV: NavItem[] = [
   { label: 'Matters', path: '/matters', any: ['MATTER_READ', 'MATTER_READ_ALL'], group: 'Practice' },
   { label: 'Documents', path: '/documents', any: ['DOCUMENT_READ'], group: 'Practice' },
   { label: 'Calendar', path: '/calendar', any: ['CALENDAR_READ'], group: 'Work' },
+  { label: 'Leave', path: '/leave', any: ['LEAVE_REQUEST'], group: 'Work' },
   { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], group: 'Work' },
   { label: 'Billing', path: '/billing', any: ['BILLING_READ'], group: 'Finance' },
   { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], group: 'Finance' },

@@ -5,7 +5,10 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterSummary, TaskDetail, TaskItem, pretty } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
+import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
+import { Pager } from '../../core/ui/pager';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'DONE', 'CANCELLED'];
 const PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
@@ -14,7 +17,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
 
 @Component({
   selector: 'lx-tasks',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -32,12 +35,12 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
-        <table class="w-full text-left text-sm">
+        <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
-            <tr><th class="px-4 py-3">Task</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Assignee</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Priority</th><th class="px-4 py-3">Status</th></tr>
+            <tr><th class="px-4 py-3">Task</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Assignee</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Priority</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
-            @for (t of tasks(); track t.id) {
+            @for (t of paging.rows(); track t.id) {
               <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(t.id)" (keydown.enter)="view(t.id)">
                 <td class="px-4 py-3 font-medium" [class.line-through]="t.status === 'DONE' || t.status === 'CANCELLED'">{{ t.title }}</td>
                 <td class="px-4 py-3">{{ t.matterReference || '-' }}</td>
@@ -45,10 +48,12 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
                 <td class="px-4 py-3">@if (t.dueDate) { <span [class]="t.overdue ? 'font-medium text-danger' : ''">{{ t.dueDate | date: 'mediumDate' }}{{ t.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="prio(t.priority)">{{ pretty(t.priority) }}</span></td>
                 <td class="px-4 py-3">{{ pretty(t.status) }}</td>
+                <td class="lx-actions"><lx-row-menu [actions]="actionsFor(t)" [label]="'Actions for ' + t.title" (selected)="onAction(t, $event)" /></td>
               </tr>
-            } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No tasks here.</td></tr> }
+            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No tasks here.</td></tr> }
           </tbody>
         </table>
+        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
       </div>
     </section>
 
@@ -165,6 +170,21 @@ export class TasksPage {
       next: () => { this.busy.set(false); this.creating.set(false); this.load(); },
       error: (e) => { this.busy.set(false); this.formError.set(errorMessage(e)); },
     });
+  }
+
+  protected readonly paging = new ClientPaging(() => this.tasks());
+
+  protected actionsFor(t: TaskItem): RowAction[] {
+    const list: RowAction[] = [{ id: 'view', label: 'View details', icon: 'eye' }];
+    if (t.status !== 'DONE' && t.status !== 'CANCELLED') list.push({ id: 'done', label: 'Mark as done', icon: 'check' });
+    return list;
+  }
+
+  protected onAction(t: TaskItem, id: string): void {
+    if (id === 'view') this.view(t.id);
+    if (id === 'done') {
+      this.api.post<TaskItem>(`/tasks/${t.id}/status`, { status: 'DONE' }).subscribe({ next: () => this.load(), error: (e) => this.error.set(errorMessage(e)) });
+    }
   }
 
   protected view(id: string): void {

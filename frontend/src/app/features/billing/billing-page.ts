@@ -7,7 +7,10 @@ import {
   BillingSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
 } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
+import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
+import { Pager } from '../../core/ui/pager';
+import { RowMenu } from '../../core/ui/row-menu';
 
 const STATUS_BADGE: Record<string, string> = {
   DRAFT: 'lx-badge-neutral', ISSUED: 'lx-badge-warn', PARTIALLY_PAID: 'lx-badge-warn', PAID: 'lx-badge-ok', VOID: 'lx-badge-bad',
@@ -15,7 +18,7 @@ const STATUS_BADGE: Record<string, string> = {
 
 @Component({
   selector: 'lx-billing',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -43,12 +46,12 @@ const STATUS_BADGE: Record<string, string> = {
           <option value="">All</option>@for (s of statuses; track s) { <option [value]="s">{{ pretty(s) }}</option> }</select>
       </div>
       <div class="lx-card mt-3 overflow-x-auto p-0">
-        <table class="w-full text-left text-sm">
+        <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
-            <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Client / matter</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3 text-right">Balance</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th></tr>
+            <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Client / matter</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3 text-right">Balance</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
-            @for (i of invoices(); track i.id) {
+            @for (i of paging.rows(); track i.id) {
               <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(i.id)" (keydown.enter)="view(i.id)">
                 <td class="px-4 py-3 font-medium">{{ i.invoiceNumber || 'Draft' }}</td>
                 <td class="px-4 py-3">{{ i.clientName }}<span class="block text-xs text-navy/60">{{ i.matterReference }}</span></td>
@@ -56,10 +59,12 @@ const STATUS_BADGE: Record<string, string> = {
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
                 <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="badge(i.status)">{{ pretty(i.status) }}</span></td>
+                <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'view', label: 'View invoice', icon: 'eye' }]" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="view(i.id)" /></td>
               </tr>
-            } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No invoices.</td></tr> }
+            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No invoices.</td></tr> }
           </tbody>
         </table>
+        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
       </div>
     </section>
 
@@ -220,6 +225,8 @@ export class BillingPage {
   private ensureMatters(): void {
     if (!this.matters().length) this.api.get<PageResponse<MatterSummary>>('/matters?size=100').subscribe({ next: (p) => this.matters.set(p.items), error: () => undefined });
   }
+
+  protected readonly paging = new ClientPaging(() => this.invoices());
 
   protected view(id: string): void {
     this.formError.set(null);

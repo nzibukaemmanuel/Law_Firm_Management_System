@@ -8,10 +8,12 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Category, MATTER_STATUSES, MatterSummary, pretty, STATUS_BADGE } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
+import { Pager } from '../../core/ui/pager';
+import { RowMenu } from '../../core/ui/row-menu';
 
 @Component({
   selector: 'lx-matters-list',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [Pager, RowMenu, ReactiveFormsModule, RouterLink, DatePipe],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -35,13 +37,13 @@ import { PageResponse } from '../../core/models';
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
-        <table class="w-full text-left text-sm">
+        <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
-            <tr><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Client</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Lead</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Updated</th></tr>
+            <tr><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Client</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Lead</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             @if (loading()) {
-              @for (i of [1,2,3,4]; track i) { <tr><td colspan="6" class="px-4 py-4"><div class="h-4 animate-pulse rounded bg-navy/10"></div></td></tr> }
+              @for (i of [1,2,3,4]; track i) { <tr><td colspan="7" class="px-4 py-4"><div class="h-4 animate-pulse rounded bg-navy/10"></div></td></tr> }
             } @else {
               @for (m of data()?.items; track m.id) {
                 <tr class="border-b border-navy/5 last:border-0 hover:bg-soft/60">
@@ -52,21 +54,14 @@ import { PageResponse } from '../../core/models';
                   <td class="px-4 py-3 text-navy/70">{{ m.leadLawyer || '-' }}</td>
                   <td class="px-4 py-3"><span [class]="badge(m.status)">{{ pretty(m.status) }}</span></td>
                   <td class="px-4 py-3 text-navy/70">{{ m.updatedAt | date: 'mediumDate' }}</td>
+                  <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'open', label: 'Open matter', icon: 'eye', link: ['/matters', m.id] }, { id: 'client', label: 'View client', icon: 'users', link: ['/clients', m.clientId] }]" [label]="'Actions for ' + m.title" /></td>
                 </tr>
-              } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No matters match your filters.</td></tr> }
+              } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No matters match your filters.</td></tr> }
             }
           </tbody>
         </table>
+        @if (data(); as d) { <lx-pager [page]="d.page" [size]="size()" [total]="d.totalElements" (pageChange)="goto($event)" (sizeChange)="setSize($event)" /> }
       </div>
-      @if (data(); as d) {
-        <div class="mt-4 flex items-center justify-between text-sm text-navy/70">
-          <span>{{ d.totalElements }} matter(s) - page {{ d.page + 1 }} of {{ d.totalPages || 1 }}</span>
-          <span class="flex gap-2">
-            <button class="lx-btn-ghost" type="button" [disabled]="d.page === 0" (click)="goto(d.page - 1)">Previous</button>
-            <button class="lx-btn-ghost" type="button" [disabled]="d.page + 1 >= d.totalPages" (click)="goto(d.page + 1)">Next</button>
-          </span>
-        </div>
-      }
     </section>
   `,
 })
@@ -95,11 +90,13 @@ export class MattersList {
   }
 
   protected badge(s: string): string { return STATUS_BADGE[s] ?? 'lx-badge-neutral'; }
+  protected readonly size = signal(10);
   protected goto(p: number): void { this.page = p; this.load(); }
+  protected setSize(n: number): void { this.size.set(n); this.page = 0; this.load(); }
 
   private load(): void {
     this.loading.set(true);
-    const params = new URLSearchParams({ page: String(this.page), size: '15', q: this.q.value.trim(), status: this.status.value,
+    const params = new URLSearchParams({ page: String(this.page), size: String(this.size()), q: this.q.value.trim(), status: this.status.value,
       category: this.category.value, priority: this.priority.value });
     this.api.get<PageResponse<MatterSummary>>(`/matters?${params}`).subscribe({
       next: (d) => { this.data.set(d); this.loading.set(false); this.error.set(null); },

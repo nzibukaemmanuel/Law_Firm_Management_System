@@ -86,6 +86,7 @@ public class PortalService {
                 select v.storage_key, v.original_filename, v.content_type, v.size_bytes, d.current_version_no
                 from documents d join document_versions v on v.document_id = d.id and v.version_no = d.current_version_no
                 where d.id = ? and d.shared_with_client and d.status = 'ACTIVE' and d.confidentiality <> 'HIGHLY_CONFIDENTIAL'
+                  and v.scan_status <> 'QUARANTINED'
                   and (d.client_id = ? or d.matter_id in (select id from matters where client_id = ?))
                 """, rs -> rs.next() ? new Object[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getInt(5)} : null,
                 id, c, c);

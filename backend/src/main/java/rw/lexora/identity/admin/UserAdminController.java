@@ -58,6 +58,13 @@ public class UserAdminController {
         return ApiResponse.ok(service.setStatus(id, req.status()));
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public void delete(@PathVariable UUID id) {
+        service.delete(id);
+    }
+
     @PostMapping("/{id}/mfa/reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('USER_MANAGE')")

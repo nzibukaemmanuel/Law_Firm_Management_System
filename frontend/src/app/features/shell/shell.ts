@@ -33,8 +33,8 @@ const NAV: NavItem[] = [
   template: `
     <div class="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
       <aside class="bg-navy text-white lg:sticky lg:top-0 lg:block lg:h-screen" [class.hidden]="!menuOpen()">
-        <div class="flex h-16 items-center px-6"><span class="text-sm font-semibold tracking-[0.3em] text-gold">LEXORA</span></div>
-        <nav class="px-3 pb-6" aria-label="Main">
+        <div class="flex h-16 items-center border-b border-navy/10 bg-white px-4"><img src="brand/lexora-logo-wide.png" alt="LEXORA Law Firm Management System" class="h-11 w-auto" /></div>
+        <nav class="px-3 pb-6 pt-4" aria-label="Main">
           @for (g of groups(); track g.name) {
             <p class="mt-5 px-3 text-xs font-semibold uppercase tracking-wider text-white/40">{{ g.name }}</p>
             @for (item of g.items; track item.path) {

@@ -21,6 +21,7 @@ One Billing page: summary cards (finance roles), invoice table filtered by statu
 
 ## Client portal and communications (Phase 6)
 Clients sign in with the same login and are taken straight to a simple portal: My matters (plain status and lawyer), Documents (download), Invoices (lines and balance, payment instructions), Messages (a short thread with a phone-for-urgent note). Staff see portal access, messages and a communication log on the client page, with a reminder that messages are client-visible.
+Clients also have **Send a document** (a file, optional matter and note, with a status of Waiting for review, Accepted or Rejected plus the firm's reason) and **Appointments** (preferred time, length, a short topic, with a warning not to put confidential details in it). Staff handle both under **Client requests** (Practice menu): accept or reject a document, confirm or decline an appointment; rejecting and declining require a reason the client will see.
 
 ## Reports and privacy (Phase 7)
 Reports show every figure as a table (readable by screen readers, no colour dependence) with a CSV download; finance values use the "RWF 118,000" format. The client page shows each consent purpose as Granted, Withdrawn or Not recorded, with history, and a form to log data-subject requests; privacy managers get a Data requests queue with overdue items highlighted.

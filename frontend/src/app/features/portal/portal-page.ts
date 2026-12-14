@@ -2,9 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
-import { MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, pretty, rwf } from '../../core/legal-models';
+import { AppointmentItem, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 
-type Tab = 'matters' | 'documents' | 'invoices' | 'messages';
+type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 @Component({
@@ -42,6 +42,50 @@ type Tab = 'matters' | 'documents' | 'invoices' | 'messages';
                   <td class="px-4 py-3">{{ d.matterReference || '-' }}</td><td class="px-4 py-3">{{ d.updatedAt | date: 'mediumDate' }}</td>
                   <td class="px-4 py-3 text-right"><button class="lx-btn-ghost" type="button" (click)="download(d)">Download</button></td></tr>
               } @empty { <tr><td colspan="4" class="px-4 py-10 text-center text-navy/60">Your lawyer has not shared any documents yet.</td></tr> }</tbody></table></div>
+          }
+          @case ('send') {
+            <div class="lx-card">
+              <h2 class="text-lg font-semibold">Send a document to your law firm</h2>
+              <p class="mt-1 text-sm text-navy/60">Your lawyer reviews it before it is added to your file. PDF, Word, Excel, PowerPoint, text and image files up to 25 MB.</p>
+              <form class="mt-3 space-y-3" [formGroup]="uploadForm" (ngSubmit)="sendFile()" novalidate>
+                <div><label class="lx-label" for="up-f">File</label><input id="up-f" type="file" class="lx-input" (change)="pick($event)" /></div>
+                <div><label class="lx-label" for="up-m">Matter (optional)</label>
+                  <select id="up-m" class="lx-input" formControlName="matterId"><option value="">Not for a particular matter</option>
+                    @for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
+                <div><label class="lx-label" for="up-n">Note (optional)</label><input id="up-n" class="lx-input" formControlName="note" maxlength="500" /></div>
+                <button class="lx-btn-primary" type="submit" [disabled]="busy() || !file()">Send</button>
+              </form>
+            </div>
+            <ul class="mt-4 space-y-2">
+              @for (u of uploads(); track u.id) {
+                <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm"><span><span class="font-medium">{{ u.filename }}</span>
+                    <span class="block text-xs text-navy/60">Sent {{ u.createdAt | date: 'medium' }}@if (u.reviewNote) { - {{ u.reviewNote }} }</span></span>
+                  <span [class]="u.status === 'ACCEPTED' ? 'lx-badge-ok' : u.status === 'REJECTED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ u.status === 'PENDING' ? 'Waiting for review' : pretty(u.status) }}</span></li>
+              } @empty { <li class="text-sm text-navy/60">You have not sent any documents.</li> }
+            </ul>
+          }
+          @case ('appointments') {
+            <div class="lx-card">
+              <h2 class="text-lg font-semibold">Ask for an appointment</h2>
+              <p class="mt-1 text-sm text-navy/60">The firm will confirm a time or suggest another. Please do not put confidential details in the topic.</p>
+              <form class="mt-3 grid gap-3 sm:grid-cols-2" [formGroup]="apptForm" (ngSubmit)="requestAppointment()" novalidate>
+                <div><label class="lx-label" for="ap-s">Preferred date and time</label><input id="ap-s" type="datetime-local" class="lx-input" formControlName="start" /></div>
+                <div><label class="lx-label" for="ap-d">Length</label><select id="ap-d" class="lx-input" formControlName="durationMinutes">
+                  <option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">90 minutes</option></select></div>
+                <div class="sm:col-span-2"><label class="lx-label" for="ap-t">Topic</label><input id="ap-t" class="lx-input" formControlName="topic" maxlength="200" /></div>
+                <div class="sm:col-span-2"><label class="lx-label" for="ap-m">Matter (optional)</label>
+                  <select id="ap-m" class="lx-input" formControlName="matterId"><option value="">Not for a particular matter</option>
+                    @for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
+                <div class="sm:col-span-2"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Send request</button></div>
+              </form>
+            </div>
+            <ul class="mt-4 space-y-2">
+              @for (a of appointments(); track a.id) {
+                <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm"><span><span class="font-medium">{{ a.topic }}</span>
+                    <span class="block text-xs text-navy/60">{{ a.preferredStart | date: 'medium' }}, {{ a.durationMinutes }} minutes@if (a.responseNote) { - {{ a.responseNote }} }</span></span>
+                  <span [class]="a.status === 'CONFIRMED' ? 'lx-badge-ok' : a.status === 'DECLINED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ a.status === 'PENDING' ? 'Waiting for the firm' : pretty(a.status) }}</span></li>
+              } @empty { <li class="text-sm text-navy/60">You have not asked for any appointments.</li> }
+            </ul>
           }
           @case ('invoices') {
             <ul class="space-y-3">
@@ -81,16 +125,24 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['matters', 'My matters'], ['documents', 'Documents'], ['invoices', 'Invoices'], ['messages', 'Messages']];
+  protected readonly tabs: [Tab, string][] = [['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages']];
   protected readonly tab = signal<Tab>('matters');
   protected readonly me = signal<PortalMe | null>(null);
   protected readonly matters = signal<PortalMatter[]>([]);
   protected readonly documents = signal<PortalDocument[]>([]);
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
+  protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly appointments = signal<AppointmentItem[]>([]);
+  protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly msgForm = this.fb.group({ body: ['', [Validators.required, Validators.maxLength(4000)]] });
+
+  protected readonly uploadForm = this.fb.group({ matterId: [''], note: [''] });
+  protected readonly apptForm = this.fb.group({
+    start: ['', Validators.required], durationMinutes: ['30'], topic: ['', [Validators.required, Validators.maxLength(200)]], matterId: [''],
+  });
 
   constructor() {
     this.api.get<PortalMe>('/portal/me').subscribe({ next: (m) => this.me.set(m), error: (e) => this.error.set(errorMessage(e)) });
@@ -102,6 +154,9 @@ export class PortalPage {
     const fail = (e: unknown) => this.error.set(errorMessage(e));
     if (t === 'matters') this.api.get<PortalMatter[]>('/portal/matters').subscribe({ next: (r) => this.matters.set(r), error: fail });
     if (t === 'documents') this.api.get<PortalDocument[]>('/portal/documents').subscribe({ next: (r) => this.documents.set(r), error: fail });
+    if (t === 'send' || t === 'appointments') this.api.get<PortalMatter[]>('/portal/matters').subscribe({ next: (r) => this.matters.set(r), error: fail });
+    if (t === 'send') this.api.get<UploadItem[]>('/portal/uploads').subscribe({ next: (r) => this.uploads.set(r), error: fail });
+    if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
   }
@@ -116,6 +171,37 @@ export class PortalPage {
     const star = /filename\*=UTF-8''([^;]+)/i.exec(header ?? '');
     if (star) return decodeURIComponent(star[1]);
     return /filename="?([^";]+)"?/i.exec(header ?? '')?.[1] ?? fallback;
+  }
+
+  protected pick(e: Event): void { this.file.set((e.target as HTMLInputElement).files?.[0] ?? null); }
+
+  protected sendFile(): void {
+    const f = this.file();
+    if (!f) return;
+    const v = this.uploadForm.getRawValue();
+    const form = new FormData();
+    form.append('file', f);
+    if (v.matterId) form.append('matterId', v.matterId);
+    if (v.note.trim()) form.append('note', v.note.trim());
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.upload<UploadItem>('/portal/uploads', form).subscribe({
+      next: () => { this.busy.set(false); this.file.set(null); this.uploadForm.reset({ matterId: '', note: '' }); this.open('send'); },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
+  }
+
+  protected requestAppointment(): void {
+    if (this.apptForm.invalid) { this.apptForm.markAllAsTouched(); this.error.set('Choose a date and time and say what it is about.'); return; }
+    const v = this.apptForm.getRawValue();
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.post<AppointmentItem>('/portal/appointments', {
+      preferredStart: new Date(v.start).toISOString(), durationMinutes: Number(v.durationMinutes), topic: v.topic.trim(), matterId: v.matterId || null,
+    }).subscribe({
+      next: () => { this.busy.set(false); this.apptForm.reset({ start: '', durationMinutes: '30', topic: '', matterId: '' }); this.open('appointments'); },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
   }
 
   protected send(): void {

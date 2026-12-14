@@ -31,15 +31,18 @@ public class UserAdminService {
     private final PasswordTokenService passwordTokens;
     private final PasswordEncoder encoder;
     private final AuditService audit;
+    private final rw.lexora.identity.auth.MfaRecoveryService recovery;
 
     public UserAdminService(UserRepository users, RoleRepository roles, RefreshTokenRepository refreshTokens,
-                            PasswordTokenService passwordTokens, PasswordEncoder encoder, AuditService audit) {
+                            PasswordTokenService passwordTokens, PasswordEncoder encoder, AuditService audit,
+                            rw.lexora.identity.auth.MfaRecoveryService recovery) {
         this.users = users;
         this.roles = roles;
         this.refreshTokens = refreshTokens;
         this.passwordTokens = passwordTokens;
         this.encoder = encoder;
         this.audit = audit;
+        this.recovery = recovery;
     }
 
     @Transactional(readOnly = true)
@@ -126,6 +129,7 @@ public class UserAdminService {
         User u = find(id);
         u.setMfaEnabled(false);
         u.setMfaSecretEncrypted(null);
+        recovery.clear(id);
         refreshTokens.revokeAllForUser(id, Instant.now());
         audit.record("MFA_RESET", "USER", id.toString(), null);
     }

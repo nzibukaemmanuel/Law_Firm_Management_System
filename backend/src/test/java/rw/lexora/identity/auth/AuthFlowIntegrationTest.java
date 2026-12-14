@@ -228,7 +228,8 @@ class AuthFlowIntegrationTest {
         mvc.perform(bearer(post("/api/v1/auth/mfa/enable"), token).contentType(MediaType.APPLICATION_JSON)
                 .content(json("{'code':'000000'}"))).andExpect(status().isBadRequest());
         mvc.perform(bearer(post("/api/v1/auth/mfa/enable"), token).contentType(MediaType.APPLICATION_JSON)
-                .content(json("{'code':'" + totp.codeAt(secret, Instant.now()) + "'}"))).andExpect(status().isNoContent());
+                .content(json("{'code':'" + totp.codeAt(secret, Instant.now()) + "'}"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.recoveryCodes.length()").value(8));
 
         MvcResult noCode = login(u.getEmail(), PW, null);
         assertThat(noCode.getResponse().getStatus()).isEqualTo(401);

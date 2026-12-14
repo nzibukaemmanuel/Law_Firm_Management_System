@@ -101,7 +101,7 @@ public class InvoiceService {
         if (!"DRAFT".equals(r.status())) throw invalid("Only a draft can be issued");
         if (r.total() <= 0) throw ApiException.badRequest("ZERO_TOTAL", "An invoice with no amount cannot be issued");
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
-        String number = "INV-%d-%05d".formatted(today.getYear(), jdbc.queryForObject("select nextval('invoice_number_seq')", Long.class));
+        String number = "LEX-%d-%04d".formatted(today.getYear(), jdbc.queryForObject("select nextval('invoice_number_seq')", Long.class));
         jdbc.update("update invoices set status = 'ISSUED', invoice_number = ?, issued_on = ?, updated_at = now() where id = ?",
                 number, Date.valueOf(today), id);
         audit.record("INVOICE_ISSUED", "INVOICE", id.toString(), Map.of("number", number));

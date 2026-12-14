@@ -35,7 +35,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, JwtService jwt, UserRepository users, SecurityProperties props)
+    SecurityFilterChain filterChain(HttpSecurity http, JwtService jwt, UserRepository users, SecurityProperties props,
+                                    rw.lexora.identity.security.MfaPolicy mfaPolicy)
             throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable) // stateless bearer-token API; no cookie sessions
@@ -58,7 +59,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/docs/**", "/api/v1/swagger-ui/**", "/api/v1/swagger-ui.html").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(new RateLimitFilter(props.rateLimitPerMinute()), UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(new JwtAuthenticationFilter(jwt, users), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(new JwtAuthenticationFilter(jwt, users, mfaPolicy), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

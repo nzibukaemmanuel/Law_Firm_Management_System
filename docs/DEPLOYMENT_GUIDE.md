@@ -44,3 +44,14 @@ See `.env.prod.example`. The API also reads `STORAGE_LOCAL_PATH`, `COOKIE_SECURE
 
 ## Local development
 `docker-compose.yml` starts only PostgreSQL (host port 5433) and Redis (6380). Run the API with `./mvnw spring-boot:run` (profile `dev`) and the web app with `npx ng serve`.
+
+## Email and SMS
+
+Both are optional and switched on by configuration in `.env.prod`:
+
+| Setting | Purpose |
+|---|---|
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LEXORA_MAIL_FROM` | SMTP server and the sender address. All of host and from address are needed. |
+| `SMS_USERNAME`, `SMS_API_KEY`, `SMS_SENDER_ID` | Africa's Talking account. Use username `sandbox` and `SMS_BASE_URL=https://api.sandbox.africastalking.com` to test without sending real messages. |
+
+Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets will not arrive. A delivery failure is logged without the address or text. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.

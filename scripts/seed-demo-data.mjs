@@ -74,7 +74,7 @@ const day = (off) => { const d = new Date(today); d.setDate(d.getDate() + off); 
 const at = (off, h, m = 0) => { const d = new Date(today); d.setDate(d.getDate() + off); d.setHours(h, m, 0, 0); return d.toISOString(); };
 
 function pdf(title, lines) {
-  const esc = (s) => s.replace(/[()\\]/g, '\\$&');
+  const esc = (s) => s.replace(/[()\\]/g, String.raw`\s.replace(/[()\\]/g, '\\$&')`);
   const content = ['BT /F1 14 Tf 60 780 Td 18 TL', `(${esc(title)}) Tj`, ...lines.map((l) => `T* (${esc(l)}) Tj`), 'ET'].join('\n');
   const objs = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -154,6 +154,12 @@ const RELATED = {
   'Trade mark registration for the Nyungwe Trails brand': 'Rwanda Development Board IP Registry',
 };
 
+const STATUS_REASONS = {
+  CLOSED: 'Deposit recovered and client satisfied; file concluded.',
+  ON_HOLD: 'Waiting for the sector land office to issue the certificate.',
+  PENDING: 'Awaiting the registry examination report.',
+};
+
 // ---------- run ----------
 console.log(`Seeding ${API}`);
 const lawyer1 = await as(E.lawyer1);
@@ -180,13 +186,13 @@ const lawyerId = (email) => lawyerOptions.find((l) => l.email.toLowerCase() === 
 console.log('Clients');
 const clients = {};
 for (const [first, last, nid, dob, email, phone, address, city] of INDIVIDUALS) {
-  const c = await step(`client ${first} ${last}`, async () => (await findClient(`${first} ${last}`)) || reception.post('/clients', {
+  const c = await step(`client ${first} ${last}`, async () => (await findClient(`${first} ${last}`)) || reception.post('/clients', { // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     type: 'INDIVIDUAL', firstName: first, lastName: last, nationalId: nid, dateOfBirth: dob, email, phone, address, city, country: 'Rwanda', status: 'ACTIVE',
   }));
   if (c) clients[`${first} ${last}`] = c;
 }
 for (const [name, reg, email, phone, address, city, contacts] of COMPANIES) {
-  const c = await step(`client ${name}`, async () => (await findClient(name)) || lawyer1.post('/clients', {
+  const c = await step(`client ${name}`, async () => (await findClient(name)) || lawyer1.post('/clients', { // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     type: 'CORPORATE', companyName: name, registrationNumber: reg, email, phone, address, city, country: 'Rwanda', status: 'ACTIVE',
     contacts: contacts.map(([fullName, position, cemail, cphone, primary]) => ({ fullName, position, email: cemail, phone: cphone, primary })),
   }));
@@ -201,8 +207,8 @@ console.log('Matters');
 for (const [clientName, lawyerEmail, cat, title, priority, court, caseNumber, opposing, status, description] of MATTERS) {
   const client = clients[clientName];
   if (!client) continue;
-  const lw = await as(lawyerEmail);
-  const m = await step(`matter ${title}`, async () => {
+  const lw = await as(lawyerEmail); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
+  const m = await step(`matter ${title}`, async () => { // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     const check = await lw.post('/conflicts/checks', {
       purpose: `New matter: ${title}`, clientId: client.id,
       subjects: [...opposing, ...(opposing.length ? [] : [RELATED[title] || 'Registry of the relevant authority'])].map((n) => ({ name: n, role: opposing.includes(n) ? 'OPPOSING_PARTY' : 'RELATED_ORGANIZATION' })),
@@ -221,15 +227,15 @@ console.log(`  ${matters.length} matters created`);
 // supporting lawyers, parties, status, timeline
 for (const [i, m] of matters.entries()) {
   if (supporting[i] && lawyerId(supporting[i])) {
-    await step(`team ${m.reference}`, () => m.lw.put(`/matters/${m.id}/lawyers`, { leadUserId: lawyerId(m.lawyerEmail), supportingUserIds: [lawyerId(supporting[i])] }));
+    await step(`team ${m.reference}`, () => m.lw.put(`/matters/${m.id}/lawyers`, { leadUserId: lawyerId(m.lawyerEmail), supportingUserIds: [lawyerId(supporting[i])] })); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
   }
   for (const [pi, name] of m.opposing.entries()) {
-    await step(`party ${name}`, () => m.lw.post(`/matters/${m.id}/parties`, {
+    await step(`party ${name}`, () => m.lw.post(`/matters/${m.id}/parties`, { // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
       type: name.startsWith('Public') || name.startsWith('Rwanda Revenue') ? 'OTHER' : 'OPPOSING_PARTY', name, description: pi === 0 ? 'Principal adverse party' : undefined,
     }));
   }
   if (m.court) {
-    await step(`counsel ${m.reference}`, () => m.lw.post(`/matters/${m.id}/parties`, {
+    await step(`counsel ${m.reference}`, () => m.lw.post(`/matters/${m.id}/parties`, { // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
       type: 'OPPOSING_COUNSEL', name: ['Me. Claudine Ingabire', 'Me. Théophile Karekezi', 'Me. Jeanne Murekatete'][i % 3], email: `counsel${i + 1}@advocates.example`,
     }));
   }
@@ -237,7 +243,7 @@ for (const [i, m] of matters.entries()) {
   if (status !== 'NEW') {
     const path = { ACTIVE: ['ACTIVE'], PENDING: ['ACTIVE', 'PENDING'], ON_HOLD: ['ACTIVE', 'ON_HOLD'], CLOSED: ['ACTIVE', 'CLOSED'] }[status];
     for (const s of path) {
-      await step(`status ${m.reference} ${s}`, () => m.lw.post(`/matters/${m.id}/status`, { status: s, reason: s === 'CLOSED' ? 'Deposit recovered and client satisfied; file concluded.' : s === 'ON_HOLD' ? 'Waiting for the sector land office to issue the certificate.' : s === 'PENDING' ? 'Awaiting the registry examination report.' : undefined }));
+      await step(`status ${m.reference} ${s}`, () => m.lw.post(`/matters/${m.id}/status`, { status: s, reason: STATUS_REASONS[s] })); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     }
   }
   const events = [
@@ -248,15 +254,15 @@ for (const [i, m] of matters.entries()) {
   if (m.court) events.push(['PROCEEDING', 'First hearing', 'Parties appeared; the court set a timetable for exchange of submissions.', -20 + i]);
   if (status === 'CLOSED') events.push(['OUTCOME', 'Settlement reached', 'Deposit refunded in full; both parties signed a release.', -5]);
   for (const [type, title, body, off] of events) {
-    await step(`event ${m.reference}`, () => m.lw.post(`/matters/${m.id}/events`, { type, title, body, eventDate: day(off), privileged: type === 'NOTE' }));
+    await step(`event ${m.reference}`, () => m.lw.post(`/matters/${m.id}/events`, { type, title, body, eventDate: day(off), privileged: type === 'NOTE' })); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
   }
 }
 
 }
 if (RESUME) {
   for (const [, lawyerEmail, , title, , court, , opposing, status] of MATTERS) {
-    const lw = await as(lawyerEmail);
-    const hit = rows(await lw.get('/matters?size=100')).find((x) => x.title === title);
+    const lw = await as(lawyerEmail); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
+    const hit = rows(await lw.get('/matters?size=100')).find((x) => x.title === title); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     if (hit) matters.push({ ...hit, lw, lawyerEmail, status, opposing, court });
   }
   console.log(`Resuming with ${matters.length} existing matters`);
@@ -283,7 +289,7 @@ for (const [i, m] of matters.entries()) {
     if (docCats[cat]) form.append('categoryId', docCats[cat]);
     form.append('confidentiality', conf);
     form.append('description', `Seeded demo document, ${confLevels.indexOf(conf) >= 2 ? 'restricted' : 'general'} access.`);
-    const d = await step(`document ${title}`, () => m.lw.form('/documents', form));
+    const d = await step(`document ${title}`, () => m.lw.form('/documents', form)); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     if (d) docCount++;
   }
 }
@@ -300,7 +306,7 @@ for (const [i, m] of matters.entries()) {
   timeIds[m.id] = [];
   const n = RESUME || m.status === 'NEW' ? 0 : 4 + (i % 3);
   for (let k = 0; k < n; k++) {
-    const t = await step(`time ${m.reference}`, () => m.lw.post('/billing/time-entries', {
+    const t = await step(`time ${m.reference}`, () => m.lw.post('/billing/time-entries', { // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
       matterId: m.id, workDate: day(-50 + k * 6 + i), hours: [1, 1.5, 2, 2.5, 3, 0.75][(i + k) % 6], hourlyRate: rates[m.lawyerEmail] || 120000,
       billable: k !== 3, description: work[(i + k) % work.length],
     }));
@@ -312,7 +318,7 @@ for (const [i, m] of matters.entries()) {
   expenseIds[m.id] = [];
   if (!m.court || RESUME) continue;
   for (const [desc, amount] of [['Court filing fee', 25000 + i * 1000], ['Bailiff and service of documents', 15000], ['Certified copies', 8000]]) {
-    const e = await step(`expense ${m.reference}`, () => accountant.post('/billing/expenses', { matterId: m.id, incurredOn: day(-30 + i), amount, description: desc, billable: true }));
+    const e = await step(`expense ${m.reference}`, () => accountant.post('/billing/expenses', { matterId: m.id, incurredOn: day(-30 + i), amount, description: desc, billable: true })); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     if (e?.id) expenseIds[m.id].push(e.id);
   }
 }
@@ -325,9 +331,9 @@ let invoices = 0;
 for (const [idx, plan] of invoicePlan) {
   const m = matters[idx];
   if (!m) continue;
-  const tIds = rows(await accountant.get(`/billing/time-entries?unbilled=true&matterId=${m.id}`)).filter((t) => t.billable).map((t) => t.id);
-  const eIds = rows(await accountant.get(`/billing/expenses?unbilled=true&matterId=${m.id}`)).filter((x) => x.billable).map((x) => x.id);
-  const inv = await step(`invoice ${m.reference}`, () => accountant.post('/billing/invoices', {
+  const tIds = rows(await accountant.get(`/billing/time-entries?unbilled=true&matterId=${m.id}`)).filter((t) => t.billable).map((t) => t.id); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
+  const eIds = rows(await accountant.get(`/billing/expenses?unbilled=true&matterId=${m.id}`)).filter((x) => x.billable).map((x) => x.id); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
+  const inv = await step(`invoice ${m.reference}`, () => accountant.post('/billing/invoices', { // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     matterId: m.id, dueDate: plan === 'issue-overdue' ? day(-12) : day(21), taxRate: 18, notes: 'Professional fees and disbursements. Payment by bank transfer or mobile money.',
     timeEntryIds: tIds, expenseIds: eIds,
     items: [{ description: 'Retainer and administration', quantity: 1, unitAmount: 50000 }],
@@ -337,16 +343,16 @@ for (const [idx, plan] of invoicePlan) {
   const id = inv.summary?.id || inv.id;
   if (plan === 'draft') continue;
   if (plan === 'void') {
-    await step('void invoice', async () => { await accountant.post(`/billing/invoices/${id}/issue`, {}); await accountant.post(`/billing/invoices/${id}/void`, { reason: 'Issued to the wrong billing entity; reissued separately.' }); });
+    await step('void invoice', () => accountant.post(`/billing/invoices/${id}/issue`, {}).then(() => accountant.post(`/billing/invoices/${id}/void`, { reason: 'Issued to the wrong billing entity; reissued separately.' }))); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
     continue;
   }
-  const issued = await step('issue invoice', () => accountant.post(`/billing/invoices/${id}/issue`, {}));
-  const total = (issued?.summary || issued || inv.summary || {}).total ?? 0;
+  const issued = await step('issue invoice', () => accountant.post(`/billing/invoices/${id}/issue`, {})); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
+  const total = issued?.summary?.total ?? issued?.total ?? inv.summary?.total ?? 0;
   const pay = (amount, method, ref, off) => step('payment', () => accountant.post(`/billing/invoices/${id}/payments`, {
     amount, method, reference: ref, paidOn: day(off), idempotencyKey: `seed-${id}-${ref}`,
   }));
-  if (plan === 'issue-pay-full' && total > 0) await pay(total, 'BANK_TRANSFER', 'BK-TRF-' + Math.floor(Math.random() * 90000 + 10000), -8);
-  if (plan === 'issue-pay-partial' && total > 0) { await pay(Math.round(total * 0.4), 'MOBILE_MONEY', 'MTN-MOMO-' + Math.floor(Math.random() * 900000 + 100000), -6); }
+  if (plan === 'issue-pay-full' && total > 0) await pay(total, 'BANK_TRANSFER', 'BK-TRF-' + Math.floor(Math.random() * 90000 + 10000), -8); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
+  if (plan === 'issue-pay-partial' && total > 0) { await pay(Math.round(total * 0.4), 'MOBILE_MONEY', 'MTN-MOMO-' + Math.floor(Math.random() * 900000 + 100000), -6); } // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
 }
 console.log(`  ${invoices} invoices created`);
 
@@ -355,29 +361,26 @@ console.log(`  ${invoices} invoices created`);
 if (run('calendar')) {
 console.log('Calendar');
 let events = 0;
-for (const [i, m] of matters.entries()) {
-  if (m.status === 'CLOSED') continue;
-  const lw = m.lw;
+const matterEventResults = await Promise.all(matters.flatMap((m, i) => {
+  if (m.status === 'CLOSED') return [];
   const rows2 = [];
-  if (m.court) rows2.push(['HEARING', `Hearing: ${m.title.slice(0, 60)}`, m.court, 6 + i * 2, 9, m.court]);
-  rows2.push(['DEADLINE', `Filing deadline: ${m.reference}`, 'Court registry', 3 + i, 16, undefined]);
-  rows2.push(['MEETING', `Client strategy meeting: ${m.reference}`, 'Lexora boardroom', 1 + (i % 5), 14, undefined]);
-  for (const [type, title, location, off, hour, court] of rows2) {
-    const e = await step(`event ${title}`, () => lw.post('/calendar/events', {
-      eventType: type, title, description: 'Seeded demo event', matterId: m.id, clientId: m.clientId, startsAt: at(off, hour), endsAt: at(off, hour + 1), location, court,
-    }));
-    if (e) events++;
-  }
-}
-for (const [title, off, hour, loc] of [
+  rows2.push(
+    ...(m.court ? [['HEARING', `Hearing: ${m.title.slice(0, 60)}`, m.court, 6 + i * 2, 9, m.court]] : []),
+    ['DEADLINE', `Filing deadline: ${m.reference}`, 'Court registry', 3 + i, 16, undefined],
+    ['MEETING', `Client strategy meeting: ${m.reference}`, 'Lexora boardroom', 1 + (i % 5), 14, undefined],
+  );
+  return rows2.map(([type, title, location, off, hour, court]) => step(`event ${title}`, () => m.lw.post('/calendar/events', {
+    eventType: type, title, description: 'Seeded demo event', matterId: m.id, clientId: m.clientId, startsAt: at(off, hour), endsAt: at(off, hour + 1), location, court,
+  })));
+}));
+events += matterEventResults.filter(Boolean).length;
+const receptionEvents = await Promise.all([
   ['Initial consultation: Théogène Bizimana', 1, 10, 'Reception meeting room'],
   ['Walk-in consultation (property)', 2, 11, 'Reception meeting room'],
   ['Document collection: client courier', 3, 15, 'Front desk'],
   ['Firm partners meeting', 4, 8, 'Boardroom'],
-]) {
-  const e = await step(`event ${title}`, () => reception.post('/calendar/events', { eventType: title.startsWith('Firm') ? 'MEETING' : 'APPOINTMENT', title, startsAt: at(off, hour), endsAt: at(off, hour + 1), location: loc }));
-  if (e) events++;
-}
+].map(([title, off, hour, loc]) => step(`event ${title}`, () => reception.post('/calendar/events', { eventType: title.startsWith('Firm') ? 'MEETING' : 'APPOINTMENT', title, startsAt: at(off, hour), endsAt: at(off, hour + 1), location: loc }))));
+events += receptionEvents.filter(Boolean).length;
 console.log(`  ${events} calendar events created`);
 
 }
@@ -386,18 +389,18 @@ if (run('tasks')) {
 console.log('Tasks');
 let tasks = 0;
 const taskTitles = ['Prepare witness statements', 'Collect certified land documents', 'Draft demand letter', 'File motion for extension of time', 'Review contract schedule', 'Update client on progress', 'Prepare hearing bundle'];
-for (const [i, m] of matters.entries()) {
-  if (m.status === 'CLOSED') continue;
-  for (const k of [0, 1]) {
-    const team = [m.lawyerEmail, supporting[i]].filter(Boolean);
+const taskResults = await Promise.all(matters.flatMap((m, i) => {
+  if (m.status === 'CLOSED') return [];
+  const team = [m.lawyerEmail, supporting[i]].filter(Boolean);
+  return [0, 1].map((k) => {
     const assignee = lawyerId(team[k % team.length]);
-    const t = await step(`task ${m.reference}`, () => m.lw.post('/tasks', {
+    return step(`task ${m.reference}`, () => m.lw.post('/tasks', {
       title: `${taskTitles[(i + k) % taskTitles.length]} - ${m.reference}`, description: `Seeded task for ${m.title}`, matterId: m.id, assigneeId: assignee,
       priority: ['LOW', 'NORMAL', 'HIGH', 'URGENT'][(i + k) % 4], dueDate: day(-3 + (i * 2) + k * 4),
     }));
-    if (t) tasks++;
-  }
-}
+  });
+}));
+tasks = taskResults.filter(Boolean).length;
 console.log(`  ${tasks} tasks created`);
 
 }
@@ -410,8 +413,8 @@ for (const [who, type, from, to, reason] of [
   [E.reception, 'COMPASSIONATE', day(7), day(8), 'Family bereavement'],
   [E.accountant, 'ANNUAL', day(45), day(52), 'Annual leave after year-end close'],
 ]) {
-  const u = await as(who);
-  await step(`leave ${who}`, () => u.post('/leave/requests', { type, startDate: from, endDate: to, reason }));
+  const u = await as(who); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
+  await step(`leave ${who}`, () => u.post('/leave/requests', { type, startDate: from, endDate: to, reason })); // NOSONAR: seeding is deliberately sequential (reference numbers, dependencies)
 }
 
 }

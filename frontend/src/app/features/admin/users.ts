@@ -57,6 +57,7 @@ const STATUS_STYLE: Record<string, string> = {
                         @if (u.status === 'PENDING') { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="resend(u)">Resend invite</button> }
                         @if (u.status === 'DISABLED') { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="setStatus(u, 'ACTIVE')">Enable</button> }
                         @else if (u.id !== me()?.id) { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="ask('Disable ' + u.fullName + '? They will be signed out immediately.', () => setStatus(u, 'DISABLED'))">Disable</button> }
+                        @if (u.id !== me()?.id) { <button class="lx-btn-ghost !px-2 !py-1 text-xs text-danger" type="button" (click)="ask('Permanently delete ' + u.fullName + '? Only accounts that have not been used anywhere can be deleted; otherwise disable them instead.', () => remove(u))">Delete</button> }
                         @if (u.mfaEnabled) { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="ask('Reset MFA for ' + u.fullName + '? They will need to enrol again.', () => resetMfa(u))">Reset MFA</button> }
                       </span>
                     }
@@ -197,6 +198,13 @@ export class Users {
   protected setStatus(u: UserDto, status: 'ACTIVE' | 'DISABLED'): void {
     this.api.post(`/users/${u.id}/status`, { status }).subscribe({
       next: () => { this.flash(status === 'ACTIVE' ? `${u.fullName} enabled.` : `${u.fullName} disabled.`); this.load(); },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
+  protected remove(u: UserDto): void {
+    this.api.delete(`/users/${u.id}`).subscribe({
+      next: () => { this.flash(`${u.fullName} deleted.`); this.load(); },
       error: (e) => this.error.set(errorMessage(e)),
     });
   }

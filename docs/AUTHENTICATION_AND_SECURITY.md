@@ -67,3 +67,11 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Reports are limited by `REPORT_OPERATIONS`, `REPORT_FINANCE` and `REPORT_STAFF` (managing partner holds all three, accountant finance only). They aggregate only and are never exposed to portal users. CSV export neutralises spreadsheet formulas and every export is audit-logged.
 - Consent is an append-only ledger (database trigger blocks edits and deletes); the current position of a purpose is its latest entry.
 - Data-subject requests carry a response deadline and a recorded decision by a `PRIVACY_MANAGE` holder. Actually erasing, correcting or exporting data is a supervised manual step, because legal-hold, retention and billing records may have to be kept; automated erasure is deliberately not offered.
+
+## Hardening (Phase 8)
+- API responses carry `Content-Security-Policy: default-src 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, HSTS and `Cache-Control: no-store`. The web container adds an application CSP (self only, no inline scripts) and the same headers on every route.
+- Unknown paths return 404, wrong methods 405, wrong content types 415 and malformed requests 400, never a 500 and never a stack trace or SQL text.
+- The `prod` profile turns on Secure cookies and switches off the API schema and Swagger UI; actuator exposes only health and info, without details.
+- Containers run as non-root users; only the web container publishes a port; the database and Redis are on an internal network.
+- CI builds both images, audits frontend dependencies (fails on high or critical) and Dependabot proposes weekly updates for Maven, npm, Docker and GitHub Actions.
+- Known limits: the rate limiter is in memory (per instance); `style-src` allows inline styles because Angular component styles need it; no WAF or intrusion detection; no independent penetration test yet.

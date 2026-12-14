@@ -16,3 +16,7 @@ backups/
 
 # Local development login list written by the dev seeder
 dev-credentials.txt
+
+# Local backend settings and dev logins (secrets)
+backend/config/
+dev-credentials*.txt

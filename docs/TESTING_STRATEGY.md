@@ -1,8 +1,32 @@
 # Testing Strategy
-Backend: JUnit 5, Testcontainers (real PostgreSQL), MockMvc API tests, authorization and financial rule tests. Frontend: Angular unit/component tests (`ng test`). E2E for the key workflows in Phase 8.
-Critical security acceptance tests are tracked in `IMPLEMENTATION_PROGRESS.md` and must pass before release.
+
+Backend: JUnit 5, Testcontainers (real PostgreSQL 17 and Redis), MockMvc API tests through the real security chain, authorization and financial rule tests. Frontend: Angular unit/component tests (`ng test`, vitest). CI runs both on every pull request, plus a Docker image build and a dependency audit.
+
 Run: `cd backend && ./mvnw test` (Docker required); `cd frontend && npx ng test --watch=false`.
+
 ## Layout and conventions
-- `rw.lexora.support.ApiTestBase` boots the full application against Testcontainers PostgreSQL/Redis and provides user/token helpers; module tests extend it (`clients`, `matters`, `conflicts`, `documents`). Authorization is tested through HTTP with real tokens, never by calling services directly.
-- Every module must include tests for: the happy path, validation, permission denial (403), record-level denial (404), and audit/log side effects.
-- Phase 3 security acceptance tests now passing: lawyer cannot read an unassigned matter; accountant cannot read privileged notes; writer without `LEGAL_NOTES_WRITE` cannot record privileged notes; unauthorized document download blocked; HIGHLY_CONFIDENTIAL needs a grant even for the Managing Partner; receptionist sees no matters or documents.
+- Backend integration tests extend `ApiTestBase` (real database, helper users per role, `as(request, token)`); one class per module under `src/test/java/rw/lexora/<module>`.
+- Every module's tests cover: the happy path, validation errors, **record-level access** (another lawyer, other client, wrong role get 403/404), and audit/immutability where the data is evidence.
+- Frontend specs use TestBed with `HttpTestingController`; they assert the request that would be sent (including idempotency keys and absence of client ids) and what is rendered for each permission.
+
+## What exists (Phase 8 snapshot)
+| Area | Backend tests | Frontend specs |
+|---|---|---|
+| Auth, MFA, lockout, reset | 21 | interceptor, guards, service |
+| Clients, import | 13 | form, import gating |
+| Matters, conflicts, documents | 25 | - |
+| Dashboard | 4 | bar chart |
+| Calendar, tasks, notifications, reminders | 16 | calendar, bell |
+| Billing and payments | 7 | billing page |
+| Portal and communications | 6 | portal, comms |
+| Reports, consent, data requests | 7 | reports |
+| Security hardening (headers, errors, CORS, tokens) | 6 | - |
+| End-to-end firm journey | 1 | - |
+Totals: backend 109, frontend 35.
+
+## Security acceptance tests
+Lawyer cannot open an unassigned matter - passing. Accountant cannot read privileged notes - passing. Unauthorized document download blocked - passing. Receptionist cannot read or change billing - passing. No duplicate or excess payments (idempotency key, row lock, overpayment rejected, append-only table) - passing. Reports respect permissions - passing. A client cannot reach another client's matters, documents, invoices or messages - passing. Unauthenticated and tampered tokens rejected on every module - passing. Backup restore verified on the production-style stack - passing (manual, repeat quarterly).
+
+## Not covered yet
+- Browser end-to-end tests (Playwright) - the full journey is tested at API level; screens have only been unit-tested and were not walked through by a person.
+- Load and soak testing; penetration test; accessibility audit with assistive technology; mobile app.

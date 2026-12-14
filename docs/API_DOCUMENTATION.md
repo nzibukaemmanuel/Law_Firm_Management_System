@@ -13,7 +13,7 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 |---|---|---|
 | GET | /system/info | Product/API info |
 | GET | /actuator/health | Liveness/readiness |
-| POST | /auth/login | `{email,password,mfaCode?}` -> `{accessToken,expiresIn,user}` + refresh cookie |
+| POST | /auth/login | `{email,password,mfaCode?}` (`mfaCode` is the 6-digit code or a recovery code) -> `{accessToken,expiresIn,user}` + refresh cookie. `user.mfaSetupRequired` is true for a privileged user who has not enrolled |
 | POST | /auth/refresh | Rotate refresh cookie -> new access token |
 | POST | /auth/logout | Revoke the session, clear cookie (204) |
 | POST | /auth/forgot-password | `{email}` -> always 202 |
@@ -26,7 +26,7 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 | POST | /auth/logout-all | Revoke all sessions (204) |
 | POST | /auth/change-password | `{currentPassword,newPassword}`; revokes all sessions (204) |
 | POST | /auth/mfa/setup | Generate TOTP secret -> `{secret,otpauthUri}` |
-| POST | /auth/mfa/enable | `{code}` confirms enrolment (204) |
+| POST | /auth/mfa/enable | `{code}` confirms enrolment -> `{recoveryCodes:[8 codes]}`, shown once |
 
 ## Administration
 | Method | Path | Permission | Purpose |

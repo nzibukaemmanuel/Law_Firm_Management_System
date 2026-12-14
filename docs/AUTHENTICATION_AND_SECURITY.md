@@ -10,7 +10,7 @@
 | Rotation & theft detection | Every refresh issues a new token in the same *family*. Presenting an already-used token revokes the entire family and is audited (`REFRESH_TOKEN_REUSE_DETECTED`). |
 | Lockout | 5 consecutive failures lock the account for 15 min (HTTP 423); counters reset on success or password reset. |
 | Enumeration resistance | Unknown account and wrong password return the same 401; a dummy hash check equalises timing; `forgot-password` always returns 202. |
-| MFA | RFC 6238 TOTP. Seeds are encrypted with AES-256-GCM (`ENCRYPTION_KEY`). Login returns `MFA_REQUIRED` until a valid code is supplied. Administrators can reset a user's MFA. *Policy decision pending: enforce MFA for privileged roles.* |
+| MFA | RFC 6238 TOTP. Seeds are encrypted with AES-256-GCM (`ENCRYPTION_KEY`). Login returns `MFA_REQUIRED` until a valid code is supplied. Administrators can reset a user's MFA. **Enforced for administrators and managing partners** (`lexora.security.mfa-enforced`, default on): until they enable MFA they can sign in but every endpoint except `/api/v1/auth/*` returns 403 `MFA_ENROLMENT_REQUIRED`, and their profile shows no permissions. Other roles and portal users may enable it. Enabling MFA returns 8 one-time recovery codes (stored only as SHA-256 hashes); a recovery code can be typed in place of the 6-digit code at login and is audited as `MFA_RECOVERY_CODE_USED`. An administrator reset clears the codes. |
 | Password reset / invite | One-time tokens (60 min reset, 72 h invite), hashed at rest, single use, invalidate all refresh tokens on completion. |
 | Rate limiting | Per-IP sliding window (default 20/min) on login, refresh, forgot and reset. In-memory: move to Redis before running multiple instances; configure trusted forwarded headers at the proxy. |
 | Sessions | Logout revokes the session family; "sign out everywhere" and password change revoke all of a user's refresh tokens. |
@@ -37,7 +37,8 @@ Files live in a private directory behind the `DocumentStorage` interface (S3-com
 - Email delivery is behind `MessageSender`; production has no email provider yet (Phase 4 reminders and notifications use it, so they stay in-app until a provider is chosen) (non-dev profiles log only that a message was not delivered). Dev profile prints messages including links to the log.
 - MFA enrolment shows the secret and an otpauth URI (no QR image yet).
 - Refresh is single-use: two simultaneous refreshes from different tabs can trip reuse detection. The SPA uses a single-flight refresh per tab.
-- Account recovery for a lost MFA device is by administrator reset only.
+- Lost authenticator: use a recovery code, or ask an administrator to reset MFA. If the only administrator loses both, recovery needs database access. Keep at least two administrators.
+- A TOTP code can be reused within its 30-90 second window (no replay cache yet).
 - CSRF protection is disabled because the API is bearer-token based; the only cookie is `SameSite=Strict` and path-scoped to `/auth`. Revisit if cross-site deployments are introduced.
 
 ## Rwanda data protection (Law No. 058/2021)

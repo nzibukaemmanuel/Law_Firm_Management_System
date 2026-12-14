@@ -2,6 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
+import { ClientPaging } from '../../core/ui/client-paging';
+import { Pager } from '../../core/ui/pager';
+import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 
 type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
@@ -9,7 +12,7 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 @Component({
   selector: 'lx-portal',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-4xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>
@@ -35,13 +38,14 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
             </ul>
           }
           @case ('documents') {
-            <div class="lx-card overflow-x-auto p-0"><table class="w-full text-left text-sm">
-              <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60"><tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"></th></tr></thead>
-              <tbody>@for (d of documents(); track d.id) {
+            <div class="lx-card overflow-x-auto p-0"><table class="lx-table">
+              <thead><tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody>@for (d of docPaging.rows(); track d.id) {
                 <tr class="border-b border-navy/5 last:border-0"><td class="px-4 py-3 font-medium">{{ d.title }}<span class="block text-xs text-navy/60">{{ d.category }}</span></td>
                   <td class="px-4 py-3">{{ d.matterReference || '-' }}</td><td class="px-4 py-3">{{ d.updatedAt | date: 'mediumDate' }}</td>
-                  <td class="px-4 py-3 text-right"><button class="lx-btn-ghost" type="button" (click)="download(d)">Download</button></td></tr>
-              } @empty { <tr><td colspan="4" class="px-4 py-10 text-center text-navy/60">Your lawyer has not shared any documents yet.</td></tr> }</tbody></table></div>
+                  <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'download', label: 'Download', icon: 'download' }]" [label]="'Actions for ' + d.title" (selected)="download(d)" /></td></tr>
+              } @empty { <tr><td colspan="4" class="px-4 py-10 text-center text-navy/60">Your lawyer has not shared any documents yet.</td></tr> }</tbody></table>
+              <lx-pager [page]="docPaging.page()" [size]="docPaging.size()" [total]="docPaging.total()" (pageChange)="docPaging.goto($event)" (sizeChange)="docPaging.setSize($event)" /></div>
           }
           @case ('send') {
             <div class="lx-card">
@@ -130,6 +134,7 @@ export class PortalPage {
   protected readonly me = signal<PortalMe | null>(null);
   protected readonly matters = signal<PortalMatter[]>([]);
   protected readonly documents = signal<PortalDocument[]>([]);
+  protected readonly docPaging = new ClientPaging(() => this.documents());
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);

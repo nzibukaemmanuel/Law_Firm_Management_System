@@ -75,9 +75,7 @@ const MAX = 25 * 1024 * 1024;
             <li class="flex items-center justify-between gap-2 py-2">
               <span>v{{ v.versionNo }} - {{ v.filename }} <span class="text-navy/60">({{ size(v.sizeBytes) }}, {{ v.uploadedBy }}, {{ v.uploadedAt | date: 'medium' }})</span>
                 @if (v.comment) { <span class="block text-xs text-navy/60">{{ v.comment }}</span> }</span>
-              <span class="flex gap-1">
-                @if (previewable(v.contentType)) { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="preview(d.id, v.versionNo)">View</button> }
-                <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="download(d.id, v.versionNo, v.filename)">Download</button></span>
+              <lx-row-menu [actions]="versionActions(v.contentType)" [label]="'Actions for version ' + v.versionNo" (selected)="onVersion(d.id, v, $event)" />
             </li>
           }
         </ul>
@@ -119,6 +117,18 @@ export class DocumentsPanel {
     { id: 'open', label: 'Open details', icon: 'eye' },
     { id: 'download', label: 'Download', icon: 'download' },
   ];
+
+  protected versionActions(contentType: string): RowAction[] {
+    const list: RowAction[] = [];
+    if (this.previewable(contentType)) list.push({ id: 'view', label: 'View', icon: 'eye' });
+    list.push({ id: 'download', label: 'Download', icon: 'download' });
+    return list;
+  }
+
+  protected onVersion(docId: string, v: { versionNo: number; filename: string }, id: string): void {
+    if (id === 'view') this.preview(docId, v.versionNo);
+    else this.download(docId, v.versionNo, v.filename);
+  }
 
   protected onDocAction(d: DocSummary, id: string): void {
     if (id === 'open') this.open(d.id);

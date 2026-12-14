@@ -3,12 +3,13 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { CHANNELS, CommunicationItem, MessageItem, PortalUserItem, pretty } from '../../core/legal-models';
 
 /** Staff view of a client's portal access, secure messages and communication log. */
 @Component({
   selector: 'lx-client-comms',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
@@ -18,7 +19,7 @@ import { CHANNELS, CommunicationItem, MessageItem, PortalUserItem, pretty } from
         <ul class="mt-3 divide-y divide-navy/5 text-sm">
           @for (u of portalUsers(); track u.userId) {
             <li class="flex items-center justify-between py-2"><span>{{ u.fullName }} <span class="text-navy/60">{{ u.email }}</span> <span class="lx-badge-neutral">{{ pretty(u.status) }}</span></span>
-              @if (u.status !== 'DISABLED') { <button class="text-xs text-danger underline" type="button" (click)="revoke(u)">Revoke</button> }</li>
+              @if (u.status !== 'DISABLED') { <lx-row-menu [actions]="portalActions" [label]="'Actions for ' + u.fullName" (selected)="revoke(u)" /> }</li>
           } @empty { <li class="py-2 text-navy/60">No portal users yet.</li> }
         </ul>
         <form [formGroup]="inviteForm" (ngSubmit)="invite()" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" novalidate>
@@ -103,6 +104,8 @@ export class ClientComms {
       next: () => { this.busy.set(false); this.error.set(null); this.inviteForm.reset(); this.load(); }, error: (e) => this.fail(e),
     });
   }
+  protected readonly portalActions: RowAction[] = [{ id: 'revoke', label: 'Revoke access', icon: 'ban', danger: true }];
+
   protected revoke(u: PortalUserItem): void {
     this.api.delete(`${this.base()}/portal-users/${u.userId}`).subscribe({ next: () => this.load(), error: (e) => this.fail(e) });
   }

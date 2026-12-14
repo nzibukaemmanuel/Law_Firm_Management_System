@@ -11,3 +11,5 @@ dist/
 
 # Local private document storage (never commit client files)
 backend/data/
+.env.prod
+backups/

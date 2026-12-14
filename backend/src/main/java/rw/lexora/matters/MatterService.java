@@ -25,7 +25,7 @@ import rw.lexora.matters.MatterRepositories.MatterRepository;
 @Transactional
 public class MatterService {
     /** The firm operates in Rwanda; business dates use this zone rather than the server default. */
-    static final ZoneId FIRM_ZONE = ZoneId.of("Africa/Kigali");
+    public static final ZoneId FIRM_ZONE = ZoneId.of("Africa/Kigali");
     private static final String ENTITY = "MATTER";
 
     /** Allowed status transitions; anything else is rejected. */

@@ -52,6 +52,19 @@ describe('Shell', () => {
     expect((el.querySelector('nav a') as HTMLElement).textContent).toContain('Dashboard');
   });
 
+  it('puts settings (not a bare sign-out button) in the header, with account items and sign out', () => {
+    const f = setup();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('header button[aria-label="Sign out"]')).toBeNull();
+    const trigger = el.querySelector('header button[aria-label="Settings"]') as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+    trigger.click();
+    f.detectChanges();
+    const items = Array.from(el.querySelectorAll('[role=menuitem]')).map((i) => i.textContent!.trim());
+    expect(items).toEqual(expect.arrayContaining(['Account & security', 'My access', 'Sign out']));
+    expect(items).not.toContain('Users'); // needs USER_READ
+  });
+
   it('offers a skip link and a focusable main landmark', () => {
     const el = setup().nativeElement as HTMLElement;
     expect(el.querySelector('a[href="#main-content"]')?.textContent).toContain('Skip to main content');

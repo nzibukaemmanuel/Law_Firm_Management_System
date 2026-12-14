@@ -140,3 +140,21 @@ Only the caller's own notifications are ever returned; marking someone else's is
 | POST | /notifications/read-all | |
 
 Dashboard additions: `myTasks {open, overdue, dueThisWeek}` (needs `TASK_READ`) and `upcoming[]` (next 7 days, needs `CALENDAR_READ`, same visibility as the calendar).
+
+## Billing (Phase 5)
+Money is whole Rwandan francs (integers). Invoice totals and tax are computed on the server; the client never sends a total. Invoices belong to one matter. Visibility: `BILLING_READ` and either an accounting role (BILLING_WRITE / EXPENSE_WRITE / PAYMENT_RECORD) or access to the matter; drafts are visible only to `BILLING_WRITE`. Otherwise 404.
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /billing/time-entries | MATTER_WRITE + assigned | Own time only; hours 0.01-24 |
+| GET | /billing/time-entries?matterId=&unbilled= | MATTER_WRITE or BILLING_READ | Own entries, or the matter's entries for assigned staff; accountants see all |
+| POST | /billing/expenses | EXPENSE_WRITE | Matter optional |
+| GET | /billing/expenses?matterId=&unbilled= | BILLING_READ | |
+| GET | /billing/invoices?status=&matterId= | BILLING_READ | |
+| GET | /billing/invoices/{id} | BILLING_READ + visible | Items, payments, balance, `canIssue/canVoid/canRecordPayment` |
+| POST | /billing/invoices | BILLING_WRITE | From unbilled time/expense ids and/or manual lines; `taxRate` per invoice; creates a DRAFT |
+| POST | /billing/invoices/{id}/issue | BILLING_WRITE | Assigns `INV-YYYY-NNNNN`, freezes it |
+| POST | /billing/invoices/{id}/void | BILLING_WRITE | `{reason}`; not allowed once a payment exists; releases time and expenses |
+| POST | /billing/invoices/{id}/payments | PAYMENT_RECORD | `{amount, method, reference, paidOn, idempotencyKey}` |
+| GET | /billing/summary | REPORT_FINANCE or BILLING_WRITE | Outstanding, overdue, collected this month |
+
+Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invoice row is locked while applying, so concurrent requests cannot overpay; amount above the balance returns `OVERPAYMENT` (409); the same `idempotencyKey` with the same invoice and amount returns the existing result without recording again; the same key for anything else returns `IDEMPOTENCY_KEY_REUSED`. Payments cannot be edited or deleted (a database trigger blocks it). Error codes added: `ENTRY_NOT_BILLABLE`, `NO_ITEMS`, `ZERO_TOTAL`, `INVALID_METHOD`, `OVERPAYMENT`, `IDEMPOTENCY_KEY_REUSED`.

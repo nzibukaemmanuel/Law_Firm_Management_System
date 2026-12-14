@@ -53,7 +53,7 @@
           "defaultConfiguration": "production"
         },
         "serve": {
-          "builder": "@angular/build:dev-server", "options": { "proxyConfig": "proxy.conf.json" },
+          "builder": "@angular/build:dev-server", "options": { "proxyConfig": "proxy.conf.js" },
           "configurations": {
             "production": {
               "buildTarget": "frontend:build:production"

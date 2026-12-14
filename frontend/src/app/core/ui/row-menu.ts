@@ -9,6 +9,8 @@ export interface RowAction {
   /** Navigates instead of emitting. */
   link?: string | unknown[];
   danger?: boolean;
+  /** Draws a divider line above this item. */
+  separator?: boolean;
   disabled?: boolean;
 }
 
@@ -24,14 +26,15 @@ const ITEM_HEIGHT = 40;
   imports: [RouterLink, Icon],
   host: { class: 'inline-block', '(keydown.enter)': '$event.stopPropagation()', '(keydown.space)': '$event.stopPropagation()' },
   template: `
-    <button #trigger type="button" class="rounded-lg p-2 text-navy/70 transition hover:bg-navy/5 hover:text-navy focus-visible:outline-2 focus-visible:outline-gold"
+    <button #trigger type="button" [class]="triggerClass()"
             aria-haspopup="menu" [attr.aria-expanded]="open()" [attr.aria-label]="label()" (click)="toggle($event)" (keydown.arrowdown)="openFromKey($event)">
-      <lx-icon name="more" />
+      <lx-icon [name]="icon()" />
     </button>
     @if (open()) {
       <div #menu role="menu" [attr.aria-label]="label()" class="fixed z-50 rounded-lg bg-white py-1 text-sm shadow-lg ring-1 ring-navy/10"
-           [style.top.px]="pos().top" [style.left.px]="pos().left" [style.width.px]="width" (keydown)="onKey($event)">
+           [style.top.px]="pos().top" [style.left.px]="pos().left" [style.width.px]="width()" (keydown)="onKey($event)">
         @for (a of actions(); track a.id) {
+          @if (a.separator) { <hr class="my-1 border-navy/10" role="separator" /> }
           @if (a.link) {
             <a role="menuitem" tabindex="-1" [routerLink]="a.link" (click)="close()"
                class="flex items-center gap-2 px-3 py-2 text-navy hover:bg-soft focus-visible:bg-soft focus-visible:outline-none">
@@ -52,8 +55,10 @@ export class RowMenu {
   /** Accessible name, e.g. "Actions for Jane Doe". */
   readonly label = input('Row actions');
   readonly selected = output<string>();
-
-  protected readonly width = MENU_WIDTH;
+  /** Trigger icon (kebab by default) and the menu width in px. */
+  readonly icon = input<IconName>('more');
+  readonly width = input(MENU_WIDTH);
+  readonly triggerClass = input('rounded-lg p-2 text-navy/70 transition hover:bg-navy/5 hover:text-navy focus-visible:outline-2 focus-visible:outline-gold');
   protected readonly open = signal(false);
   protected readonly pos = signal({ top: 0, left: 0 });
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
@@ -107,10 +112,11 @@ export class RowMenu {
 
   private show(): void {
     const r = this.trigger().nativeElement.getBoundingClientRect();
+    const width = this.width();
     const height = this.count() * ITEM_HEIGHT + 8;
     const below = window.innerHeight - r.bottom;
     const top = below < height + 8 && r.top > height ? r.top - height - 4 : r.bottom + 4;
-    const left = Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
+    const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
     this.pos.set({ top, left });
     this.open.set(true);
     setTimeout(() => this.menu()?.nativeElement.querySelector<HTMLElement>('[role=menuitem]:not([disabled])')?.focus());

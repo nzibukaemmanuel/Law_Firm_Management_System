@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { Icon, IconName } from '../../core/ui/icon';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { NotificationBell } from '../notifications/notification-bell';
 
 interface NavItem { label: string; path: string; any: string[]; icon: IconName; exact?: boolean; group: string; }
@@ -29,12 +30,19 @@ const NAV: NavItem[] = [
   { label: 'Account & security', path: '/account', any: [], icon: 'user', group: 'Account' },
 ];
 
+const ADMIN_SETTINGS: { perms: string[]; action: RowAction }[] = [
+  { perms: ['USER_READ'], action: { id: 'users', label: 'Users', icon: 'users', link: '/admin/users' } },
+  { perms: ['USER_READ', 'ROLE_MANAGE'], action: { id: 'roles', label: 'Roles & permissions', icon: 'key', link: '/admin/roles' } },
+  { perms: ['SETTINGS_MANAGE'], action: { id: 'quarantine', label: 'Quarantined files', icon: 'alert', link: '/admin/quarantine' } },
+  { perms: ['PRIVACY_MANAGE'], action: { id: 'privacy', label: 'Data requests', icon: 'shield', link: '/privacy' } },
+];
+
 const COLLAPSED_KEY = 'lexora.sidebar.collapsed';
 const DESKTOP = '(min-width: 1024px)';
 
 @Component({
   selector: 'lx-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, Icon, RowMenu],
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
     <a href="#main-content" class="sr-only z-50 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -108,9 +116,8 @@ const DESKTOP = '(min-width: 1024px)';
               <p class="truncate text-sm font-medium text-navy">{{ user()?.fullName }}</p>
               <p class="truncate text-xs text-navy/70">{{ roleLabel() }}</p>
             </div>
-            <button class="lx-btn-ghost !px-2.5 sm:!px-4" type="button" (click)="signOut()" aria-label="Sign out">
-              <lx-icon name="logout" /><span class="hidden sm:inline">Sign out</span>
-            </button>
+            <lx-row-menu icon="settings" [width]="256" label="Settings" [actions]="settings()" (selected)="onSetting($event)"
+                         triggerClass="lx-btn-ghost !px-2.5" />
           </div>
         </header>
         <main id="main-content" #main tabindex="-1" class="flex-1 p-4 outline-none sm:p-6 lg:p-8"><router-outlet /></main>
@@ -136,6 +143,25 @@ export class Shell {
     const visible = NAV.filter((n) => this.auth.hasAny(n.any));
     return [...new Set(visible.map((n) => n.group))].map((name) => ({ name, items: visible.filter((n) => n.group === name) }));
   });
+
+  /** The settings menu: account, access, administration (by permission), display and sign-out. */
+  protected readonly settings = computed<RowAction[]>(() => {
+    this.user();
+    const list: RowAction[] = [
+      { id: 'account', label: 'Account & security', icon: 'user', link: '/account' },
+      { id: 'access', label: 'My access', icon: 'lock', link: '/access' },
+    ];
+    const admin = ADMIN_SETTINGS.filter((a) => this.auth.hasAny(a.perms)).map((a) => a.action);
+    admin.forEach((a, i) => list.push(i === 0 ? { ...a, separator: true } : a));
+    list.push({ id: 'rail', label: this.collapsed() ? 'Expand sidebar' : 'Collapse sidebar', icon: this.collapsed() ? 'expand' : 'collapse', separator: true });
+    list.push({ id: 'signout', label: 'Sign out', icon: 'logout', separator: true });
+    return list;
+  });
+
+  protected onSetting(id: string): void {
+    if (id === 'rail') this.toggleRail();
+    if (id === 'signout') this.signOut();
+  }
 
   constructor() {
     const media = typeof matchMedia === 'function' ? matchMedia(DESKTOP) : null;

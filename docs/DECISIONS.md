@@ -25,6 +25,8 @@ Items under "Still open" need an answer from the firm before work starts.
 - Transparent or light-background logo
 - Penetration test, TLS and domain, monitoring accounts
 
+Added later: virus scanning with ClamAV (not a firm decision, a security control; see AUTHENTICATION_AND_SECURITY.md).
+
 ## Implementation order
 
 1. Invoice number format (done)

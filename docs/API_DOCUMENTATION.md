@@ -6,7 +6,7 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 - Auth: `Authorization: Bearer <access token>`; the refresh token travels only in the `lexora_rt` HttpOnly cookie.
 - Pagination (`PageResponse`): `items, page, size, totalElements, totalPages` (`page` is 0-based, `size` capped at 100).
 - Every response carries `X-Correlation-Id`. Financial writes (Phase 5) require an `Idempotency-Key` header.
-- Error codes you will meet: `VALIDATION_FAILED` (400), `INVALID_CREDENTIALS`/`INVALID_SESSION`/`MFA_REQUIRED`/`INVALID_MFA_CODE` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `ACCOUNT_LOCKED` (423), `RATE_LIMITED` (429), plus `WEAK_PASSWORD`, `INVALID_TOKEN`, `PROTECTED_ROLE`, `SELF_LOCKOUT`, `UNKNOWN_ROLE`, `UNKNOWN_PERMISSION` (400).
+- Error codes you will meet: `VALIDATION_FAILED` (400), `INVALID_CREDENTIALS`/`INVALID_SESSION`/`MFA_REQUIRED`/`INVALID_MFA_CODE` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `ACCOUNT_LOCKED` (423), `RATE_LIMITED` (429), `FILE_INFECTED` (400, upload blocked by the virus scanner), `SCAN_UNAVAILABLE` (503, scanner unreachable; retry later), plus `WEAK_PASSWORD`, `INVALID_TOKEN`, `PROTECTED_ROLE`, `SELF_LOCKOUT`, `UNKNOWN_ROLE`, `UNKNOWN_PERMISSION` (400).
 
 ## Public
 | Method | Path | Purpose |

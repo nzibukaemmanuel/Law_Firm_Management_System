@@ -58,7 +58,7 @@ class BillingApiIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice), s.accountant)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.subtotal").value(100000)).andExpect(jsonPath("$.data.taxAmount").value(18000))
                 .andExpect(jsonPath("$.data.summary.total").value(118000)).andExpect(jsonPath("$.data.summary.status").value("ISSUED"))
-                .andExpect(jsonPath("$.data.summary.invoiceNumber").value(org.hamcrest.Matchers.startsWith("INV-")))
+                .andExpect(jsonPath("$.data.summary.invoiceNumber").value(org.hamcrest.Matchers.matchesPattern("LEX-\\d{4}-\\d{4,}")))
                 .andExpect(jsonPath("$.data.items.length()").value(2));
     }
 

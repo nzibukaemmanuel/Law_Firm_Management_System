@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { BillingPage } from './billing-page';
 
 const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
-const summary = { id: 'i1', invoiceNumber: 'INV-2026-00001', matterId: 'm', matterReference: 'MT-1', clientName: 'Acme', status: 'ISSUED', total: 118000, paidAmount: 0, balance: 118000, overdue: false };
+const summary = { id: 'i1', invoiceNumber: 'LEX-2026-0001', matterId: 'm', matterReference: 'MT-1', clientName: 'Acme', status: 'ISSUED', total: 118000, paidAmount: 0, balance: 118000, overdue: false };
 const detail = { summary, taxRate: 18, subtotal: 100000, taxAmount: 18000, items: [{ lineNo: 1, description: 'Fee', quantity: 1, unitAmount: 100000, amount: 100000 }], payments: [], canIssue: false, canVoid: false, canRecordPayment: true };
 
 describe('BillingPage', () => {
@@ -17,7 +17,7 @@ describe('BillingPage', () => {
     f.detectChanges();
     ctl.expectOne('/api/v1/billing/invoices').flush(env([summary]));
     f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('INV-2026-00001');
+    expect(f.nativeElement.textContent).toContain('LEX-2026-0001');
     expect(f.nativeElement.textContent).toContain('RWF 118,000');
   });
 

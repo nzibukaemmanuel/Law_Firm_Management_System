@@ -152,7 +152,7 @@ Money is whole Rwandan francs (integers). Invoice totals and tax are computed on
 | GET | /billing/invoices?status=&matterId= | BILLING_READ | |
 | GET | /billing/invoices/{id} | BILLING_READ + visible | Items, payments, balance, `canIssue/canVoid/canRecordPayment` |
 | POST | /billing/invoices | BILLING_WRITE | From unbilled time/expense ids and/or manual lines; `taxRate` per invoice; creates a DRAFT |
-| POST | /billing/invoices/{id}/issue | BILLING_WRITE | Assigns `INV-YYYY-NNNNN`, freezes it |
+| POST | /billing/invoices/{id}/issue | BILLING_WRITE | Assigns `LEX-YYYY-NNNN`, freezes it |
 | POST | /billing/invoices/{id}/void | BILLING_WRITE | `{reason}`; not allowed once a payment exists; releases time and expenses |
 | POST | /billing/invoices/{id}/payments | PAYMENT_RECORD | `{amount, method, reference, paidOn, idempotencyKey}` |
 | GET | /billing/summary | REPORT_FINANCE or BILLING_WRITE | Outstanding, overdue, collected this month |

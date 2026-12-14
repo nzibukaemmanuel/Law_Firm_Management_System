@@ -29,7 +29,7 @@ Items under "Still open" need an answer from the firm before work starts.
 
 1. Invoice number format (done)
 2. Mandatory conflict check with partner override (done)
-3. Real email and SMS senders
+3. Real email and SMS senders (done; needs the firm's SMTP and Africa's Talking accounts)
 4. TOTP MFA (staff, then portal)
 5. Portal uploads and appointment requests
 6. Staff mobile app

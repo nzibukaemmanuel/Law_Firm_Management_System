@@ -94,3 +94,7 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - An infected version is quarantined: it is kept in storage but every download or preview returns 423 `FILE_QUARANTINED`, including the client portal. The event is audited as `DOCUMENT_QUARANTINED` (actor "system").
 - Administrators (SETTINGS_MANAGE) see the list under Administration > Quarantined files, can scan now, and can release a file with a written reason (`DOCUMENT_QUARANTINE_RELEASED`).
 - If the scanner or the file is unavailable the version is left as it was and retried next run. Excel client imports are still not scanned.
+
+## Development accounts and user deletion (Phase 14)
+- `DevUserSeeder` (off by default; `lexora.dev-seed.enabled=true`) creates one account per staff role (`*@lexora.example`) with random passwords written to the git-ignored `dev-credentials.txt`. It refuses to start under the `prod` profile. There are no fixed passwords anywhere.
+- `DELETE /api/v1/users/{id}` (USER_MANAGE) permanently removes an account that appears in no other record. Otherwise 409 `USER_HAS_HISTORY` (disable it instead). You cannot delete yourself or the last active administrator. Audited as `USER_DELETED`.

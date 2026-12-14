@@ -29,6 +29,18 @@ const PATHS = {
   coins: 'M12 2v20 M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
   plus: 'M12 5v14 M5 12h14',
   arrow: 'M5 12h14 M13 6l6 6-6 6',
+  more: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M12 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M12 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  'chevron-left': 'M15 18l-6-6 6-6',
+  'chevron-right': 'M9 18l6-6-6-6',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
+  edit: 'M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  archive: 'M21 8v13H3V8 M1 3h22v5H1z M10 12h4',
+  trash: 'M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6',
+  check: 'M20 6L9 17l-5-5',
+  ban: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M4.9 4.9l14.2 14.2',
+  refresh: 'M21 12a9 9 0 1 1-3-6.7L21 8 M21 3v5h-5',
+  mail: 'M3 5h18v14H3z M3 7l9 6 9-6',
+  download: 'M12 3v12 M7 10l5 5 5-5 M4 21h16',
   document: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h5',
 } as const;
 

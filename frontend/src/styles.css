@@ -33,6 +33,15 @@
 @utility lx-btn-ghost { @apply lx-btn bg-transparent text-navy ring-1 ring-navy/15 hover:bg-soft; }
 @utility lx-input { @apply block w-full rounded-lg border border-navy/20 bg-white px-3 py-2 text-sm text-navy placeholder:text-navy/40 focus:border-gold focus:outline-none; }
 @utility lx-label { @apply mb-1 block text-sm font-medium text-navy; }
+/* Data tables: use inside <div class="lx-card overflow-x-auto p-0"> and finish with <lx-pager>. */
+@utility lx-table {
+  @apply w-full text-left text-sm;
+  & thead { @apply border-b border-navy/10 bg-soft text-xs font-semibold uppercase tracking-wide text-navy/70; }
+  & th { @apply whitespace-nowrap px-4 py-3; }
+  & td { @apply px-4 py-3 align-middle; }
+  & tbody tr { @apply border-b border-navy/5 transition-colors last:border-0 hover:bg-soft/70; }
+  & .lx-actions { @apply w-px whitespace-nowrap text-right; }
+}
 @utility lx-badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
 @utility lx-badge-ok { @apply lx-badge bg-success/10 text-success; }
 @utility lx-badge-bad { @apply lx-badge bg-danger/10 text-danger; }

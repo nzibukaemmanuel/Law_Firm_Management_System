@@ -4,13 +4,16 @@ import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ConflictDetail, ConflictSummary, pretty } from '../../core/legal-models';
+import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
+import { Pager } from '../../core/ui/pager';
+import { RowMenu } from '../../core/ui/row-menu';
 
 const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', 'OTHER'];
 
 @Component({
   selector: 'lx-conflicts',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -21,21 +24,23 @@ const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', '
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-6 overflow-x-auto p-0">
-        <table class="w-full text-left text-sm">
+        <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
-            <tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Purpose</th><th class="px-4 py-3">Requested by</th><th class="px-4 py-3">Matches</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Date</th></tr>
+            <tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Purpose</th><th class="px-4 py-3">Requested by</th><th class="px-4 py-3">Matches</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Date</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
-            @for (c of list(); track c.id) {
+            @for (c of paging.rows(); track c.id) {
               <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(c.id)" (keydown.enter)="view(c.id)">
                 <td class="px-4 py-3 font-medium">{{ c.reference }}</td><td class="px-4 py-3">{{ c.purpose || '-' }}</td>
                 <td class="px-4 py-3">{{ c.requestedBy }}</td><td class="px-4 py-3">{{ c.matchCount }}</td>
                 <td class="px-4 py-3"><span [class]="statusClass(c)">{{ c.decision ? pretty(c.decision) : pretty(c.status) }}</span></td>
                 <td class="px-4 py-3 text-navy/70">{{ c.createdAt | date: 'mediumDate' }}</td>
+                <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'view', label: 'View details', icon: 'eye' }]" [label]="'Actions for ' + c.reference" (selected)="view(c.id)" /></td>
               </tr>
-            } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No conflict checks yet.</td></tr> }
+            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No conflict checks yet.</td></tr> }
           </tbody>
         </table>
+        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
       </div>
     </section>
 
@@ -146,6 +151,8 @@ export class ConflictsPage {
       error: (e) => { this.busy.set(false); this.formError.set(errorMessage(e)); },
     });
   }
+
+  protected readonly paging = new ClientPaging(() => this.list());
 
   protected view(id: string): void {
     this.formError.set(null);

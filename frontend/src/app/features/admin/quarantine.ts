@@ -2,7 +2,10 @@ import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
+import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
+import { Pager } from '../../core/ui/pager';
+import { RowMenu } from '../../core/ui/row-menu';
 
 interface QuarantinedFile {
   versionId: string;
@@ -17,7 +20,7 @@ interface RescanResult { scanned: number; quarantined: number; failed: number }
 
 @Component({
   selector: 'lx-quarantine',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -29,24 +32,25 @@ interface RescanResult { scanned: number; quarantined: number; failed: number }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-6 overflow-x-auto p-0">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-soft text-xs uppercase tracking-wide text-navy/60">
+        <table class="lx-table">
+          <thead>
             <tr><th class="p-3">Document</th><th class="p-3">File</th><th class="p-3">Threat</th><th class="p-3">Found</th><th class="p-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
-            @for (f of files(); track f.versionId) {
+            @for (f of paging.rows(); track f.versionId) {
               <tr class="border-t border-navy/10">
                 <td class="p-3">{{ f.title }} <span class="text-xs text-navy/50">v{{ f.versionNo }}</span></td>
                 <td class="p-3">{{ f.filename }}</td>
                 <td class="p-3 font-mono text-xs">{{ f.signature }}</td>
                 <td class="p-3">{{ f.quarantinedAt | date: 'medium' }}</td>
-                <td class="p-3 text-right"><button class="lx-btn-ghost" type="button" (click)="open(f)">Release</button></td>
+                <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'release', label: 'Release file', icon: 'check' }]" [label]="'Actions for ' + f.filename" (selected)="open(f)" /></td>
               </tr>
             } @empty {
               <tr><td class="p-6 text-center text-navy/60" colspan="5">No quarantined files.</td></tr>
             }
           </tbody>
         </table>
+        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
       </div>
     </section>
 
@@ -93,6 +97,8 @@ export class Quarantine {
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
     });
   }
+
+  protected readonly paging = new ClientPaging(() => this.files());
 
   protected open(f: QuarantinedFile): void { this.form.reset({ reason: '' }); this.releasing.set(f); }
 

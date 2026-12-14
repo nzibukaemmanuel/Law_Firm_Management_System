@@ -5,7 +5,10 @@ import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Category, DocDetail, DocSummary, fileSize, LawyerOption, pretty } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
+import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
+import { Pager } from '../../core/ui/pager';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 
 const LEVELS = ['GENERAL', 'INTERNAL', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL'];
 const MAX = 25 * 1024 * 1024;
@@ -13,7 +16,7 @@ const MAX = 25 * 1024 * 1024;
 /** Document list for one matter (or the whole firm when no matterId is given), with upload and version management. */
 @Component({
   selector: 'lx-documents-panel',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <input class="lx-input max-w-xs" type="search" placeholder="Search documents" aria-label="Search documents" (input)="search($event)" />
@@ -23,23 +26,24 @@ const MAX = 25 * 1024 * 1024;
     @if (notice()) { <p class="mt-3 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
 
     <div class="lx-card mt-3 overflow-x-auto p-0">
-      <table class="w-full text-left text-sm">
-        <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+      <table class="lx-table">
+        <thead>
           <tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Confidentiality</th><th class="px-4 py-3">Version</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
         </thead>
         <tbody>
-          @for (d of docs(); track d.id) {
+          @for (d of paging.rows(); track d.id) {
             <tr class="border-b border-navy/5 last:border-0">
               <td class="px-4 py-3"><button type="button" class="text-left font-medium text-navy hover:text-gold-dark" (click)="open(d.id)">{{ d.title }}</button>
                 <p class="text-xs text-navy/60">{{ d.filename }} - {{ size(d.sizeBytes) }}{{ d.matterReference ? ' - ' + d.matterReference : '' }}</p></td>
               <td class="px-4 py-3"><span [class]="d.confidentiality === 'HIGHLY_CONFIDENTIAL' ? 'lx-badge-bad' : 'lx-badge-neutral'">{{ pretty(d.confidentiality) }}</span></td>
               <td class="px-4 py-3">v{{ d.currentVersionNo }}</td>
               <td class="px-4 py-3 text-navy/70">{{ d.updatedAt | date: 'mediumDate' }}</td>
-              <td class="px-4 py-3 text-right"><button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="download(d.id, null, d.filename)">Download</button></td>
+              <td class="lx-actions"><lx-row-menu [actions]="docActions" [label]="'Actions for ' + d.title" (selected)="onDocAction(d, $event)" /></td>
             </tr>
           } @empty { <tr><td colspan="5" class="px-4 py-10 text-center text-navy/60">No documents you can access.</td></tr> }
         </tbody>
       </table>
+      <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
     </div>
 
     @if (uploading()) {
@@ -110,6 +114,16 @@ export class DocumentsPanel {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly size = fileSize;
+  protected readonly paging = new ClientPaging(() => this.docs());
+  protected readonly docActions: RowAction[] = [
+    { id: 'open', label: 'Open details', icon: 'eye' },
+    { id: 'download', label: 'Download', icon: 'download' },
+  ];
+
+  protected onDocAction(d: DocSummary, id: string): void {
+    if (id === 'open') this.open(d.id);
+    else this.download(d.id, null, d.filename);
+  }
   protected readonly levels = LEVELS;
   protected readonly docs = signal<DocSummary[]>([]);
   protected readonly categories = signal<Category[]>([]);

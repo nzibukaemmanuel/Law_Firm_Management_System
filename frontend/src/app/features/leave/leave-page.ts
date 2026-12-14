@@ -3,7 +3,10 @@ import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
+import { Pager } from '../../core/ui/pager';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 
 interface Balance { code: string; name: string; entitlement: number | null; used: number; pending: number; remaining: number | null }
 interface LeaveType { code: string; name: string; active: boolean }
@@ -14,7 +17,7 @@ interface LeaveRequest {
 
 @Component({
   selector: 'lx-leave',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -39,48 +42,49 @@ interface LeaveRequest {
       @if (canApprove()) {
         <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-gold-dark">Waiting for your decision</h2>
         <div class="lx-card mt-2 overflow-x-auto p-0">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-soft text-xs uppercase tracking-wide text-navy/60"><tr><th class="p-3">Person</th><th class="p-3">Type</th><th class="p-3">Dates</th><th class="p-3">Days</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>
+          <table class="lx-table">
+            <thead><tr><th class="p-3">Person</th><th class="p-3">Type</th><th class="p-3">Dates</th><th class="p-3">Days</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
-              @for (r of pending(); track r.id) {
+              @for (r of pendingPaging.rows(); track r.id) {
                 <tr class="border-t border-navy/10">
                   <td class="p-3">{{ r.userName }}@if (r.reason) { <span class="block text-xs text-navy/50">{{ r.reason }}</span> }</td>
                   <td class="p-3">{{ r.typeName }}</td>
                   <td class="p-3">{{ r.startDate | date: 'mediumDate' }} to {{ r.endDate | date: 'mediumDate' }}</td>
                   <td class="p-3">{{ r.days }}</td>
-                  <td class="p-3 text-right">
+                  <td class="lx-actions">
                     @if (r.userId !== me()?.id) {
-                      <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="approve(r)">Approve</button>
-                      <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="rejecting.set(r)">Reject</button>
-                    } @else { <span class="text-xs text-navy/50">Another approver decides yours</span> }
+                      <lx-row-menu [actions]="decisionActions" [label]="'Decide on request from ' + r.userName" (selected)="decide(r, $event)" />
+                    } @else { <span class="text-xs text-navy/60">Another approver decides yours</span> }
                   </td>
                 </tr>
               } @empty { <tr><td class="p-6 text-center text-navy/60" colspan="5">Nothing is waiting.</td></tr> }
             </tbody>
           </table>
+        <lx-pager [page]="pendingPaging.page()" [size]="pendingPaging.size()" [total]="pendingPaging.total()" (pageChange)="pendingPaging.goto($event)" (sizeChange)="pendingPaging.setSize($event)" />
         </div>
       }
 
       <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-gold-dark">Your requests</h2>
       <div class="lx-card mt-2 overflow-x-auto p-0">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-soft text-xs uppercase tracking-wide text-navy/60"><tr><th class="p-3">Type</th><th class="p-3">Dates</th><th class="p-3">Days</th><th class="p-3">Status</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>
+        <table class="lx-table">
+          <thead><tr><th class="p-3">Type</th><th class="p-3">Dates</th><th class="p-3">Days</th><th class="p-3">Status</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
-            @for (r of mine(); track r.id) {
+            @for (r of minePaging.rows(); track r.id) {
               <tr class="border-t border-navy/10">
                 <td class="p-3">{{ r.typeName }}</td>
                 <td class="p-3">{{ r.startDate | date: 'mediumDate' }} to {{ r.endDate | date: 'mediumDate' }}</td>
                 <td class="p-3">{{ r.days }}</td>
                 <td class="p-3"><span [class]="badge(r.status)">{{ r.status }}</span>
                   @if (r.decisionNote) { <span class="block text-xs text-navy/50">{{ r.decisionNote }}</span> }</td>
-                <td class="p-3 text-right">
-                  @if (r.status === 'PENDING' || r.status === 'APPROVED') { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="cancel(r)">Cancel</button> }
+                <td class="lx-actions">
+                  @if (r.status === 'PENDING' || r.status === 'APPROVED') { <lx-row-menu [actions]="ownActions" [label]="'Actions for ' + r.typeName" (selected)="cancel(r)" /> }
                 </td>
               </tr>
             } @empty { <tr><td class="p-6 text-center text-navy/60" colspan="5">No leave requested yet.</td></tr> }
           </tbody>
         </table>
-      </div>
+        <lx-pager [page]="minePaging.page()" [size]="minePaging.size()" [total]="minePaging.total()" (pageChange)="minePaging.goto($event)" (sizeChange)="minePaging.setSize($event)" />
+        </div>
     </section>
 
     @if (creating()) {
@@ -133,6 +137,18 @@ export class LeavePage {
     type: ['ANNUAL', Validators.required], startDate: ['', Validators.required], endDate: ['', Validators.required], reason: [''],
   });
   protected readonly noteForm = this.fb.group({ note: ['', Validators.required] });
+  protected readonly pendingPaging = new ClientPaging(() => this.pending());
+  protected readonly minePaging = new ClientPaging(() => this.mine());
+  protected readonly decisionActions: RowAction[] = [
+    { id: 'approve', label: 'Approve', icon: 'check' },
+    { id: 'reject', label: 'Reject', icon: 'ban', danger: true },
+  ];
+  protected readonly ownActions: RowAction[] = [{ id: 'cancel', label: 'Cancel request', icon: 'close', danger: true }];
+
+  protected decide(r: LeaveRequest, action: string): void {
+    if (action === 'approve') this.approve(r);
+    else this.rejecting.set(r);
+  }
 
   constructor() { this.load(); }
 

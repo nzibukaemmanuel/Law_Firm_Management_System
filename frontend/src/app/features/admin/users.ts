@@ -7,6 +7,8 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { PageResponse, RoleDto, UserDto } from '../../core/models';
 import { Modal } from '../../core/ui/modal';
+import { Pager } from '../../core/ui/pager';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 
 const STATUS_STYLE: Record<string, string> = {
   ACTIVE: 'lx-badge-ok', PENDING: 'lx-badge-neutral', DISABLED: 'lx-badge-bad', LOCKED: 'lx-badge-bad',
@@ -14,7 +16,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 @Component({
   selector: 'lx-users',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -34,7 +36,7 @@ const STATUS_STYLE: Record<string, string> = {
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
-        <table class="w-full text-left text-sm">
+        <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
             <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Roles</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">MFA</th>
                 <th class="px-4 py-3">Last sign-in</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
@@ -50,34 +52,16 @@ const STATUS_STYLE: Record<string, string> = {
                   <td class="px-4 py-3"><span [class]="style(u.status)">{{ pretty(u.status) }}</span></td>
                   <td class="px-4 py-3">{{ u.mfaEnabled ? 'On' : 'Off' }}</td>
                   <td class="px-4 py-3 text-navy/70">{{ u.lastLoginAt ? (u.lastLoginAt | date: 'medium') : 'Never' }}</td>
-                  <td class="px-4 py-3 text-right">
-                    @if (canManage()) {
-                      <span class="flex justify-end gap-2">
-                        <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="openRoles(u)">Roles</button>
-                        @if (u.status === 'PENDING') { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="resend(u)">Resend invite</button> }
-                        @if (u.status === 'DISABLED') { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="setStatus(u, 'ACTIVE')">Enable</button> }
-                        @else if (u.id !== me()?.id) { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="ask('Disable ' + u.fullName + '? They will be signed out immediately.', () => setStatus(u, 'DISABLED'))">Disable</button> }
-                        @if (u.id !== me()?.id) { <button class="lx-btn-ghost !px-2 !py-1 text-xs text-danger" type="button" (click)="ask('Permanently delete ' + u.fullName + '? Only accounts that have not been used anywhere can be deleted; otherwise disable them instead.', () => remove(u))">Delete</button> }
-                        @if (u.mfaEnabled) { <button class="lx-btn-ghost !px-2 !py-1 text-xs" type="button" (click)="ask('Reset MFA for ' + u.fullName + '? They will need to enrol again.', () => resetMfa(u))">Reset MFA</button> }
-                      </span>
-                    }
+                  <td class="lx-actions">
+                    @if (canManage()) { <lx-row-menu [actions]="actionsFor(u)" [label]="'Actions for ' + u.fullName" (selected)="onAction(u, $event)" /> }
                   </td>
                 </tr>
               } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No users match your filters.</td></tr> }
             }
           </tbody>
         </table>
+        @if (data(); as d) { <lx-pager [page]="d.page" [size]="size()" [total]="d.totalElements" (pageChange)="goto($event)" (sizeChange)="setSize($event)" /> }
       </div>
-
-      @if (data(); as d) {
-        <div class="mt-4 flex items-center justify-between text-sm text-navy/70">
-          <span>{{ d.totalElements }} user(s) - page {{ d.page + 1 }} of {{ d.totalPages || 1 }}</span>
-          <span class="flex gap-2">
-            <button class="lx-btn-ghost" type="button" [disabled]="d.page === 0" (click)="goto(d.page - 1)">Previous</button>
-            <button class="lx-btn-ghost" type="button" [disabled]="d.page + 1 >= d.totalPages" (click)="goto(d.page + 1)">Next</button>
-          </span>
-        </div>
-      }
     </section>
 
     @if (creating()) {
@@ -156,13 +140,37 @@ export class Users {
     this.load();
   }
 
+  protected actionsFor(u: UserDto): RowAction[] {
+    const self = u.id === this.me()?.id;
+    const list: RowAction[] = [{ id: 'roles', label: 'Edit roles', icon: 'key' }];
+    if (u.status === 'PENDING') list.push({ id: 'resend', label: 'Resend invite', icon: 'mail' });
+    if (u.status === 'DISABLED') list.push({ id: 'enable', label: 'Enable account', icon: 'check' });
+    else if (!self) list.push({ id: 'disable', label: 'Disable account', icon: 'ban' });
+    if (u.mfaEnabled) list.push({ id: 'mfa', label: 'Reset MFA', icon: 'refresh' });
+    if (!self) list.push({ id: 'delete', label: 'Delete user', icon: 'trash', danger: true });
+    return list;
+  }
+
+  protected onAction(u: UserDto, id: string): void {
+    switch (id) {
+      case 'roles': this.openRoles(u); break;
+      case 'resend': this.resend(u); break;
+      case 'enable': this.setStatus(u, 'ACTIVE'); break;
+      case 'disable': this.ask('Disable ' + u.fullName + '? They will be signed out immediately.', () => this.setStatus(u, 'DISABLED')); break;
+      case 'mfa': this.ask('Reset MFA for ' + u.fullName + '? They will need to enrol again.', () => this.resetMfa(u)); break;
+      case 'delete': this.ask('Permanently delete ' + u.fullName + '? Only accounts that have not been used anywhere can be deleted; otherwise disable them instead.', () => this.remove(u)); break;
+    }
+  }
+
   protected style(s: string): string { return STATUS_STYLE[s] ?? 'lx-badge-neutral'; }
   protected pretty(s: string): string { return s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()); }
+  protected readonly size = signal(10);
   protected goto(p: number): void { this.page = p; this.load(); }
+  protected setSize(n: number): void { this.size.set(n); this.page = 0; this.load(); }
 
   protected load(): void {
     this.loading.set(true);
-    const params = new URLSearchParams({ page: String(this.page), size: '10', q: this.q.value.trim(), status: this.status.value });
+    const params = new URLSearchParams({ page: String(this.page), size: String(this.size()), q: this.q.value.trim(), status: this.status.value });
     this.api.get<PageResponse<UserDto>>(`/users?${params}`).subscribe({
       next: (d) => { this.data.set(d); this.loading.set(false); this.error.set(null); },
       error: (e) => { this.loading.set(false); this.error.set(errorMessage(e)); },

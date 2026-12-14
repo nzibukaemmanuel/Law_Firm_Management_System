@@ -62,3 +62,8 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Portal accounts are created by staff with `PORTAL_MANAGE`, activated through the normal invite link (the password is chosen by the client), and revoking disables the account and its refresh tokens. Same lockout, rate limits and optional MFA as staff.
 - Every portal document download is written to the append-only document access log and the audit log.
 - Messages are visible to the client; staff are told so in the UI. Notifications are generic (no content).
+
+## Reports and privacy (Phase 7)
+- Reports are limited by `REPORT_OPERATIONS`, `REPORT_FINANCE` and `REPORT_STAFF` (managing partner holds all three, accountant finance only). They aggregate only and are never exposed to portal users. CSV export neutralises spreadsheet formulas and every export is audit-logged.
+- Consent is an append-only ledger (database trigger blocks edits and deletes); the current position of a purpose is its latest entry.
+- Data-subject requests carry a response deadline and a recorded decision by a `PRIVACY_MANAGE` holder. Actually erasing, correcting or exporting data is a supervised manual step, because legal-hold, retention and billing records may have to be kept; automated erasure is deliberately not offered.

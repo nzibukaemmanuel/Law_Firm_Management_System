@@ -54,3 +54,11 @@ Designed for data minimisation, purpose limitation, retention policies, access r
 - Financial separation: lawyers can read invoices of their own matters and log their own time but cannot create invoices or record payments; accountants can bill and record payments but have no access to privileged notes; receptionists have no billing access; the managing partner can read everything and change nothing financial.
 - Payments are append-only (trigger), idempotent on a client key, and applied under a row lock; every invoice, void and payment action is written to the audit log.
 - Money is stored as integers; the server computes subtotals, tax and balances.
+
+## Client portal (Phase 6)
+- Isolation by construction: every portal query starts from the client linked to the signed-in user in `client_users`. No endpoint accepts a client id, so an ID-swap cannot reach another client. Tests cover cross-client matters, documents, invoices and messages.
+- A client never sees privileged notes, the internal timeline, other parties, internal or HIGHLY_CONFIDENTIAL documents, draft or void invoices, or staff other than the lead lawyer.
+- The CLIENT role holds only `PORTAL_ACCESS`, so staff endpoints reject it; staff cannot call portal endpoints.
+- Portal accounts are created by staff with `PORTAL_MANAGE`, activated through the normal invite link (the password is chosen by the client), and revoking disables the account and its refresh tokens. Same lockout, rate limits and optional MFA as staff.
+- Every portal document download is written to the append-only document access log and the audit log.
+- Messages are visible to the client; staff are told so in the UI. Notifications are generic (no content).

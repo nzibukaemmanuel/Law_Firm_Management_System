@@ -1,0 +1,40 @@
+package rw.lexora.portal;
+
+import jakarta.validation.constraints.*;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+public final class PortalDtos {
+    private PortalDtos() {}
+
+    public record InviteRequest(@NotBlank @Email @Size(max = 200) String email, @NotBlank @Size(max = 200) String fullName) {}
+
+    public record PortalUser(UUID userId, String email, String fullName, String status) {}
+
+    public record MessageRequest(@NotBlank @Size(max = 4000) String body, UUID matterId) {}
+
+    public record Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
+                          Instant createdAt, boolean read) {}
+
+    public record CommunicationRequest(@NotBlank String channel, @NotBlank String direction,
+                                       @NotBlank @Size(max = 2000) String summary, UUID matterId, Instant occurredAt) {}
+
+    public record Communication(UUID id, UUID matterId, String matterReference, String channel, String direction,
+                                String summary, Instant occurredAt, String loggedBy) {}
+
+    // ---- what a client sees ----
+    public record Me(String clientName, String clientReference, String fullName) {}
+
+    public record PortalMatter(UUID id, String reference, String title, String status, String category, LocalDate openedOn,
+                               String leadLawyer) {}
+
+    public record PortalDocument(UUID id, String title, String category, String matterReference, int versionNo,
+                                 Instant updatedAt) {}
+
+    public record PortalInvoice(UUID id, String invoiceNumber, String matterReference, String status, long total,
+                                long paidAmount, long balance, LocalDate issuedOn, LocalDate dueDate, List<Line> lines) {}
+
+    public record Line(String description, long amount) {}
+}

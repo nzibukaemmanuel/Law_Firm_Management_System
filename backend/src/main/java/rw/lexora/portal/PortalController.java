@@ -1,0 +1,59 @@
+package rw.lexora.portal;
+
+import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.*;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import rw.lexora.common.api.ApiResponse;
+import rw.lexora.portal.PortalDtos.*;
+
+/** Client-facing API. Only users holding PORTAL_ACCESS (the CLIENT role) can call it; staff cannot. */
+@RestController
+@RequestMapping("/api/v1/portal")
+@PreAuthorize("hasAuthority('PORTAL_ACCESS')")
+public class PortalController {
+    private final PortalService service;
+
+    public PortalController(PortalService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/me")
+    public ApiResponse<Me> me() { return ApiResponse.ok(service.me()); }
+
+    @GetMapping("/matters")
+    public ApiResponse<List<PortalMatter>> matters() { return ApiResponse.ok(service.matters()); }
+
+    @GetMapping("/documents")
+    public ApiResponse<List<PortalDocument>> documents() { return ApiResponse.ok(service.documents()); }
+
+    @GetMapping("/documents/{id}/download")
+    public ResponseEntity<InputStreamResource> download(@PathVariable UUID id) {
+        var c = service.download(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(c.filename(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .contentLength(c.size())
+                .body(new InputStreamResource(c.stream()));
+    }
+
+    @GetMapping("/invoices")
+    public ApiResponse<List<PortalInvoice>> invoices() { return ApiResponse.ok(service.invoices()); }
+
+    @GetMapping("/messages")
+    public ApiResponse<List<Message>> messages() {
+        List<Message> list = service.messages();
+        service.markRead();
+        return ApiResponse.ok(list);
+    }
+
+    @PostMapping("/messages")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<Message> send(@Valid @RequestBody MessageRequest req) { return ApiResponse.ok(service.send(req)); }
+}

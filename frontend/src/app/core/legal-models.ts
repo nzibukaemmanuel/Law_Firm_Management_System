@@ -106,3 +106,12 @@ export interface BillingSummary { outstanding: number; overdue: number; collecte
 export function rwf(n: number | null | undefined): string {
   return 'RWF ' + new Intl.NumberFormat('en-US').format(n ?? 0);
 }
+
+export interface PortalUserItem { userId: string; email: string; fullName: string; status: string; }
+export interface MessageItem { id: string; matterId?: string; matterReference?: string; senderKind: 'STAFF' | 'CLIENT'; senderName: string; body: string; createdAt: string; read: boolean; }
+export interface CommunicationItem { id: string; matterReference?: string; channel: string; direction: string; summary: string; occurredAt: string; loggedBy: string; }
+export interface PortalMe { clientName: string; clientReference: string; fullName: string; }
+export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; }
+export interface PortalDocument { id: string; title: string; category?: string; matterReference?: string; versionNo: number; updatedAt: string; }
+export interface PortalInvoice { id: string; invoiceNumber: string; matterReference: string; status: string; total: number; paidAmount: number; balance: number; issuedOn: string; dueDate?: string; lines: { description: string; amount: number }[]; }
+export const CHANNELS = ['CALL', 'MEETING', 'EMAIL', 'LETTER', 'SMS', 'OTHER'];

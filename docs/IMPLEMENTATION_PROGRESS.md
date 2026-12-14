@@ -1,5 +1,25 @@
 # Implementation Progress
 
+## Phase 6 - Client portal and communications - PARTIAL (branch `phase-6-client-portal`)
+
+**Completed (web + API)**
+- Migration V9: portal accounts, secure messages, communication log; permission `PORTAL_MANAGE`.
+- Staff: invite/revoke portal users, message a client, log calls/meetings/emails.
+- Portal: matters (status only), shared documents with logged downloads, issued invoices, messages. Strict per-client isolation, tested.
+- Malformed requests now return 400 instead of 500.
+- Frontend: portal page, client page communications section, login redirect for portal users.
+
+**Tests executed**: backend `./mvnw test` **95/95 pass** (89 + 6 portal). Frontend `ng test` **34/34 pass**, `ng build` succeeds. Not walked through in a browser by a person.
+
+**Not built yet**
+- **Mobile app (Ionic/Capacitor)** - a separate project against this same API; not started.
+- Email delivery of messages (no provider), SMS, push notifications, online payment by the client, e-signature, client-side document upload, appointment booking by clients, client MFA enforcement.
+- Document folders API and virus scanning (carried over).
+
+**Decisions required**: email/SMS provider; whether clients may upload documents or book appointments; should portal accounts require MFA; mobile scope (staff app, client app, or both) and distribution (store or private); data-residency of messages.
+
+---
+
 ## Phase 5 - Billing and payments - COMPLETE (branch `phase-5-billing-payments`)
 
 **Completed**

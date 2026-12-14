@@ -18,3 +18,6 @@ Calendar is a month list grouped by day (accessible, works on small screens) wit
 
 ## Billing (Phase 5)
 One Billing page: summary cards (finance roles), invoice table filtered by status, and dialogs for invoice detail (issue, void with reason, record payment), new invoice (pick unbilled time and expenses or add a manual line), log time and add expense. Amounts use tabular figures and the "RWF 118,000" format. A payment form keeps one idempotency key per attempt, so retrying after a network failure cannot double-record.
+
+## Client portal and communications (Phase 6)
+Clients sign in with the same login and are taken straight to a simple portal: My matters (plain status and lawyer), Documents (download), Invoices (lines and balance, payment instructions), Messages (a short thread with a phone-for-urgent note). Staff see portal access, messages and a communication log on the client page, with a reminder that messages are client-visible.

@@ -32,6 +32,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body("VALIDATION_FAILED", "Request validation failed", fields));
     }
 
+    /** Malformed JSON, missing parameters/parts and wrongly typed values are the caller's mistake, not a server fault. */
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    ResponseEntity<ApiResponse<Void>> handleBadRequest(Exception ex) {
+        return ResponseEntity.badRequest().body(body("BAD_REQUEST", "The request could not be understood", null));
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiResponse<Void>> handleDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body("FORBIDDEN", "Access denied", null));

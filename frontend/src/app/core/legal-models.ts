@@ -114,6 +114,8 @@ export interface PortalMe { clientName: string; clientReference: string; fullNam
 export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; }
 export interface PortalDocument { id: string; title: string; category?: string; matterReference?: string; versionNo: number; updatedAt: string; }
 export interface PortalInvoice { id: string; invoiceNumber: string; matterReference: string; status: string; total: number; paidAmount: number; balance: number; issuedOn: string; dueDate?: string; lines: { description: string; amount: number }[]; }
+export interface UploadItem { id: string; clientId: string; clientName: string; matterId?: string; matterReference?: string; filename: string; sizeBytes: number; note?: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; reviewNote?: string; documentId?: string; createdAt: string; }
+export interface AppointmentItem { id: string; clientId: string; clientName: string; matterId?: string; matterReference?: string; preferredStart: string; durationMinutes: number; topic: string; note?: string; status: 'PENDING' | 'CONFIRMED' | 'DECLINED'; responseNote?: string; eventId?: string; createdAt: string; }
 export const CHANNELS = ['CALL', 'MEETING', 'EMAIL', 'LETTER', 'SMS', 'OTHER'];
 
 export interface ReportPoint { label: string; a: number; b: number; }

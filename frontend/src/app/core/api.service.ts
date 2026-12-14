@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
@@ -25,6 +25,14 @@ export class ApiService {
   put<T>(path: string, body?: unknown): Observable<T> {
     return this.http.put<ApiResponse<T> | null>(`${this.base}${path}`, body ?? {}).pipe(map((r) => r?.data as T));
   }
+  /** Multipart upload; the browser sets the boundary header. */
+  upload<T>(path: string, form: FormData): Observable<T> {
+    return this.http.post<ApiResponse<T> | null>(`${this.base}${path}`, form).pipe(map((r) => r?.data as T));
+  }
+  /** Authenticated binary download (a plain link would not carry the bearer token). */
+  blob(path: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.base}${path}`, { responseType: 'blob', observe: 'response' });
+  }
   delete<T>(path: string): Observable<T> {
     return this.http.delete<ApiResponse<T> | null>(`${this.base}${path}`).pipe(map((r) => r?.data as T));
   }
@@ -44,4 +52,13 @@ export function errorMessage(e: unknown, fallback = 'Something went wrong. Pleas
 
 export function errorCode(e: unknown): string | undefined {
   return e instanceof HttpErrorResponse ? (e.error as ApiResponse<unknown> | null)?.error?.code : undefined;
+}
+/** Triggers a browser download for a blob that was fetched with the auth header. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }

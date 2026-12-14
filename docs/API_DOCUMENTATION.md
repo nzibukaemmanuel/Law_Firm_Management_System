@@ -96,3 +96,14 @@ Record-level rule: read = `MATTER_READ_ALL`, or `MATTER_READ` and assigned; writ
 | GET | /document-categories, /retention-policies; POST /retention-policies | read; SETTINGS_MANAGE | Reference data |
 
 Error codes added: `DUPLICATE_SUSPECTED`, `INVALID_TRANSITION`, `REASON_REQUIRED`, `INVALID_ASSIGNEE`, `CONFLICT_NOT_CLEARED`, `NOTES_REQUIRED`, `FILE_TYPE_NOT_ALLOWED`, `FILE_CONTENT_MISMATCH`, `FILE_TOO_LARGE`, `PREVIEW_NOT_SUPPORTED`.
+
+## Dashboard (Phase 3)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /dashboard | DASHBOARD_VIEW | Returns only the sections the caller may see; others are `null`. `matters` counts only matters the caller is assigned to unless they hold `MATTER_READ_ALL`; `clients` needs `CLIENT_READ`; `workload` needs `FIRM_DASHBOARD_VIEW`; `conflictsAwaitingReview` needs `CONFLICT_REVIEW`. `recentActivity` is status history only (no privileged content). |
+
+## Client import (Phase 3)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /clients/import-template | CLIENT_IMPORT | Downloads the `.xlsx` template |
+| POST | /clients/import (multipart: `file`, `dryRun` default **true**) | CLIENT_IMPORT | `.xlsx` only, max 5 MB and 1000 rows, exact headers required, formulas are never evaluated. Returns `{dryRun,total,imported,duplicates,errors,rows[{row,outcome,displayName,reference,message}]}`; outcomes `IMPORTED`, `WOULD_IMPORT`, `DUPLICATE`, `ERROR`. Suspected duplicates are skipped, existing clients are never overwritten. |

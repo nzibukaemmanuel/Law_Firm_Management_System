@@ -6,9 +6,14 @@ interface NavItem { label: string; path: string; any: string[]; exact?: boolean;
 
 /** Only items for which the user holds at least one permission are shown (UX only; the API enforces access). */
 const NAV: NavItem[] = [
-  { label: 'Overview', path: '/', any: [], exact: true, group: 'Workspace' },
+  { label: 'Dashboard', path: '/', any: ['DASHBOARD_VIEW'], exact: true, group: 'Workspace' },
+  { label: 'Clients', path: '/clients', any: ['CLIENT_READ'], group: 'Practice' },
+  { label: 'Conflict checks', path: '/conflicts', any: ['CONFLICT_CHECK', 'CONFLICT_REVIEW'], group: 'Practice' },
+  { label: 'Matters', path: '/matters', any: ['MATTER_READ', 'MATTER_READ_ALL'], group: 'Practice' },
+  { label: 'Documents', path: '/documents', any: ['DOCUMENT_READ'], group: 'Practice' },
   { label: 'Users', path: '/admin/users', any: ['USER_READ'], group: 'Administration' },
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], group: 'Administration' },
+  { label: 'My access', path: '/access', any: [], group: 'Account' },
   { label: 'Account & security', path: '/account', any: [], group: 'Account' },
 ];
 

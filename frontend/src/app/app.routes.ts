@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, permissionGuard } from './core/auth/auth.guards';
 
+const perm = (...permissions: string[]) => ({ canActivate: [permissionGuard], data: { permissions } });
+
 export const routes: Routes = [
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/auth/login').then((m) => m.Login) },
   { path: 'forgot-password', loadComponent: () => import('./features/auth/forgot-password').then((m) => m.ForgotPassword) },
@@ -10,16 +12,24 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/shell/shell').then((m) => m.Shell),
     children: [
-      { path: '', pathMatch: 'full', loadComponent: () => import('./features/shell/overview').then((m) => m.Overview) },
+      { path: '', pathMatch: 'full', loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.DashboardPage) },
+      { path: 'access', loadComponent: () => import('./features/shell/overview').then((m) => m.Overview) },
       { path: 'account', loadComponent: () => import('./features/account/account').then((m) => m.Account) },
-      {
-        path: 'admin/users', canActivate: [permissionGuard], data: { permissions: ['USER_READ'] },
-        loadComponent: () => import('./features/admin/users').then((m) => m.Users),
-      },
-      {
-        path: 'admin/roles', canActivate: [permissionGuard], data: { permissions: ['USER_READ', 'ROLE_MANAGE'] },
-        loadComponent: () => import('./features/admin/roles').then((m) => m.Roles),
-      },
+
+      { path: 'clients', ...perm('CLIENT_READ'), loadComponent: () => import('./features/clients/clients-list').then((m) => m.ClientsList) },
+      { path: 'clients/import', ...perm('CLIENT_IMPORT'), loadComponent: () => import('./features/clients/client-import').then((m) => m.ClientImportPage) },
+      { path: 'clients/:id', ...perm('CLIENT_READ'), loadComponent: () => import('./features/clients/client-detail').then((m) => m.ClientDetailPage) },
+
+      { path: 'conflicts', ...perm('CONFLICT_CHECK', 'CONFLICT_REVIEW'), loadComponent: () => import('./features/conflicts/conflicts').then((m) => m.ConflictsPage) },
+
+      { path: 'matters', ...perm('MATTER_READ', 'MATTER_READ_ALL'), loadComponent: () => import('./features/matters/matters-list').then((m) => m.MattersList) },
+      { path: 'matters/new', ...perm('MATTER_WRITE'), loadComponent: () => import('./features/matters/matter-form').then((m) => m.MatterForm) },
+      { path: 'matters/:id', ...perm('MATTER_READ', 'MATTER_READ_ALL'), loadComponent: () => import('./features/matters/matter-detail').then((m) => m.MatterDetailPage) },
+
+      { path: 'documents', ...perm('DOCUMENT_READ'), loadComponent: () => import('./features/documents/documents-page').then((m) => m.DocumentsPage) },
+
+      { path: 'admin/users', ...perm('USER_READ'), loadComponent: () => import('./features/admin/users').then((m) => m.Users) },
+      { path: 'admin/roles', ...perm('USER_READ', 'ROLE_MANAGE'), loadComponent: () => import('./features/admin/roles').then((m) => m.Roles) },
     ],
   },
   { path: '**', redirectTo: '' },

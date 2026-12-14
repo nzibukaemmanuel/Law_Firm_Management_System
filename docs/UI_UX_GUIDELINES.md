@@ -6,3 +6,9 @@ Principles: clear hierarchy, consistent spacing, visible focus ring (gold), WCAG
 ## Logo
 The supplied logo (`frontend/public/brand/lexora-logo.png`: scales of justice and column mark, LEXORA wordmark, tagline "Manage with clarity. Practice with confidence.") is shown on the sign-in screens. Rules: keep clear space around it, never recolor or stretch it, keep it on its own dark panel. **Known issue:** the supplied file has a black background and dark-navy lettering, so contrast is low; a transparent PNG/SVG in a light and a dark variant is needed before the shell header, favicon and print/email templates can use it.
 Phase 3 screens follow the same primitives; confidentiality badges and access states (read-only, no access) must always be visible, not hidden.
+
+## Dashboard charts (Phase 3)
+Charts are horizontal SVG bars in a single brand hue (Slate Blue), one chart per question, with the value written at the end of every bar, a gold highlight on hover/focus and a "View as table" toggle so no information depends on colour or sight. No dual axes and no multi-colour series. Sections a role may not see are removed, not greyed out.
+
+## Screens (Phase 3)
+Dashboard, Clients (list, detail, create/edit, Excel import), Conflict checks, Matters (list, create, detail with overview, parties, lawyers, timeline, documents, activity tabs) and Documents. Duplicate warnings list the matching clients and require an explicit "Save anyway".

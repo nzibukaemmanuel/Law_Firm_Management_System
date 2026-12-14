@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { NotificationBell } from '../notifications/notification-bell';
 
 interface NavItem { label: string; path: string; any: string[]; exact?: boolean; group: string; }
 
@@ -11,6 +12,8 @@ const NAV: NavItem[] = [
   { label: 'Conflict checks', path: '/conflicts', any: ['CONFLICT_CHECK', 'CONFLICT_REVIEW'], group: 'Practice' },
   { label: 'Matters', path: '/matters', any: ['MATTER_READ', 'MATTER_READ_ALL'], group: 'Practice' },
   { label: 'Documents', path: '/documents', any: ['DOCUMENT_READ'], group: 'Practice' },
+  { label: 'Calendar', path: '/calendar', any: ['CALENDAR_READ'], group: 'Work' },
+  { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], group: 'Work' },
   { label: 'Users', path: '/admin/users', any: ['USER_READ'], group: 'Administration' },
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], group: 'Administration' },
   { label: 'My access', path: '/access', any: [], group: 'Account' },
@@ -19,7 +22,7 @@ const NAV: NavItem[] = [
 
 @Component({
   selector: 'lx-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell],
   template: `
     <div class="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
       <aside class="bg-navy text-white lg:sticky lg:top-0 lg:block lg:h-screen" [class.hidden]="!menuOpen()">
@@ -41,6 +44,7 @@ const NAV: NavItem[] = [
           <button class="lx-btn-ghost lg:hidden" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">Menu</button>
           <span class="hidden lg:block"></span>
           <div class="flex items-center gap-3">
+            <lx-notification-bell />
             <div class="text-right leading-tight">
               <p class="text-sm font-medium text-navy">{{ user()?.fullName }}</p>
               <p class="text-xs text-navy/60">{{ roleLabel() }}</p>

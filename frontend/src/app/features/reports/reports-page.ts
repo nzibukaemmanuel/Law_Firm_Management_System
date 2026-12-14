@@ -2,6 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportData, ReportSection, rwf } from '../../core/legal-models';
+import { ClientPaging } from '../../core/ui/client-paging';
+import { Pager } from '../../core/ui/pager';
 
 interface Kind { key: 'operations' | 'finance' | 'staff'; label: string; perm: string; money: boolean; }
 const KINDS: Kind[] = [
@@ -13,6 +15,7 @@ const KINDS: Kind[] = [
 /** Firm reports built from live data, shown as tables (accessible by default) with a CSV download. */
 @Component({
   selector: 'lx-reports',
+  imports: [Pager],
   template: `
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -29,12 +32,14 @@ const KINDS: Kind[] = [
       @for (s of report()?.sections ?? []; track s.heading) {
         <div class="lx-card mt-4 overflow-x-auto p-0">
           <h2 class="border-b border-navy/10 bg-soft px-4 py-3 text-sm font-semibold text-navy">{{ s.heading }}</h2>
-          <table class="w-full text-left text-sm">
-            <thead class="text-xs uppercase tracking-wide text-navy/60"><tr>@for (c of s.columns; track $index) { <th class="px-4 py-2" [class.text-right]="$index > 0">{{ c }}</th> }</tr></thead>
-            <tbody>@for (r of s.rows; track r.label) {
+          <table class="lx-table">
+            <thead><tr>@for (c of s.columns; track $index) { <th class="px-4 py-2" [class.text-right]="$index > 0">{{ c }}</th> }</tr></thead>
+            <tbody>@for (r of pagingFor(s).rows(); track r.label) {
               <tr class="border-t border-navy/5"><td class="px-4 py-2">{{ r.label }}</td><td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 1, r.a) }}</td><td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 2, r.b) }}</td></tr>
             } @empty { <tr><td colspan="3" class="px-4 py-6 text-center text-navy/60">No data yet.</td></tr> }</tbody>
           </table>
+          @let pg = pagingFor(s);
+          <lx-pager [page]="pg.page()" [size]="pg.size()" [total]="pg.total()" (pageChange)="pg.goto($event)" (sizeChange)="pg.setSize($event)" />
         </div>
       }
     </section>
@@ -57,6 +62,15 @@ export class ReportsPage {
   }
 
   /** Money columns in the finance report are francs; the empty third column of single-value tables is hidden. */
+  private readonly sectionPaging = new Map<string, ClientPaging<ReportSection['rows'][number]>>();
+
+  /** One pager per report section, kept while the section is on screen. */
+  protected pagingFor(s: ReportSection): ClientPaging<ReportSection['rows'][number]> {
+    let p = this.sectionPaging.get(s.heading);
+    if (!p) { p = new ClientPaging(() => this.report()?.sections.find((x) => x.heading === s.heading)?.rows ?? []); this.sectionPaging.set(s.heading, p); }
+    return p;
+  }
+
   protected cell(s: ReportSection, col: 1 | 2, v: number): string {
     if (!s.columns[col]) return '';
     if (this.kind()?.key === 'finance') {

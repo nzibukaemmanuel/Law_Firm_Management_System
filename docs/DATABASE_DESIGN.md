@@ -27,3 +27,5 @@ See `ER_DIAGRAM.md`.
 - V15: `document_versions.scan_status`, `scanned_at`, `scan_signature`.
 
 - V16: `leave_types`, `leave_requests`; permissions LEAVE_REQUEST (all staff roles) and LEAVE_APPROVE (Administrator, Managing Partner).
+
+- V17: grants the ADMINISTRATOR role every permission except PORTAL_ACCESS.

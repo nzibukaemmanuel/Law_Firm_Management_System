@@ -1,5 +1,23 @@
 # Implementation Progress
 
+## Phase 8 - Hardening, deployment and end-to-end checks - COMPLETE for what can be verified here (branch `phase-8-hardening-deployment`)
+
+**Completed**
+- Production Docker images (non-root, health checks), `docker-compose.prod.yml`, nginx with security headers and SPA fallback, `.env.prod.example`.
+- Backup, restore (with pre-checks and confirmation) and stack smoke-test scripts. The stack was built and started, the smoke test passed, and a backup-change-restore round trip was verified.
+- Security headers on API and web, `prod` profile (secure cookie, no Swagger), 404/405/415/400 instead of 500.
+- CI: image build and dependency audit jobs; Dependabot.
+- End-to-end API journey test across all modules; security hardening tests.
+- Deployment guide with go-live checklist; testing strategy updated.
+
+**Defects found and fixed during this phase**: unknown paths returned 500; nginx dropped security headers in locations that set their own; restore deleted documents before validating the archive; `.env.prod` was not git-ignored; the image build depended on the local pom Java version.
+
+**Tests executed**: backend **109/109 pass**, frontend **35/35 pass**, `ng build` and both Docker builds succeed.
+
+**Not done / cannot be done by me**: penetration test; load test; browser end-to-end tests; accessibility audit; TLS and real domain; production email, object storage and monitoring accounts; mobile app; every open decision listed in earlier phases. **Do not treat the system as production-ready until the go-live checklist in DEPLOYMENT_GUIDE.md is complete.**
+
+---
+
 ## Phase 7 - Reports, consent and data requests - PARTIAL (branch `phase-7-reports-privacy`)
 
 **Completed**

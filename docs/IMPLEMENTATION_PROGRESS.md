@@ -211,3 +211,6 @@ Clients can send documents (held until staff accept them) and request appointmen
 
 ## Phase 12 - MFA hardening (2026-12-14)
 - TOTP replay protection and a QR code on the web MFA set-up screen. Backend 139/139, frontend 42/42. The mobile app does not enrol MFA.
+
+## Phase 13 - Re-scan and quarantine (2026-12-14)
+- Hourly re-scan of stored files, quarantine of infected versions, administrator screen with release-by-reason. Verified by an integration test with a stand-in scanner and a frontend spec; not yet run against real ClamAV on a stack.

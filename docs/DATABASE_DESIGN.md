@@ -23,3 +23,5 @@ V13: `portal_uploads` (staging for client files: private storage key, hash, PEND
 See `ER_DIAGRAM.md`.
 
 - V14: `users.mfa_last_step` (highest accepted TOTP step, replay protection).
+
+- V15: `document_versions.scan_status`, `scanned_at`, `scan_signature`.

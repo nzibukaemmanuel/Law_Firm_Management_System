@@ -213,3 +213,12 @@ Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff wh
 | GET | /portal-requests/appointments?status= | Default PENDING |
 | POST | /portal-requests/appointments/{id}/confirm | `{startsAt?, durationMinutes?, location?, responseNote?, attendeeIds?}`. Creates an APPOINTMENT calendar event |
 | POST | /portal-requests/appointments/{id}/decline | `{reason}` |
+
+## Quarantine (SETTINGS_MANAGE)
+| Method | Path | Notes |
+|---|---|---|
+| GET | /document-quarantine | Quarantined versions: versionId, documentId, title, versionNo, filename, signature, quarantinedAt |
+| POST | /document-quarantine/rescan | Scan the next batch now -> `{scanned,quarantined,failed}` |
+| POST | /document-quarantine/{versionId}/release | Body `{reason}` (required) |
+
+Downloading or previewing a quarantined version returns 423 `FILE_QUARANTINED`.

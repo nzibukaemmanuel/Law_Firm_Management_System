@@ -21,6 +21,7 @@ const NAV: NavItem[] = [
   { label: 'Data requests', path: '/privacy', any: ['PRIVACY_MANAGE'], group: 'Administration' },
   { label: 'Users', path: '/admin/users', any: ['USER_READ'], group: 'Administration' },
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], group: 'Administration' },
+  { label: 'Quarantined files', path: '/admin/quarantine', any: ['SETTINGS_MANAGE'], group: 'Administration' },
   { label: 'My access', path: '/access', any: [], group: 'Account' },
   { label: 'Account & security', path: '/account', any: [], group: 'Account' },
 ];

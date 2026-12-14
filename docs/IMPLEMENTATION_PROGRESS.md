@@ -1,5 +1,25 @@
 # Implementation Progress
 
+## Phase 7 - Reports, consent and data requests - PARTIAL (branch `phase-7-reports-privacy`)
+
+**Completed**
+- Migration V10: consent ledger, data-subject requests, `PRIVACY_MANAGE`.
+- Reports: operations, finance (monthly, ageing, top balances, unbilled work), staff time; CSV export, formula-safe and audited.
+- Consent recording and history, data-request queue with due dates and decisions.
+- Frontend: Reports page, consent and requests on the client page, Data requests queue.
+
+**Tests executed**: backend `./mvnw test` **102/102 pass** (95 + reports 4 + privacy 3). Frontend `ng test` **35/35 pass**, `ng build` succeeds. Not walked through in a browser by a person.
+
+**Not built**
+- Approval workflows (for example approval before voiding or writing off an invoice) - the rules are a firm decision.
+- Staff directory, leave management and branches (leave scope undecided).
+- Charts in reports (tables only), scheduled or emailed reports, PDF output, report filters by date range.
+- Automated retention enforcement and erasure execution; breach register; DPIA records.
+
+**Decisions required**: legal response period for data requests and who may decide them; which actions need approval and by whom; leave-management scope; report distribution (email schedule); retention periods.
+
+---
+
 ## Phase 6 - Client portal and communications - PARTIAL (branch `phase-6-client-portal`)
 
 **Completed (web + API)**

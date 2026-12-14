@@ -29,6 +29,8 @@ export const routes: Routes = [
       { path: 'calendar', ...perm('CALENDAR_READ'), loadComponent: () => import('./features/calendar/calendar-page').then((m) => m.CalendarPage) },
       { path: 'billing', ...perm('BILLING_READ'), loadComponent: () => import('./features/billing/billing-page').then((m) => m.BillingPage) },
       { path: 'portal', ...perm('PORTAL_ACCESS'), loadComponent: () => import('./features/portal/portal-page').then((m) => m.PortalPage) },
+      { path: 'reports', ...perm('REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'), loadComponent: () => import('./features/reports/reports-page').then((m) => m.ReportsPage) },
+      { path: 'privacy', ...perm('PRIVACY_MANAGE'), loadComponent: () => import('./features/privacy/data-requests-page').then((m) => m.DataRequestsPage) },
       { path: 'tasks', ...perm('TASK_READ'), loadComponent: () => import('./features/tasks/tasks-page').then((m) => m.TasksPage) },
       { path: 'documents', ...perm('DOCUMENT_READ'), loadComponent: () => import('./features/documents/documents-page').then((m) => m.DocumentsPage) },
 

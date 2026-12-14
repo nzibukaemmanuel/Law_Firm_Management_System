@@ -181,3 +181,20 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 | GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
 
 Other change: malformed JSON, missing parameters/parts and wrongly typed values now return 400 `BAD_REQUEST` instead of 500.
+
+## Reports (Phase 7)
+Firm-wide, read-only aggregates from live data; never returns notes, documents or message text. Each report also has a `.csv` form (attachment, formula-safe: cells starting with `= + - @` are prefixed with a quote); exports are audit-logged.
+| Method | Path | Permission | Content |
+|---|---|---|---|
+| GET | /reports/operations (.csv) | REPORT_OPERATIONS | Opened/closed per month (12), by status, open matters by age, open workload per lawyer |
+| GET | /reports/finance (.csv) | REPORT_FINANCE | Invoiced vs collected per month, receivables ageing, top outstanding clients, unbilled work (RWF) |
+| GET | /reports/staff (.csv) | REPORT_STAFF | Billable and non-billable hours per person, last 3 months (hours x 100) |
+
+## Consent and data-subject requests (Phase 7)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /clients/{id}/consent | CLIENT_READ | `current` position per purpose (latest entry) and full `history` |
+| POST | /clients/{id}/consent | CLIENT_WRITE | `{purpose, granted, method, notes?}`; purposes SERVICE_DELIVERY, MARKETING, THIRD_PARTY_SHARING, CROSS_BORDER_TRANSFER, PORTAL_COMMUNICATION. Append-only: withdrawing is a new entry |
+| GET / POST | /clients/{id}/data-requests | CLIENT_READ / CLIENT_WRITE | Types ACCESS, CORRECTION, ERASURE, OBJECTION, PORTABILITY; due date is 30 days after opening (confirm the legal period with counsel) |
+| GET | /privacy/data-requests?status= | PRIVACY_MANAGE | Queue, oldest due first, with `overdue` |
+| POST | /privacy/data-requests/{id}/decision | PRIVACY_MANAGE | `{fulfilled, notes}`; decided once; recording a decision does not itself delete or export data |

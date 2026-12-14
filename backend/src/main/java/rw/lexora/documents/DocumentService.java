@@ -293,6 +293,9 @@ public class DocumentService {
             throw new ApiException(HttpStatus.LOCKED, "FILE_QUARANTINED",
                     "This file was found to contain malware and has been quarantined. Contact an administrator.");
         }
+        if (d.confidentiality() == Confidentiality.HIGHLY_CONFIDENTIAL && !hasDirectConfidentialAccess(d)) {
+            audit.record("DOCUMENT_CONFIDENTIAL_OVERRIDE", DOCUMENT, id.toString(), Map.of("version", version));
+        }
         log(id, version, inline ? "VIEW" : "DOWNLOAD");
         audit.record(inline ? "DOCUMENT_VIEWED" : "DOCUMENT_DOWNLOADED", DOCUMENT, id.toString(), Map.of("version", version));
         try {
@@ -366,6 +369,11 @@ public class DocumentService {
         if (!CurrentUser.has("DOCUMENT_READ")) return false;
         if (d.matterId() != null ? !matterAccess.canRead(d.matterId()) : !CurrentUser.has("CLIENT_READ")) return false;
         if (d.confidentiality() != Confidentiality.HIGHLY_CONFIDENTIAL) return true;
+        return hasDirectConfidentialAccess(d) || CurrentUser.has("CONFIDENTIAL_ACCESS");
+    }
+
+    /** The uploader, the matter's lead lawyer, or someone given an explicit grant. */
+    private boolean hasDirectConfidentialAccess(Doc d) {
         UUID me = CurrentUser.require().id();
         if (d.createdBy().equals(me) || (d.matterId() != null && matterAccess.isLead(d.matterId()))) return true;
         Integer granted = jdbc.queryForObject("select count(*) from document_permissions where document_id = ? and user_id = ?",

@@ -11,7 +11,7 @@ import rw.lexora.matters.MatterRepositories.MatterRepository;
  * Single source of truth for record-level access to matters (broken-access-control / IDOR defence).
  * <ul>
  *   <li>read: MATTER_READ_ALL, or MATTER_READ and assigned to the matter</li>
- *   <li>write: MATTER_WRITE and assigned to the matter</li>
+ *   <li>write: MATTER_WRITE and assigned to the matter, or MATTER_WRITE together with MATTER_WRITE_ALL</li>
  *   <li>assign lawyers: MATTER_ASSIGN, or being the lead lawyer</li>
  * </ul>
  * Matters the user may not see are reported as "not found" so their existence is not disclosed.
@@ -34,6 +34,7 @@ public class MatterAccessService {
     }
 
     public boolean canWrite(UUID matterId) {
+        if (CurrentUser.has("MATTER_WRITE") && CurrentUser.has("MATTER_WRITE_ALL")) return true;
         return CurrentUser.has("MATTER_WRITE") && assignments.existsByMatterIdAndUserId(matterId, CurrentUser.require().id());
     }
 

@@ -32,10 +32,16 @@ public class UserAdminService {
     private final PasswordEncoder encoder;
     private final AuditService audit;
     private final rw.lexora.identity.auth.MfaRecoveryService recovery;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final org.springframework.transaction.PlatformTransactionManager txManager;
 
     public UserAdminService(UserRepository users, RoleRepository roles, RefreshTokenRepository refreshTokens,
                             PasswordTokenService passwordTokens, PasswordEncoder encoder, AuditService audit,
-                            rw.lexora.identity.auth.MfaRecoveryService recovery) {
+                            rw.lexora.identity.auth.MfaRecoveryService recovery,
+                            org.springframework.jdbc.core.JdbcTemplate jdbc,
+                            org.springframework.transaction.PlatformTransactionManager txManager) {
+        this.jdbc = jdbc;
+        this.txManager = txManager;
         this.users = users;
         this.roles = roles;
         this.refreshTokens = refreshTokens;
@@ -123,6 +129,39 @@ public class UserAdminService {
         audit.record("USER_STATUS_CHANGED", "USER", id.toString(),
                 Map.of("before", before.name(), "after", u.getStatus().name()));
         return UserDto.from(u);
+    }
+
+    /**
+     * Permanently removes an account that has never done anything (for example one created by mistake). A user who
+     * appears in other records (matters, documents, time entries ...) cannot be deleted; disable that account instead.
+     */
+    public void delete(UUID id) {
+        User u = find(id);
+        if (id.equals(CurrentUser.require().id())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SELF_LOCKOUT", "You cannot delete your own account");
+        }
+        boolean isAdmin = u.getRoles().stream().anyMatch(r -> "ADMINISTRATOR".equals(r.getCode()));
+        if (isAdmin && u.getStatus() == UserStatus.ACTIVE) {
+            Integer others = jdbc.queryForObject("""
+                    select count(*) from users x join user_roles ur on ur.user_id = x.id join roles r on r.id = ur.role_id
+                    where r.code = 'ADMINISTRATOR' and x.status = 'ACTIVE' and x.id <> ?""", Integer.class, id);
+            if (others == null || others == 0) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "LAST_ADMINISTRATOR", "The last active administrator cannot be deleted");
+            }
+        }
+        String email = u.getEmail();
+        var tx = new org.springframework.transaction.support.TransactionTemplate(txManager);
+        tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            tx.executeWithoutResult(s -> {
+                jdbc.update("delete from refresh_tokens where user_id = ?", id);
+                jdbc.update("delete from users where id = ?", id);
+            });
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ApiException(HttpStatus.CONFLICT, "USER_HAS_HISTORY",
+                    "This user appears in existing records and cannot be deleted. Disable the account instead.");
+        }
+        audit.record("USER_DELETED", "USER", id.toString(), Map.of("email", email));
     }
 
     public void resetMfa(UUID id) {

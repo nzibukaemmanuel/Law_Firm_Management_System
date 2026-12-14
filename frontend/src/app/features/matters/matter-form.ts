@@ -30,7 +30,7 @@ import { PageResponse } from '../../core/models';
           <div><label class="lx-label" for="mf-pri">Priority</label>
             <select id="mf-pri" class="lx-input" formControlName="priority"><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select></div>
           <div><label class="lx-label" for="mf-dept">Department (optional)</label>
-            <select id="mf-dept" class="lx-input" formControlName="departmentId"><option value="">None</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></div>
+            <select id="mf-dept" class="lx-input" formControlName="departmentId"><option value="">Select a check</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></div>
           <div><label class="lx-label" for="mf-case">Case number (optional)</label><input id="mf-case" class="lx-input" formControlName="caseNumber" /></div>
           <div><label class="lx-label" for="mf-court">Court / tribunal (optional)</label><input id="mf-court" class="lx-input" formControlName="court" /></div>
           <div><label class="lx-label" for="mf-jur">Jurisdiction (optional)</label><input id="mf-jur" class="lx-input" formControlName="jurisdiction" /></div>
@@ -50,10 +50,15 @@ import { PageResponse } from '../../core/models';
         } @else { <p class="text-sm text-navy/60">You will be the lead lawyer. A partner can add other lawyers afterwards.</p> }
 
         <div>
-          <label class="lx-label" for="mf-cc">Conflict check (optional)</label>
+          <label class="lx-label" for="mf-cc">Conflict check (required)</label>
           <select id="mf-cc" class="lx-input" formControlName="conflictCheckId"><option value="">None</option>
             @for (c of cleared(); track c.id) { <option [value]="c.id">{{ c.reference }} - {{ c.purpose || pretty(c.decision || c.status) }}</option> }</select>
           <p class="mt-1 text-xs text-navy/60">Only checks with no matches, or cleared by a reviewer, can be linked.</p>
+          @if (canOverride() && !form.controls.conflictCheckId.value) {
+            <label class="lx-label mt-3" for="mf-ov">Open without a check - reason</label>
+            <textarea id="mf-ov" class="lx-input" rows="2" formControlName="conflictOverrideReason"></textarea>
+            <p class="mt-1 text-xs text-navy/60">Recorded on the matter and in the audit log.</p>
+          }
         </div>
 
         @if (error()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
@@ -78,11 +83,12 @@ export class MatterForm {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly canAssign = computed(() => this.auth.hasAny(['MATTER_ASSIGN']));
+  protected readonly canOverride = computed(() => this.auth.hasAny(['CONFLICT_REVIEW']));
   protected readonly leads = computed(() => this.lawyers().filter((l) => l.canLead));
 
   protected readonly form = this.fb.group({
     title: ['', [Validators.required, Validators.maxLength(250)]], clientId: ['', Validators.required], categoryId: ['', Validators.required],
-    priority: ['MEDIUM'], departmentId: [''], caseNumber: [''], court: [''], jurisdiction: [''], description: [''], leadUserId: [''], conflictCheckId: [''],
+    priority: ['MEDIUM'], departmentId: [''], caseNumber: [''], court: [''], jurisdiction: [''], description: [''], leadUserId: [''], conflictCheckId: [''], conflictOverrideReason: [''],
   });
 
   constructor() {
@@ -113,6 +119,10 @@ export class MatterForm {
   protected save(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set('Title, client and category are required.'); return; }
     const v = this.form.getRawValue();
+    if (!v.conflictCheckId && !v.conflictOverrideReason.trim()) {
+      this.error.set(this.canOverride() ? 'Select a conflict check, or give a reason for opening without one.' : 'Run a conflict check first, then select it here.');
+      return;
+    }
     const body = {
       ...Object.fromEntries(Object.entries(v).map(([k, val]) => [k, val === '' ? null : val])),
       supportingUserIds: this.canAssign() ? [...this.supporting()] : [],

@@ -31,7 +31,7 @@ public final class MatterDtos {
                                 @NotNull UUID categoryId, @NotNull UUID clientId, MatterPriority priority,
                                 UUID departmentId, @Size(max = 200) String court, @Size(max = 200) String jurisdiction,
                                 @Size(max = 80) String caseNumber, UUID leadUserId, List<UUID> supportingUserIds,
-                                UUID conflictCheckId) {}
+                                UUID conflictCheckId, @Size(max = 1000) String conflictOverrideReason) {}
 
     public record UpdateMatterRequest(@NotBlank @Size(max = 250) String title, @Size(max = 10000) String description,
                                       @NotNull UUID categoryId, @NotNull MatterPriority priority, UUID departmentId,

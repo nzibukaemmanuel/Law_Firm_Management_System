@@ -75,11 +75,19 @@ public abstract class ApiTestBase {
         return read(r, "$.data[0].id");
     }
 
+    /** Inserts a conflict check that has no matches, so a matter can be opened with it. */
+    protected String clearedConflictCheck() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into conflict_checks (id, reference, requested_by, status) select ?, ?, id, 'NO_MATCHES' from users limit 1",
+                id, "CC-T-" + id.toString().substring(0, 8));
+        return id.toString();
+    }
+
     /** Creates a matter led by the caller and returns its id. */
     protected String createMatter(String token, String clientId, String title) throws Exception {
         MvcResult r = mvc.perform(as(post("/api/v1/matters"), token).contentType(MediaType.APPLICATION_JSON)
-                .content(json("{'title':'%s','clientId':'%s','categoryId':'%s'}"
-                        .formatted(title, clientId, firstCategoryId(token))))).andReturn();
+                .content(json("{'title':'%s','clientId':'%s','categoryId':'%s','conflictCheckId':'%s'}"
+                        .formatted(title, clientId, firstCategoryId(token), clearedConflictCheck())))).andReturn();
         return read(r, "$.data.id");
     }
 }

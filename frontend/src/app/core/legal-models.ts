@@ -115,3 +115,13 @@ export interface PortalMatter { id: string; reference: string; title: string; st
 export interface PortalDocument { id: string; title: string; category?: string; matterReference?: string; versionNo: number; updatedAt: string; }
 export interface PortalInvoice { id: string; invoiceNumber: string; matterReference: string; status: string; total: number; paidAmount: number; balance: number; issuedOn: string; dueDate?: string; lines: { description: string; amount: number }[]; }
 export const CHANNELS = ['CALL', 'MEETING', 'EMAIL', 'LETTER', 'SMS', 'OTHER'];
+
+export interface ReportPoint { label: string; a: number; b: number; }
+export interface ReportSection { heading: string; columns: string[]; rows: ReportPoint[]; }
+export interface ReportData { title: string; sections: ReportSection[]; }
+export interface ConsentEntry { id: string; purpose: string; granted: boolean; method: string; notes?: string; recordedBy: string; recordedAt: string; }
+export interface ConsentView { current: { purpose: string; granted?: boolean; since?: string }[]; history: ConsentEntry[]; }
+export interface DataRequestItem { id: string; clientId: string; clientName: string; requestType: string; details: string; status: 'OPEN' | 'FULFILLED' | 'REJECTED'; dueDate: string; overdue: boolean; decisionNotes?: string; createdAt: string; }
+export const CONSENT_PURPOSES = ['SERVICE_DELIVERY', 'MARKETING', 'THIRD_PARTY_SHARING', 'CROSS_BORDER_TRANSFER', 'PORTAL_COMMUNICATION'];
+export const CONSENT_METHODS = ['WRITTEN', 'VERBAL', 'ELECTRONIC', 'ENGAGEMENT_LETTER'];
+export const REQUEST_TYPES = ['ACCESS', 'CORRECTION', 'ERASURE', 'OBJECTION', 'PORTABILITY'];

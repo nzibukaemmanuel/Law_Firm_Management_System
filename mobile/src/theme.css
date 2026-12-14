@@ -1,0 +1,31 @@
+/* Lexora brand: Midnight Navy #142C43, Slate Blue #244C65, Warm Gold #C3A36A, Soft Gray #F5F6F8. */
+:root {
+  --ion-color-primary: #142c43;
+  --ion-color-primary-rgb: 20, 44, 67;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #11273b;
+  --ion-color-primary-tint: #2b4155;
+
+  --ion-color-secondary: #244c65;
+  --ion-color-secondary-rgb: 36, 76, 101;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #204359;
+  --ion-color-secondary-tint: #3a5e75;
+
+  --ion-color-tertiary: #c3a36a;
+  --ion-color-tertiary-rgb: 195, 163, 106;
+  --ion-color-tertiary-contrast: #142c43;
+  --ion-color-tertiary-contrast-rgb: 20, 44, 67;
+  --ion-color-tertiary-shade: #ac9068;
+  --ion-color-tertiary-tint: #c9ad76;
+
+  --ion-background-color: #f5f6f8;
+  --ion-text-color: #142c43;
+  --ion-text-color-rgb: 20, 44, 67;
+  --ion-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+ion-toolbar { --background: #142c43; --color: #ffffff; }
+.empty { padding: 2rem 1rem; text-align: center; color: rgba(20, 44, 67, 0.6); }
+.error { margin: 1rem; padding: 0.75rem; border-radius: 0.5rem; background: rgba(176, 42, 55, 0.1); color: #b02a37; }

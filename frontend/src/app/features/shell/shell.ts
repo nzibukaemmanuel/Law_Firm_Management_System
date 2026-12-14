@@ -16,6 +16,8 @@ const NAV: NavItem[] = [
   { label: 'Calendar', path: '/calendar', any: ['CALENDAR_READ'], group: 'Work' },
   { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], group: 'Work' },
   { label: 'Billing', path: '/billing', any: ['BILLING_READ'], group: 'Finance' },
+  { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], group: 'Finance' },
+  { label: 'Data requests', path: '/privacy', any: ['PRIVACY_MANAGE'], group: 'Administration' },
   { label: 'Users', path: '/admin/users', any: ['USER_READ'], group: 'Administration' },
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], group: 'Administration' },
   { label: 'My access', path: '/access', any: [], group: 'Account' },

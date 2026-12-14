@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Count, Dashboard } from '../../core/legal-models';
@@ -106,7 +106,13 @@ export class DashboardPage {
   protected readonly workloadItems = computed<Count[]>(() =>
     (this.data()?.workload ?? []).map((w) => ({ key: w.userId, label: w.name, value: w.leadMatters + w.supportingMatters })));
 
+  private readonly router = inject(Router);
+
   constructor() {
+    if (!inject(AuthService).hasAny(['DASHBOARD_VIEW'])) {
+      this.router.navigateByUrl('/portal');
+      return;
+    }
     this.api.get<Dashboard>('/dashboard').subscribe({
       next: (d) => { this.data.set(d); this.loading.set(false); },
       error: (e) => { this.error.set(errorMessage(e)); this.loading.set(false); },

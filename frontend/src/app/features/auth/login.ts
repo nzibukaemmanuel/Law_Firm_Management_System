@@ -66,7 +66,7 @@ export class Login {
     this.error.set(null);
     const { email, password, mfaCode } = this.form.getRawValue();
     this.auth.login(email.trim(), password, mfaCode).subscribe({
-      next: () => this.router.navigateByUrl(this.safeReturnUrl()),
+      next: () => this.router.navigateByUrl(this.auth.hasAny(['PORTAL_ACCESS']) && !this.auth.hasAny(['DASHBOARD_VIEW']) ? '/portal' : this.safeReturnUrl()),
       error: (e) => {
         this.busy.set(false);
         if (errorCode(e) === 'MFA_REQUIRED') { this.mfaRequired.set(true); return; }

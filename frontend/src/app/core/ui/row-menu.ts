@@ -28,7 +28,7 @@ const ITEM_HEIGHT = 44;
   template: `
     <button #trigger type="button" [class]="triggerClass()"
             aria-haspopup="menu" [attr.aria-expanded]="open()" [attr.aria-label]="label()" (click)="toggle($event)" (keydown.arrowdown)="openFromKey($event)">
-      <lx-icon [name]="icon()" />
+      <lx-icon [name]="icon()" />@if (triggerText()) { <span>{{ triggerText() }}</span> }
     </button>
     @if (open()) {
       <div #menu role="menu" [attr.aria-label]="label()" class="lx-popup fixed"
@@ -67,6 +67,8 @@ export class RowMenu {
   /** Optional account-style heading: avatar initials, a name and a smaller line under it. */
   readonly header = input<{ name: string; detail?: string } | null>(null);
   readonly width = input(MENU_WIDTH);
+  /** Optional visible text beside the trigger icon (e.g. "Export"). */
+  readonly triggerText = input('');
   readonly triggerClass = input('rounded-lg p-2 text-navy/70 transition hover:bg-navy/5 hover:text-navy focus-visible:outline-2 focus-visible:outline-gold');
   protected readonly open = signal(false);
   protected readonly pos = signal({ top: 0, left: 0 });

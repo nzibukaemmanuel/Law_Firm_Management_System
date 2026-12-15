@@ -1,7 +1,9 @@
 package rw.lexora.reports;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -48,8 +50,50 @@ public class ReportController {
     @PreAuthorize("hasAuthority('REPORT_STAFF')")
     public ResponseEntity<byte[]> staffCsv() { return csv("staff", service.staff()); }
 
+    @GetMapping("/operations.xlsx")
+    @PreAuthorize("hasAuthority('REPORT_OPERATIONS')")
+    public ResponseEntity<byte[]> operationsXlsx() throws IOException { return xlsx("operations", service.operations()); }
+
+    @GetMapping("/finance.xlsx")
+    @PreAuthorize("hasAuthority('REPORT_FINANCE')")
+    public ResponseEntity<byte[]> financeXlsx() throws IOException { return xlsx("finance", service.finance()); }
+
+    @GetMapping("/staff.xlsx")
+    @PreAuthorize("hasAuthority('REPORT_STAFF')")
+    public ResponseEntity<byte[]> staffXlsx() throws IOException { return xlsx("staff", service.staff()); }
+
+    @GetMapping("/operations.pdf")
+    @PreAuthorize("hasAuthority('REPORT_OPERATIONS')")
+    public ResponseEntity<byte[]> operationsPdf() throws IOException { return pdf("operations", service.operations()); }
+
+    @GetMapping("/finance.pdf")
+    @PreAuthorize("hasAuthority('REPORT_FINANCE')")
+    public ResponseEntity<byte[]> financePdf() throws IOException { return pdf("finance", service.finance()); }
+
+    @GetMapping("/staff.pdf")
+    @PreAuthorize("hasAuthority('REPORT_STAFF')")
+    public ResponseEntity<byte[]> staffPdf() throws IOException { return pdf("staff", service.staff()); }
+
+    private ResponseEntity<byte[]> xlsx(String name, Report r) throws IOException {
+        return file(name, "xlsx", MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ReportExporter.xlsx(name, r));
+    }
+
+    private ResponseEntity<byte[]> pdf(String name, Report r) throws IOException {
+        return file(name, "pdf", MediaType.APPLICATION_PDF, ReportExporter.pdf(name, r));
+    }
+
+    /** Every export, in any format, is written to the audit log. */
+    private ResponseEntity<byte[]> file(String name, String ext, MediaType type, byte[] body) {
+        audit.record("REPORT_EXPORTED", "REPORT", name, Map.of("format", ext));
+        return ResponseEntity.ok()
+                .contentType(type)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name + "-report." + ext).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(body);
+    }
+
     private ResponseEntity<byte[]> csv(String name, Report r) {
-        audit.record("REPORT_EXPORTED", "REPORT", name, null);
+        audit.record("REPORT_EXPORTED", "REPORT", name, Map.of("format", "csv"));
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name + "-report.csv").build().toString())

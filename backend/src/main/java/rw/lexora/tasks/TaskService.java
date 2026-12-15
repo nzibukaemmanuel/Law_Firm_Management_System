@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import rw.lexora.audit.AuditService;
 import rw.lexora.common.api.ApiException;
+import rw.lexora.common.api.PageResponse;
 import rw.lexora.identity.security.CurrentUser;
 import rw.lexora.matters.MatterAccessService;
 import rw.lexora.matters.MatterService;
@@ -49,31 +51,83 @@ public class TaskService {
 
     private record Row(UUID id, UUID matterId, UUID assigneeId, UUID createdBy, String status) {}
 
-    @Transactional(readOnly = true)
-    public List<Task> list(String scope, String status, UUID matterId, boolean overdueOnly, String priority, LocalDate dueFrom, LocalDate dueTo) {
+    private static final String TASK_SELECT = """
+            select t.*, m.reference as matter_reference, a.full_name as assignee_name, c.full_name as creator_name
+            from tasks t left join matters m on m.id = t.matter_id
+            join users a on a.id = t.assignee_id join users c on c.id = t.created_by""";
+
+    private static final String TASK_ORDER =
+            " order by (t.status in ('DONE','CANCELLED')), t.due_date nulls last, t.created_at desc";
+
+    /** A WHERE clause with its arguments, shared by the plain list and the paged list. */
+    private record Filter(String where, List<Object> args) {}
+
+    private Filter filter(String scope, String status, UUID matterId, boolean overdueOnly, String priority,
+                          LocalDate dueFrom, LocalDate dueTo, String q) {
         if (priority != null && !PRIORITIES.contains(priority)) throw ApiException.badRequest("INVALID_PRIORITY", "Unknown priority");
         if (dueFrom != null && dueTo != null && dueTo.isBefore(dueFrom)) throw ApiException.badRequest("INVALID_RANGE", "The end date is before the start date");
         UUID me = CurrentUser.require().id();
-        boolean all = CurrentUser.has("MATTER_READ_ALL");
-        boolean matterRead = CurrentUser.has("MATTER_READ");
+        StringBuilder w = new StringBuilder(" where true");
+        List<Object> args = new ArrayList<>();
+        if (status != null) { w.append(" and t.status = ?"); args.add(status); }
+        if (matterId != null) { w.append(" and t.matter_id = ?"); args.add(matterId); }
+        if (overdueOnly) {
+            w.append(" and t.due_date < ? and t.status in ('OPEN','IN_PROGRESS')");
+            args.add(Date.valueOf(LocalDate.now(MatterService.FIRM_ZONE)));
+        }
+        if (priority != null) { w.append(" and t.priority = ?"); args.add(priority); }
+        if (dueFrom != null) { w.append(" and t.due_date >= ?"); args.add(Date.valueOf(dueFrom)); }
+        if (dueTo != null) { w.append(" and t.due_date <= ?"); args.add(Date.valueOf(dueTo)); }
         String mode = scope == null ? "mine" : scope.toLowerCase();
+        if ("mine".equals(mode)) { w.append(" and t.assignee_id = ?"); args.add(me); }
+        else if ("created".equals(mode)) { w.append(" and t.created_by = ?"); args.add(me); }
+        else if (CurrentUser.has("MATTER_READ_ALL")) {
+            w.append(" and (t.assignee_id = ? or t.created_by = ? or t.matter_id is not null)"); args.add(me); args.add(me);
+        } else if (CurrentUser.has("MATTER_READ")) {
+            w.append(" and (t.assignee_id = ? or t.created_by = ? or (t.matter_id is not null and exists ("
+                    + "select 1 from matter_assignments x where x.matter_id = t.matter_id and x.user_id = ?)))");
+            args.add(me); args.add(me); args.add(me);
+        } else { w.append(" and (t.assignee_id = ? or t.created_by = ?)"); args.add(me); args.add(me); }
+        // Search: every word must appear somewhere in the task's text (at most 8 words).
+        if (q != null) {
+            String[] words = q.trim().toLowerCase().split("\\s+");
+            for (int i = 0; i < Math.min(words.length, 8); i++) {
+                if (words[i].isEmpty()) continue;
+                w.append(" and lower(coalesce(t.title,'') || ' ' || coalesce(t.description,'') || ' ' || coalesce(m.reference,'')"
+                        + " || ' ' || a.full_name || ' ' || c.full_name || ' ' || t.priority || ' ' || replace(t.status,'_',' ')) like ? escape '\\'");
+                args.add("%" + words[i].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+            }
+        }
+        return new Filter(w.toString(), args);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Task> list(String scope, String status, UUID matterId, boolean overdueOnly, String priority, LocalDate dueFrom, LocalDate dueTo) {
+        Filter f = filter(scope, status, matterId, overdueOnly, priority, dueFrom, dueTo, null);
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
         Map<UUID, Boolean> writable = new HashMap<>();
-        return jdbc.query("""
-                select t.*, m.reference as matter_reference, a.full_name as assignee_name, c.full_name as creator_name
-                from tasks t left join matters m on m.id = t.matter_id
-                join users a on a.id = t.assignee_id join users c on c.id = t.created_by
-                where (?::text is null or t.status = ?) and (?::uuid is null or t.matter_id = ?::uuid)
-                  and (? = false or (t.due_date < ? and t.status in ('OPEN','IN_PROGRESS')))
-                  and (?::text is null or t.priority = ?) and (?::date is null or t.due_date >= ?::date) and (?::date is null or t.due_date <= ?::date)
-                  and (case ? when 'mine' then t.assignee_id = ? when 'created' then t.created_by = ? else
-                       (t.assignee_id = ? or t.created_by = ? or (t.matter_id is not null and
-                          (? = true or (? = true and exists (select 1 from matter_assignments a
-                                         where a.matter_id = t.matter_id and a.user_id = ?))))) end)
-                order by (t.status in ('DONE','CANCELLED')), t.due_date nulls last, t.created_at desc limit 300
-                """, (rs, i) -> map(rs, today, writable), status, status, matterId, matterId, overdueOnly,
-                Date.valueOf(today), priority, priority, dueFrom == null ? null : Date.valueOf(dueFrom), dueFrom == null ? null : Date.valueOf(dueFrom),
-                dueTo == null ? null : Date.valueOf(dueTo), dueTo == null ? null : Date.valueOf(dueTo), mode, me, me, me, me, all, matterRead, me);
+        return jdbc.query(TASK_SELECT + f.where() + TASK_ORDER + " limit 300", (rs, i) -> map(rs, today, writable),
+                f.args().toArray());
+    }
+
+    /** One page of tasks, newest rules as {@link #list}; {@code q} searches title, description, matter, people, priority, status. */
+    @Transactional(readOnly = true)
+    public PageResponse<Task> page(String scope, String status, UUID matterId, boolean overdueOnly, String priority,
+                                   LocalDate dueFrom, LocalDate dueTo, String q, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) throw ApiException.badRequest("INVALID_PAGE", "Page must be 0 or more and size 1 to 100");
+        Filter f = filter(scope, status, matterId, overdueOnly, priority, dueFrom, dueTo, q);
+        LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
+        Map<UUID, Boolean> writable = new HashMap<>();
+        Long total = jdbc.queryForObject("select count(*) from tasks t left join matters m on m.id = t.matter_id"
+                + " join users a on a.id = t.assignee_id join users c on c.id = t.created_by" + f.where(), Long.class,
+                f.args().toArray());
+        List<Object> args = new ArrayList<>(f.args());
+        args.add(size);
+        args.add((long) page * size);
+        List<Task> items = jdbc.query(TASK_SELECT + f.where() + TASK_ORDER + " limit ? offset ?",
+                (rs, i) -> map(rs, today, writable), args.toArray());
+        long count = total == null ? 0 : total;
+        return new PageResponse<>(items, page, size, count, (int) ((count + size - 1) / size));
     }
 
     @Transactional(readOnly = true)
@@ -217,11 +271,7 @@ public class TaskService {
     }
 
     private Task load(UUID id) {
-        List<Task> found = jdbc.query("""
-                select t.*, m.reference as matter_reference, a.full_name as assignee_name, c.full_name as creator_name
-                from tasks t left join matters m on m.id = t.matter_id
-                join users a on a.id = t.assignee_id join users c on c.id = t.created_by where t.id = ?
-                """, (rs, i) -> map(rs, LocalDate.now(MatterService.FIRM_ZONE), new HashMap<>()), id);
+        List<Task> found = jdbc.query(TASK_SELECT + " where t.id = ?", (rs, i) -> map(rs, LocalDate.now(MatterService.FIRM_ZONE), new HashMap<>()), id);
         if (found.isEmpty()) throw ApiException.notFound("Task");
         return found.get(0);
     }

@@ -59,6 +59,22 @@ class TaskApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void listMarksEachTaskWithItsOwnPermissions() throws Exception {
+        User other = user("LAWYER");
+        User me = user("LAWYER");
+        String mine = read(create(token(me), me.getId().toString(), null, null), "$.data.id");
+        String given = read(create(token(other), me.getId().toString(), null, null), "$.data.id");
+        // The list is built in one query now; every row must still carry flags worked out for that row alone.
+        mvc.perform(as(get("/api/v1/tasks?scope=mine"), token(me))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].canEdit".formatted(mine)).value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].canEdit".formatted(given)).value(false))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].canChangeStatus".formatted(given)).value(true))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].createdByName".formatted(given)).exists())
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].assigneeName".formatted(mine)).exists());
+    }
+
+    @Test
     void commentsAreVisibleToThoseWhoCanSeeTheTask() throws Exception {
         User me = user("LAWYER");
         String t = token(me);

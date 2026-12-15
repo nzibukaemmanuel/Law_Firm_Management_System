@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { ClientSummary, PAYMENT_METHODS, TrustAccount, TrustEntry, TrustResult, TrustSummary, pretty, rwf } from '../../core/legal-models';
+import { ClientSummary, PAYMENT_METHODS, TrustAccount, TrustEntry, TrustReconciliation, TrustResult, TrustSummary, pretty, rwf } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
 import { LxSelect } from '../../core/ui/lx-select';
@@ -46,7 +46,15 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
         </div>
       }
 
-      <div class="lx-card mt-5 overflow-x-auto p-0">
+      <div class="mt-6 mb-4 flex gap-1 border-b-2 border-navy/10" role="tablist" aria-label="Trust sections">
+        @for (t of tabs; track t.id) {
+          <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" [attr.tabindex]="tab() === t.id ? 0 : -1"
+                  class="-mb-0.5 border-b-4 px-4 py-2.5 text-sm font-bold transition"
+                  [class]="tab() === t.id ? 'border-gold text-navy' : 'border-transparent text-navy/60 hover:border-navy/20 hover:text-navy'" (click)="tab.set(t.id)">{{ t.label }}</button>
+        }
+      </div>
+      @if (tab() === 'accounts') {
+      <div class="lx-card overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="px-4 py-3">Client</th><th class="px-4 py-3 text-right">Balance held</th><th class="px-4 py-3">Last entry</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
@@ -62,6 +70,34 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
         </table>
         <lx-pager [hideWhenFits]="true" [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
       </div>
+      } @else {
+        <p class="text-sm text-navy/70">Once a month, enter the balance on the trust bank statement. It is compared with the total of every client ledger as at the same date. A difference is recorded, not hidden: explain it in the notes.</p>
+        @if (canReconcile()) {
+          <form [formGroup]="reconForm" (ngSubmit)="reconcile()" class="mt-3 grid gap-2 sm:grid-cols-4" novalidate>
+            <div><label class="lx-label" for="rc-d">Statement date</label><input id="rc-d" type="date" class="lx-input" [max]="today()" formControlName="periodEnd" /></div>
+            <div><label class="lx-label" for="rc-b">Bank balance (RWF)</label><input id="rc-b" type="number" min="0" class="lx-input" formControlName="bankBalance" /></div>
+            <div class="sm:col-span-2"><label class="lx-label" for="rc-n">Notes (explain any difference)</label><input id="rc-n" class="lx-input" maxlength="1000" formControlName="notes" /></div>
+            <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record reconciliation</button></div>
+          </form>
+        }
+        <div class="lx-card mt-4 overflow-x-auto p-0">
+          <table class="lx-table">
+            <thead><tr><th class="px-4 py-3">As at</th><th class="px-4 py-3 text-right">Bank</th><th class="px-4 py-3 text-right">Ledgers</th><th class="px-4 py-3 text-right">Difference</th><th class="px-4 py-3">By</th></tr></thead>
+            <tbody>
+              @for (r of reconPaging.rows(); track r.id) {
+                <tr class="border-t border-navy/10">
+                  <td class="px-4 py-3">{{ r.periodEnd | date: 'mediumDate' }}@if (r.notes) { <span class="block text-xs text-navy/60">{{ r.notes }}</span> }</td>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ rwf(r.bankBalance) }}</td>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ rwf(r.ledgerTotal) }}</td>
+                  <td class="px-4 py-3 text-right tabular-nums"><span [class]="r.difference === 0 ? 'lx-badge-ok' : 'lx-badge-bad'">{{ r.difference === 0 ? 'Balanced' : rwf(r.difference) }}</span></td>
+                  <td class="px-4 py-3">{{ r.recordedBy }}</td>
+                </tr>
+              } @empty { <tr><td colspan="5" class="px-4 py-10 text-center text-navy/60">No reconciliation recorded yet.</td></tr> }
+            </tbody>
+          </table>
+          <lx-pager [hideWhenFits]="true" [page]="reconPaging.page()" [size]="reconPaging.size()" [total]="reconPaging.total()" (pageChange)="reconPaging.goto($event)" (sizeChange)="reconPaging.setSize($event)" />
+        </div>
+      }
     </section>
 
     @if (ledger(); as l) {
@@ -155,6 +191,11 @@ export class TrustPage {
     method: ['BANK_TRANSFER'], reference: [''], description: [''],
   });
   protected readonly reverseForm = this.fb.group({ reason: ['', Validators.required] });
+  protected readonly tabs: { id: 'accounts' | 'reconciliation'; label: string }[] = [{ id: 'accounts', label: 'Client accounts' }, { id: 'reconciliation', label: 'Monthly reconciliation' }];
+  protected readonly tab = signal<'accounts' | 'reconciliation'>('accounts');
+  protected readonly reconciliations = signal<TrustReconciliation[]>([]);
+  protected readonly reconPaging = new ClientPaging(() => this.reconciliations());
+  protected readonly reconForm = this.fb.group({ periodEnd: [this.today()], bankBalance: [0, [Validators.required, Validators.min(0)]], notes: [''] });
   protected readonly entryActions: RowAction[] = [{ id: 'reverse', label: 'Reverse this entry', icon: 'refresh', danger: true }];
 
   constructor() { this.load(); }
@@ -175,6 +216,7 @@ export class TrustPage {
   protected load(): void {
     this.api.get<TrustAccount[]>('/trust/accounts').subscribe({ next: (r) => { this.accounts.set(r); this.error.set(null); }, error: (e) => this.error.set(errorMessage(e)) });
     this.api.get<TrustSummary>('/trust/summary').subscribe({ next: (s) => this.summary.set(s), error: () => undefined });
+    this.api.get<TrustReconciliation[]>('/trust/reconciliations').subscribe({ next: (r) => this.reconciliations.set(r), error: () => undefined });
   }
 
   protected title(m: Mode): string {
@@ -230,6 +272,22 @@ export class TrustPage {
       : { ...common, method: v.method, reference: v.reference || null, entryDate: v.entryDate, description: v.description.trim() };
     const path = m === 'deposit' ? '/trust/deposits' : m === 'withdraw' ? '/trust/withdrawals' : '/trust/invoice-payments';
     this.send(path, body, m === 'deposit' ? 'Deposit recorded.' : null);
+  }
+
+  protected reconcile(): void {
+    const v = this.reconForm.getRawValue();
+    if (this.reconForm.invalid || !v.periodEnd) { this.error.set('Enter the statement date and the bank balance.'); return; }
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.post<TrustReconciliation>('/trust/reconciliations', { periodEnd: v.periodEnd, bankBalance: Math.round(v.bankBalance), notes: v.notes.trim() || null }).subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        this.notice.set(r.difference === 0 ? 'Reconciliation recorded: the bank balance matches the ledgers.' : 'Reconciliation recorded with a difference of RWF ' + r.difference + '. Explain it in the notes and check again.');
+        this.reconForm.reset({ periodEnd: this.today(), bankBalance: 0, notes: '' });
+        this.load();
+      },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
   }
 
   protected submitReverse(): void {

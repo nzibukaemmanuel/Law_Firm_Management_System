@@ -4,11 +4,12 @@ import { ApiService, errorCode, errorMessage } from '../../core/api.service';
 import { ClientDetail, DuplicateCandidate } from '../../core/legal-models';
 import { Modal } from '../../core/ui/modal';
 import { HttpErrorResponse } from '@angular/common/http';
+import { LxSelect } from '../../core/ui/lx-select';
 
 /** Create or edit a client. A suspected duplicate is shown with the matching records and must be confirmed explicitly. */
 @Component({
   selector: 'lx-client-form',
-  imports: [ReactiveFormsModule, Modal],
+  imports: [LxSelect, ReactiveFormsModule, Modal],
   template: `
     <lx-modal [heading]="client() ? 'Edit client' : 'New client'" (closed)="closed.emit()">
       <form [formGroup]="form" (ngSubmit)="submit(false)" class="space-y-3" novalidate>

@@ -47,6 +47,10 @@
   & optgroup { color: var(--color-slate-brand); font-weight: 600; font-style: normal; }
 }
 @utility lx-label { @apply mb-1 block text-sm font-medium text-navy; }
+/* Pop-up cards (settings menu, row menus, drop-down lists): one look everywhere. */
+@utility lx-popup { @apply z-50 rounded-xl bg-white py-1.5 shadow-xl ring-1 ring-navy/10; }
+@utility lx-popup-item { @apply flex w-full items-center gap-3 px-4 py-2.5 text-left text-[0.9375rem] text-navy transition-colors hover:bg-soft focus-visible:bg-soft focus-visible:outline-none disabled:opacity-50; }
+
 /* Data tables: use inside <div class="lx-card overflow-x-auto p-0"> and finish with <lx-pager>. */
 @utility lx-table {
   @apply w-full text-left text-sm;
@@ -61,3 +65,10 @@
 @utility lx-badge-bad { @apply lx-badge bg-danger/10 text-danger; }
 @utility lx-badge-warn { @apply lx-badge bg-warning/10 text-warning; }
 @utility lx-badge-neutral { @apply lx-badge bg-navy/10 text-navy; }
+
+/* Enhanced drop-downs (see core/ui/lx-select.ts): the real <select> stays for forms but is not shown. */
+select.lx-native-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+button.lx-select-btn { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; text-align: left; cursor: pointer; }
+button.lx-select-btn:hover:not(:disabled) { border-color: color-mix(in srgb, #142C43 40%, transparent); }
+button.lx-select-btn[aria-expanded='true'] { border-color: var(--color-gold); box-shadow: 0 0 0 2px color-mix(in srgb, #C3A36A 40%, transparent); }
+button.lx-select-btn:disabled { cursor: not-allowed; background-color: var(--color-soft); opacity: 0.6; }

@@ -116,7 +116,7 @@ const DESKTOP = '(min-width: 1024px)';
               <p class="truncate text-sm font-medium text-navy">{{ user()?.fullName }}</p>
               <p class="truncate text-xs text-navy/70">{{ roleLabel() }}</p>
             </div>
-            <lx-row-menu icon="settings" [width]="256" label="Settings" [actions]="settings()" (selected)="onSetting($event)"
+            <lx-row-menu icon="settings" [width]="288" label="Settings" [header]="profile()" [actions]="settings()" (selected)="onSetting($event)"
                          triggerClass="lx-btn-ghost !px-2.5" />
           </div>
         </header>
@@ -154,9 +154,11 @@ export class Shell {
     const admin = ADMIN_SETTINGS.filter((a) => this.auth.hasAny(a.perms)).map((a) => a.action);
     admin.forEach((a, i) => list.push(i === 0 ? { ...a, separator: true } : a));
     list.push({ id: 'rail', label: this.collapsed() ? 'Expand sidebar' : 'Collapse sidebar', icon: this.collapsed() ? 'expand' : 'collapse', separator: true });
-    list.push({ id: 'signout', label: 'Sign out', icon: 'logout', separator: true });
+    list.push({ id: 'signout', label: 'Sign out', icon: 'logout', separator: true, danger: true });
     return list;
   });
+
+  protected readonly profile = computed(() => { const u = this.user(); return u ? { name: u.fullName, detail: u.email } : null; });
 
   protected onSetting(id: string): void {
     if (id === 'rail') this.toggleRail();

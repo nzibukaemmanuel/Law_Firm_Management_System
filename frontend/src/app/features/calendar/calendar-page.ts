@@ -6,12 +6,13 @@ import { AuthService } from '../../core/auth/auth.service';
 import { CalendarEvent, EVENT_TYPES, LawyerOption, MatterSummary, fromLocalInput, pretty, toLocalInput } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { Modal } from '../../core/ui/modal';
+import { LxSelect } from '../../core/ui/lx-select';
 
 const TYPE_BADGE: Record<string, string> = { HEARING: 'lx-badge-bad', DEADLINE: 'lx-badge-warn', APPOINTMENT: 'lx-badge-neutral', MEETING: 'lx-badge-neutral' };
 
 @Component({
   selector: 'lx-calendar',
-  imports: [ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">

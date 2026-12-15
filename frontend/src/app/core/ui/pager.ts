@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { Icon } from './icon';
+import { LxSelect } from './lx-select';
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
 let nextId = 0;
@@ -10,7 +11,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'lx-pager',
-  imports: [Icon],
+  imports: [LxSelect, Icon],
   template: `
     <div class="flex flex-col gap-3 border-t border-navy/10 px-4 py-3 text-sm text-navy/80 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">

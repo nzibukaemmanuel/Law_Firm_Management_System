@@ -9,6 +9,7 @@ import { PageResponse, RoleDto, UserDto } from '../../core/models';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
+import { LxSelect } from '../../core/ui/lx-select';
 
 const STATUS_STYLE: Record<string, string> = {
   ACTIVE: 'lx-badge-ok', PENDING: 'lx-badge-neutral', DISABLED: 'lx-badge-bad', LOCKED: 'lx-badge-bad',
@@ -16,7 +17,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 @Component({
   selector: 'lx-users',
-  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">

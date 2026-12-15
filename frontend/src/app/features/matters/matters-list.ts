@@ -10,10 +10,11 @@ import { Category, MATTER_STATUSES, MatterSummary, pretty, STATUS_BADGE } from '
 import { PageResponse } from '../../core/models';
 import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
+import { LxSelect } from '../../core/ui/lx-select';
 
 @Component({
   selector: 'lx-matters-list',
-  imports: [Pager, RowMenu, ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, RouterLink, DatePipe],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">

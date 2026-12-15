@@ -11,10 +11,11 @@ import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { ClientForm } from './client-form';
+import { LxSelect } from '../../core/ui/lx-select';
 
 @Component({
   selector: 'lx-clients-list',
-  imports: [Pager, RowMenu, Modal, ReactiveFormsModule, RouterLink, ClientForm],
+  imports: [LxSelect, Pager, RowMenu, Modal, ReactiveFormsModule, RouterLink, ClientForm],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">

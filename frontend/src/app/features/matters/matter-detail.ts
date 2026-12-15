@@ -8,6 +8,7 @@ import { LawyerOption, MatterDetail, Party, pretty, STATUS_BADGE, TimelineEntry 
 import { Modal } from '../../core/ui/modal';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { DocumentsPanel } from '../documents/documents-panel';
+import { LxSelect } from '../../core/ui/lx-select';
 
 type Tab = 'overview' | 'parties' | 'lawyers' | 'timeline' | 'documents' | 'activity';
 const NEXT: Record<string, string[]> = {
@@ -17,7 +18,7 @@ const NEXT: Record<string, string[]> = {
 
 @Component({
   selector: 'lx-matter-detail',
-  imports: [RowMenu, RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel],
+  imports: [LxSelect, RowMenu, RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel],
   template: `
     <section class="mx-auto max-w-5xl">
       <a routerLink="/matters" class="text-sm text-navy/60 hover:text-navy">&larr; All matters</a>

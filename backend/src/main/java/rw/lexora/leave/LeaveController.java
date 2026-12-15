@@ -29,6 +29,24 @@ public class LeaveController {
         return ApiResponse.ok(service.updateType(code, req));
     }
 
+    @GetMapping("/holidays")
+    @PreAuthorize("hasAuthority('LEAVE_REQUEST')")
+    public ApiResponse<List<Holiday>> holidays(@RequestParam(required = false) Integer year) {
+        return ApiResponse.ok(service.holidays(year == null ? LocalDate.now().getYear() : year));
+    }
+
+    @PostMapping("/holidays")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('SETTINGS_MANAGE')")
+    public ApiResponse<Holiday> addHoliday(@Valid @RequestBody HolidayRequest req) { return ApiResponse.ok(service.addHoliday(req)); }
+
+    @DeleteMapping("/holidays/{date}")
+    @PreAuthorize("hasAuthority('SETTINGS_MANAGE')")
+    public ApiResponse<Void> removeHoliday(@PathVariable LocalDate date) {
+        service.removeHoliday(date);
+        return ApiResponse.ok(null);
+    }
+
     @GetMapping("/balance")
     @PreAuthorize("hasAuthority('LEAVE_REQUEST')")
     public ApiResponse<List<Balance>> balance(@RequestParam(required = false) Integer year) {

@@ -34,16 +34,16 @@ const KINDS: Kind[] = [
       </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
       @if (report(); as rep) {
-        <div class="lx-card mt-4 overflow-hidden p-0">
-          <div class="flex overflow-x-auto border-b border-navy/10 bg-soft px-2" role="tablist" aria-label="Report tables" (keydown)="onTabKey($event, rep.sections.length)">
+        <div class="mt-6">
+          <div class="mb-4 flex gap-1 overflow-x-auto border-b-2 border-navy/10" role="tablist" aria-label="Report tables" (keydown)="onTabKey($event, rep.sections.length)">
             @for (s of rep.sections; track s.heading; let i = $index) {
               <button type="button" role="tab" [id]="'rt-' + i" [attr.aria-selected]="section() === i" [attr.aria-controls]="'rp-' + i" [attr.tabindex]="section() === i ? 0 : -1"
-                      class="-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition"
-                      [class]="section() === i ? 'border-gold text-navy' : 'border-transparent text-navy/70 hover:text-navy'" (click)="section.set(i)">{{ s.heading }}</button>
+                      class="-mb-0.5 whitespace-nowrap border-b-4 px-5 py-3 text-base font-bold transition"
+                      [class]="section() === i ? 'border-gold text-navy' : 'border-transparent text-navy/60 hover:border-navy/20 hover:text-navy'" (click)="section.set(i)">{{ s.heading }}</button>
             }
           </div>
           @if (current(); as s) {
-            <div role="tabpanel" [id]="'rp-' + section()" [attr.aria-labelledby]="'rt-' + section()" class="overflow-x-auto">
+            <div class="lx-card overflow-hidden p-0"><div role="tabpanel" [id]="'rp-' + section()" [attr.aria-labelledby]="'rt-' + section()" class="overflow-x-auto">
               <table class="lx-table">
                 <caption class="sr-only">{{ s.heading }}</caption>
                 <thead><tr>@for (c of shownColumns(s); track $index) { <th class="px-4 py-2" [class.text-right]="$index > 0">{{ c }}</th> }</tr></thead>
@@ -54,7 +54,7 @@ const KINDS: Kind[] = [
                 } @empty { <tr><td [attr.colspan]="shownColumns(s).length" class="px-4 py-6 text-center text-navy/60">No data yet.</td></tr> }</tbody>
               </table>
               <lx-pager [hideWhenFits]="true" [page]="paging().page()" [size]="paging().size()" [total]="paging().total()" (pageChange)="paging().goto($event)" (sizeChange)="paging().setSize($event)" />
-            </div>
+            </div></div>
           }
         </div>
       } @else if (!error()) { <div class="lx-card mt-4 h-40 animate-pulse motion-reduce:animate-none"></div> }

@@ -133,3 +133,15 @@ export interface DataRequestItem { id: string; clientId: string; clientName: str
 export const CONSENT_PURPOSES = ['SERVICE_DELIVERY', 'MARKETING', 'THIRD_PARTY_SHARING', 'CROSS_BORDER_TRANSFER', 'PORTAL_COMMUNICATION'];
 export const CONSENT_METHODS = ['WRITTEN', 'VERBAL', 'ELECTRONIC', 'ENGAGEMENT_LETTER'];
 export const REQUEST_TYPES = ['ACCESS', 'CORRECTION', 'ERASURE', 'OBJECTION', 'PORTABILITY'];
+
+/** Client trust money: a record of what the firm holds for each client, never a movement of money. */
+export interface TrustAccount { clientId: string; clientName: string; balance: number; lastEntry?: string }
+export interface TrustEntry {
+  id: string; clientId: string; clientName: string; matterId?: string; kind: 'DEPOSIT' | 'WITHDRAWAL' | 'INVOICE_TRANSFER' | 'REVERSAL';
+  signedAmount: number; method?: string; reference?: string; description: string; entryDate: string; invoiceId?: string;
+  invoiceNumber?: string; reversesId?: string; reversed: boolean; recordedBy: string; createdAt: string; canReverse: boolean;
+}
+export interface TrustReconciliation { id: string; periodEnd: string; bankBalance: number; ledgerTotal: number; difference: number; notes?: string; recordedBy: string }
+export interface TrustSummary { totalHeld: number; clientsWithFunds: number; lastReconciliation?: TrustReconciliation }
+/** A trust action either was recorded (entry) or now waits for a second person (approval). */
+export interface TrustResult { entry?: TrustEntry; approval?: { id: string; summary: string } }

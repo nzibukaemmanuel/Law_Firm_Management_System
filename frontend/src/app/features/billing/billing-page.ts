@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
@@ -19,7 +19,7 @@ const STATUS_BADGE: Record<string, string> = {
 
 @Component({
   selector: 'lx-billing',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -74,9 +74,9 @@ const STATUS_BADGE: Record<string, string> = {
         <p class="flex flex-wrap items-center gap-2 text-sm"><span [class]="badge(d.summary.status)">{{ pretty(d.summary.status) }}</span>
           <span class="text-navy/70">{{ d.summary.clientName }} - {{ d.summary.matterReference }}</span></p>
         <table class="mt-3 w-full text-sm">
-          <thead class="text-xs uppercase text-navy/70"><tr><th class="py-1 text-left">Description</th><th class="py-1 text-right">Qty</th><th class="py-1 text-right">Unit</th><th class="py-1 text-right">Amount</th></tr></thead>
+          <thead class="text-xs uppercase text-navy/70"><tr><th class="py-1 text-left">Description</th><th class="w-16 py-1 pl-4 text-right">Qty</th><th class="w-28 py-1 pl-6 text-right">Unit price</th><th class="w-28 py-1 pl-6 text-right">Amount</th></tr></thead>
           <tbody>@for (it of d.items; track it.lineNo) {
-            <tr class="border-t border-navy/5"><td class="py-1.5 pr-2">{{ it.description }}</td><td class="text-right tabular-nums">{{ it.quantity }}</td><td class="text-right tabular-nums">{{ it.unitAmount }}</td><td class="text-right tabular-nums">{{ it.amount }}</td></tr>
+            <tr class="border-t border-navy/5"><td class="py-1.5 pr-2">{{ it.description }}</td><td class="pl-4 text-right tabular-nums">{{ it.quantity }}</td><td class="pl-6 text-right tabular-nums">{{ it.unitAmount | number }}</td><td class="pl-6 text-right tabular-nums">{{ it.amount | number }}</td></tr>
           }</tbody>
         </table>
         <dl class="mt-3 ml-auto grid w-64 grid-cols-2 gap-y-1 text-sm">

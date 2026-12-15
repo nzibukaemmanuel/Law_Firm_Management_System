@@ -45,7 +45,7 @@ public class RetentionService {
     public record Disposal(UUID id, String title, String matterReference, String clientName, String category, int versions,
                            LocalDate retentionUntil, String reason, String requestedBy, String approvedBy, Instant disposedAt) {}
 
-    public record Result(Item item, ApprovalService.Request approval) {}
+    public record Result(Item item, ApprovalService.Request approval, Disposal disposal) {}
 
     public record ExtendRequest(@NotNull LocalDate newDate, @NotBlank @Size(max = 500) String reason) {}
 
@@ -86,14 +86,23 @@ public class RetentionService {
     @Transactional(readOnly = true)
     public List<Item> items(String scope) {
         LocalDate t = today();
-        String where = switch (scope == null ? "due" : scope) {
-            case "soon" -> "d.retention_until >= ? and d.retention_until <= ? and not d.legal_hold";
-            case "hold" -> "d.legal_hold and ?::date is not null and ?::date is not null";
-            default -> "d.retention_until < ? and not d.legal_hold and ?::date is not null";
-        };
-        return jdbc.query(BASE + " where " + where + " order by d.retention_until nulls last, d.title limit 500",
-                (rs, i) -> item(rs, t), "soon".equals(scope) ? new Object[] {Date.valueOf(t), Date.valueOf(t.plusDays(SOON_DAYS))}
-                        : new Object[] {Date.valueOf(t), Date.valueOf(t)});
+        String where;
+        Object[] args;
+        switch (scope == null ? "due" : scope) {
+            case "soon" -> {
+                where = "d.retention_until >= ? and d.retention_until <= ? and not d.legal_hold";
+                args = new Object[] {Date.valueOf(t), Date.valueOf(t.plusDays(SOON_DAYS))};
+            }
+            case "hold" -> {
+                where = "d.legal_hold";
+                args = new Object[0];
+            }
+            default -> {
+                where = "d.retention_until < ? and not d.legal_hold";
+                args = new Object[] {Date.valueOf(t)};
+            }
+        }
+        return jdbc.query(BASE + " where " + where + " order by d.retention_until nulls last, d.title limit 500", (rs, i) -> item(rs, t), args);
     }
 
     private static final String BASE = """
@@ -147,5 +156,72 @@ public class RetentionService {
         jdbc.update("update documents set legal_hold = false, legal_hold_reason = null, legal_hold_by = null, legal_hold_at = null where id = ?", id);
         audit.record("LEGAL_HOLD_RELEASED", "DOCUMENT", id.toString(), Map.of("reason", req.reason().trim()));
         return get(id);
+    }
+
+    // ---- disposal (needs a second person) ---------------------------------------------------------------------
+
+    /** Asks for the document to be disposed of permanently. It happens only when someone else approves. */
+    public Result requestDisposal(UUID id, ReasonRequest req) {
+        Item d = get(id);
+        checkDisposable(d);
+        if (d.disposalPending()) throw new ApiException(HttpStatus.CONFLICT, "ALREADY_PENDING", "A disposal request for this document is already waiting");
+        if (!approvals.required()) return new Result(null, null, dispose(id, req.reason().trim(), CurrentUser.require().id(), null));
+        return new Result(get(id), approvals.submit("DOCUMENT_DISPOSAL", "DOCUMENT", id, d.title(),
+                "Permanently dispose of \"" + d.title() + "\" (retention ended " + d.retentionUntil() + "): " + req.reason().trim(),
+                Map.of("reason", req.reason().trim())), null);
+    }
+
+    private void checkDisposable(Item d) {
+        if (d.legalHold()) throw new ApiException(HttpStatus.CONFLICT, "LEGAL_HOLD", "This document is on legal hold; release the hold first");
+        if (d.retentionUntil() == null || !d.retentionUntil().isBefore(today())) {
+            throw new ApiException(HttpStatus.CONFLICT, "RETENTION_NOT_ENDED", "The retention period has not ended");
+        }
+    }
+
+    /**
+     * Removes the document, its versions and files, and keeps a proof record without any content. The files are deleted
+     * only after the database change commits, so a failure never leaves a document pointing at missing files.
+     */
+    Disposal dispose(UUID id, String reason, UUID requestedBy, UUID approvedBy) {
+        Item d = get(id);
+        checkDisposable(d);
+        var versions = jdbc.query("select storage_key, sha256, size_bytes from document_versions where document_id = ? order by version_no",
+                (rs, i) -> new Object[] {rs.getString(1), rs.getString(2), rs.getLong(3)}, id);
+        String hashes = String.join("\n", versions.stream().map(v -> (String) v[1]).toList());
+        long bytes = versions.stream().mapToLong(v -> (long) v[2]).sum();
+        UUID disposalId = jdbc.queryForObject("""
+                insert into document_disposals (document_id, title, matter_ref, client_name, category, version_count, total_bytes,
+                                                file_hashes, retention_until, reason, requested_by, approved_by)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
+                """, UUID.class, id, d.title(), d.matterReference(), d.clientName(), d.category(), versions.size(), bytes, hashes,
+                Date.valueOf(d.retentionUntil()), reason, requestedBy, approvedBy);
+        jdbc.update("update portal_uploads set document_id = null where document_id = ?", id);
+        jdbc.update("delete from documents where id = ?", id); // versions, grants and the access log go with it
+        List<String> keys = versions.stream().map(v -> (String) v[0]).toList();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                for (String key : keys) {
+                    try {
+                        storage.delete(key);
+                    } catch (IOException e) {
+                        log.error("Disposed document {} but could not delete stored file {}; remove it by hand", id, key, e);
+                    }
+                }
+            }
+        });
+        audit.record("DOCUMENT_DISPOSED", "DOCUMENT", id.toString(), Map.of("versions", versions.size(), "disposalId", disposalId.toString()));
+        return disposals().stream().filter(x -> x.id().equals(disposalId)).findFirst().orElseThrow();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Disposal> disposals() {
+        return jdbc.query("""
+                select x.id, x.title, x.matter_ref, x.client_name, x.category, x.version_count, x.retention_until, x.reason,
+                       r.full_name, a.full_name, x.disposed_at
+                from document_disposals x join users r on r.id = x.requested_by left join users a on a.id = x.approved_by
+                order by x.disposed_at desc limit 300
+                """, (rs, i) -> new Disposal(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                rs.getInt(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getString(9), rs.getString(10), rs.getTimestamp(11).toInstant()));
     }
 }

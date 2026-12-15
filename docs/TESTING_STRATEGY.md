@@ -38,3 +38,7 @@ Lawyer cannot open an unassigned matter - passing. Accountant cannot read privil
 - Backend: `MobileAuthIntegrationTest` (6 tests) covers header-driven token delivery, cookie-ignoring, rotation, reuse and the CORS preflight.
 - Mobile: 28 unit tests (auth service, interceptor, calendar/task/time helpers, screens). Run with `cd mobile && npx ng test --watch=false`. CI job "Mobile".
 - The app's real calls were also run once against a production-profile stack (20 checks). Native builds and device runs were not done.
+
+## Seeding bulk test data
+
+`node scripts/seed-test-data.mjs` adds realistic Rwandan test data (clients, matters, time, expenses, invoices with payments, tasks, calendar events, documents) to a **local** running backend through its API, so business rules, permissions and the audit log still apply. `--factor 2` (the default) adds twice what exists, tripling the system; `--dry-run` only shows the counts; `--only tasks,events` runs part of it. It signs in with the development accounts in `dev-credentials-local.txt` (git-ignored; lawyers and the accountant, who need no MFA) and refuses non-local addresses. Run it once per tripling; sign-ins are rate limited, so wait a minute between runs. Users, approvals, trust accounts, retention and scheduled reports need MFA-protected roles and are not seeded.

@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   { label: 'Trust accounts', path: '/trust', any: ['TRUST_READ'], icon: 'lock', group: 'Finance' },
   { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], icon: 'chart', group: 'Finance' },
   { label: 'Client requests', path: '/portal-requests', any: ['PORTAL_MANAGE'], icon: 'inbox', group: 'Practice' },
+  { label: 'Retention review', path: '/retention', any: ['RETENTION_MANAGE'], icon: 'archive', group: 'Administration' },
   { label: 'Data requests', path: '/privacy', any: ['PRIVACY_MANAGE'], icon: 'shield', group: 'Administration' },
   { label: 'Users', path: '/admin/users', any: ['USER_READ'], icon: 'user', group: 'Administration' },
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], icon: 'key', group: 'Administration' },

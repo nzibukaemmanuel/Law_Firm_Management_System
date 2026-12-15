@@ -258,4 +258,25 @@ class BillingApiIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/billing/summary"), lawyer)).andExpect(status().isForbidden());
         Assertions.assertEquals(200, post(acc, "/api/v1/billing/invoices/" + id + "/void", "{'reason':'Not needed'}").getResponse().getStatus());
     }
+
+    @Test
+    void anIssuedInvoiceCanBeDownloadedAsAnAuditedPdfAndTheSummaryNamesTheClient() throws Exception {
+        Setup s = issued();
+        var res = mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice() + "/pdf"), s.accountant())).andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF)).andReturn().getResponse().getContentAsByteArray();
+        Assertions.assertEquals("%PDF", new String(res, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from audit_log where action = 'INVOICE_DOWNLOADED' and entity_id = ?", Integer.class, s.invoice()));
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.accountant())).andExpect(jsonPath("$.data.summary.clientId").isNotEmpty());
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice() + "/pdf"), token(user("RECEPTIONIST")))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aDraftInvoiceHasNoPdf() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String matter = createMatter(lawyer, createClient(lawyer, name(), "Bill"), "Draft matter");
+        MvcResult inv = post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','taxRate':0,'items':[{'description':'Fixed fee','quantity':1,'unitAmount':1000}]}".formatted(matter));
+        Assertions.assertEquals(201, inv.getResponse().getStatus(), inv.getResponse().getContentAsString());
+        mvc.perform(as(get("/api/v1/billing/invoices/" + read(inv, "$.data.summary.id") + "/pdf"), acc)).andExpect(status().isConflict());
+    }
 }

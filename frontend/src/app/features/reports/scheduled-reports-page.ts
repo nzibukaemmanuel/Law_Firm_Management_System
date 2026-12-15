@@ -4,6 +4,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { GeneratedReport, ReportSchedule } from '../../core/legal-models';
+import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const KINDS: Record<string, string> = { operations: 'Operations', finance: 'Finance', staff: 'Staff' };
@@ -14,7 +16,7 @@ const KINDS: Record<string, string> = { operations: 'Operations', finance: 'Fina
  */
 @Component({
   selector: 'lx-scheduled-reports',
-  imports: [ReactiveFormsModule, DatePipe, RouterLink],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink, TableSearch],
   template: `
     <section class="mx-auto max-w-7xl">
       <a routerLink="/reports" class="text-sm font-medium text-slate hover:underline">&larr; Reports</a>
@@ -44,11 +46,12 @@ const KINDS: Record<string, string> = { operations: 'Operations', finance: 'Fina
       </form>
 
       <h2 class="mt-8 font-serif text-xl font-semibold text-navy">Schedules</h2>
-      <div class="lx-card mt-3 overflow-x-auto p-0">
+      <lx-table-search class="mt-3" [paging]="schedulePaging" />
+      <div class="lx-card overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="px-4 py-3">Name</th><th class="px-4 py-3">When</th><th class="px-4 py-3">Next run</th><th class="px-4 py-3">Last run</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
-            @for (s of schedules(); track s.id) {
+            @for (s of schedulePaging.filtered(); track s.id) {
               <tr class="border-t border-navy/10">
                 <td class="px-4 py-3"><span class="font-medium">{{ s.name }}</span><span class="block text-xs text-navy/70">{{ kindLabel(s.kind) }} - {{ s.format.toUpperCase() }} - {{ s.createdBy }}</span></td>
                 <td class="px-4 py-3">{{ when(s) }}</td>
@@ -69,11 +72,12 @@ const KINDS: Record<string, string> = { operations: 'Operations', finance: 'Fina
       </div>
 
       <h2 class="mt-8 font-serif text-xl font-semibold text-navy">Produced files</h2>
-      <div class="lx-card mt-3 overflow-x-auto p-0">
+      <lx-table-search class="mt-3" [paging]="filePaging" />
+      <div class="lx-card overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="px-4 py-3">File</th><th class="px-4 py-3">Schedule</th><th class="px-4 py-3">Produced</th><th class="px-4 py-3"><span class="sr-only">Download</span></th></tr></thead>
           <tbody>
-            @for (f of files(); track f.id) {
+            @for (f of filePaging.filtered(); track f.id) {
               <tr class="border-t border-navy/10">
                 <td class="px-4 py-3 font-medium">{{ f.filename }}<span class="block text-xs font-normal text-navy/70">{{ kb(f.sizeBytes) }}</span></td>
                 <td class="px-4 py-3">{{ f.scheduleName }}</td>
@@ -93,6 +97,8 @@ export class ScheduledReportsPage {
   protected readonly days = DAYS;
   protected readonly schedules = signal<ReportSchedule[]>([]);
   protected readonly files = signal<GeneratedReport[]>([]);
+  protected readonly schedulePaging = new ClientPaging(() => this.schedules());
+  protected readonly filePaging = new ClientPaging(() => this.files());
   protected readonly notice = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);

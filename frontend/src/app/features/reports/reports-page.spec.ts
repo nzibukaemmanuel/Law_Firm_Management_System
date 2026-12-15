@@ -22,4 +22,36 @@ describe('ReportsPage', () => {
     expect(text).toContain('RWF 118,000');
     ctl.verify();
   });
+
+  it('shows one table at a time as tabs and exports in three formats', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('REPORT_OPERATIONS') } }] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(ReportsPage);
+    f.detectChanges();
+    ctl.expectOne('/api/v1/reports/operations').flush(env({ title: 'Operations', sections: [
+      { heading: 'Matters by status', columns: ['Status', 'Matters', ''], rows: [{ label: 'ACTIVE', a: 8, b: 0 }] },
+      { heading: 'Open matters by age', columns: ['Age', 'Matters', ''], rows: [{ label: '0-30 days', a: 10, b: 0 }] }] }));
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const tabs = Array.from(el.querySelectorAll('[aria-label="Report tables"] [role=tab]')) as HTMLButtonElement[];
+    expect(tabs.map((t) => t.textContent!.trim())).toEqual(['Matters by status', 'Open matters by age']);
+    expect(el.querySelectorAll('table').length).toBe(1);
+    expect(el.textContent).toContain('ACTIVE');
+    expect(el.textContent).not.toContain('0-30 days');
+
+    tabs[1].click();
+    f.detectChanges();
+    expect(el.querySelectorAll('table').length).toBe(1);
+    expect(el.textContent).toContain('0-30 days');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+
+    (el.querySelector('button[aria-label="Export report"]') as HTMLButtonElement).click();
+    f.detectChanges();
+    const items = Array.from(el.querySelectorAll('[role=menuitem]')) as HTMLElement[];
+    expect(items.map((i) => i.textContent!.trim())).toEqual(['Excel (.xlsx)', 'PDF (.pdf)', 'CSV (.csv)']);
+    items[1].click();
+    ctl.expectOne('/api/v1/reports/operations.pdf').flush(new Blob(['%PDF']));
+    ctl.verify();
+  });
 });

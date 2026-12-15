@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ReportData, ReportSection, rwf } from '../../core/legal-models';
 import { ClientPaging } from '../../core/ui/client-paging';
 import { Pager } from '../../core/ui/pager';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 
 interface Kind { key: 'operations' | 'finance' | 'staff'; label: string; perm: string; money: boolean; }
 const KINDS: Kind[] = [
@@ -15,33 +16,48 @@ const KINDS: Kind[] = [
 /** Firm reports built from live data, shown as tables (accessible by default) with a CSV download. */
 @Component({
   selector: 'lx-reports',
-  imports: [Pager],
+  imports: [Pager, RowMenu],
   template: `
-    <section class="mx-auto max-w-5xl">
+    <section class="mx-auto max-w-5xl" aria-labelledby="reports-title">
       <div class="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 class="font-serif text-3xl font-semibold text-navy">Reports</h1>
-          <p class="text-navy/60">Figures are calculated from current records. CSV downloads are recorded in the audit log.</p></div>
-        @if (report()) { <button class="lx-btn-ghost" type="button" (click)="download()">Download CSV</button> }
+        <div><h1 id="reports-title" class="font-serif text-2xl font-semibold text-navy sm:text-3xl">Reports</h1>
+          <p class="text-sm text-navy/70">Figures are calculated from current records. Exports are recorded in the audit log.</p></div>
+        @if (report()) {
+          <lx-row-menu icon="download" triggerText="Export" label="Export report" [width]="240" [actions]="exportActions" (selected)="download($event)"
+                       triggerClass="lx-btn-ghost" />
+        }
       </div>
-      <div class="mt-5 flex gap-2" role="tablist" aria-label="Reports">
+      <div class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Reports">
         @for (k of kinds(); track k.key) {
           <button type="button" role="tab" [attr.aria-selected]="kind()?.key === k.key" [class]="kind()?.key === k.key ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open(k)">{{ k.label }}</button>
         }
       </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
-      @for (s of report()?.sections ?? []; track s.heading) {
-        <div class="lx-card mt-4 overflow-x-auto p-0">
-          <h2 class="border-b border-navy/10 bg-soft px-4 py-3 text-sm font-semibold text-navy">{{ s.heading }}</h2>
-          <table class="lx-table">
-            <thead><tr>@for (c of s.columns; track $index) { <th class="px-4 py-2" [class.text-right]="$index > 0">{{ c }}</th> }</tr></thead>
-            <tbody>@for (r of pagingFor(s).rows(); track r.label) {
-              <tr class="border-t border-navy/5"><td class="px-4 py-2">{{ r.label }}</td><td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 1, r.a) }}</td><td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 2, r.b) }}</td></tr>
-            } @empty { <tr><td colspan="3" class="px-4 py-6 text-center text-navy/60">No data yet.</td></tr> }</tbody>
-          </table>
-          @let pg = pagingFor(s);
-          <lx-pager [page]="pg.page()" [size]="pg.size()" [total]="pg.total()" (pageChange)="pg.goto($event)" (sizeChange)="pg.setSize($event)" />
+      @if (report(); as rep) {
+        <div class="lx-card mt-4 overflow-hidden p-0">
+          <div class="flex overflow-x-auto border-b border-navy/10 bg-soft px-2" role="tablist" aria-label="Report tables" (keydown)="onTabKey($event, rep.sections.length)">
+            @for (s of rep.sections; track s.heading; let i = $index) {
+              <button type="button" role="tab" [id]="'rt-' + i" [attr.aria-selected]="section() === i" [attr.aria-controls]="'rp-' + i" [attr.tabindex]="section() === i ? 0 : -1"
+                      class="-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition"
+                      [class]="section() === i ? 'border-gold text-navy' : 'border-transparent text-navy/70 hover:text-navy'" (click)="section.set(i)">{{ s.heading }}</button>
+            }
+          </div>
+          @if (current(); as s) {
+            <div role="tabpanel" [id]="'rp-' + section()" [attr.aria-labelledby]="'rt-' + section()" class="overflow-x-auto">
+              <table class="lx-table">
+                <caption class="sr-only">{{ s.heading }}</caption>
+                <thead><tr>@for (c of shownColumns(s); track $index) { <th class="px-4 py-2" [class.text-right]="$index > 0">{{ c }}</th> }</tr></thead>
+                <tbody>@for (r of paging().rows(); track r.label) {
+                  <tr><td class="px-4 py-2">{{ r.label }}</td>
+                    @if (s.columns[1]) { <td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 1, r.a) }}</td> }
+                    @if (s.columns[2]) { <td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 2, r.b) }}</td> }</tr>
+                } @empty { <tr><td [attr.colspan]="shownColumns(s).length" class="px-4 py-6 text-center text-navy/60">No data yet.</td></tr> }</tbody>
+              </table>
+              <lx-pager [hideWhenFits]="true" [page]="paging().page()" [size]="paging().size()" [total]="paging().total()" (pageChange)="paging().goto($event)" (sizeChange)="paging().setSize($event)" />
+            </div>
+          }
         </div>
-      }
+      } @else if (!error()) { <div class="lx-card mt-4 h-40 animate-pulse motion-reduce:animate-none"></div> }
     </section>
   `,
 })
@@ -52,23 +68,44 @@ export class ReportsPage {
   protected readonly kind = signal<Kind | null>(null);
   protected readonly report = signal<ReportData | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** Which table of the report is showing (one at a time, as tabs). */
+  protected readonly section = signal(0);
+  protected readonly current = computed(() => this.report()?.sections[this.section()] ?? null);
+  private readonly pagings = new Map<string, ClientPaging<ReportSection['rows'][number]>>();
+  protected readonly exportActions: RowAction[] = [
+    { id: 'xlsx', label: 'Excel (.xlsx)', icon: 'sheet' },
+    { id: 'pdf', label: 'PDF (.pdf)', icon: 'document' },
+    { id: 'csv', label: 'CSV (.csv)', icon: 'download' },
+  ];
 
   constructor() { const first = this.kinds()[0]; if (first) this.open(first); }
 
   protected open(k: Kind): void {
     this.kind.set(k);
     this.report.set(null);
+    this.section.set(0);
+    this.pagings.clear();
     this.api.get<ReportData>(`/reports/${k.key}`).subscribe({ next: (r) => { this.report.set(r); this.error.set(null); }, error: (e) => this.error.set(errorMessage(e)) });
   }
 
-  /** Money columns in the finance report are francs; the empty third column of single-value tables is hidden. */
-  private readonly sectionPaging = new Map<string, ClientPaging<ReportSection['rows'][number]>>();
-
-  /** One pager per report section, kept while the section is on screen. */
-  protected pagingFor(s: ReportSection): ClientPaging<ReportSection['rows'][number]> {
-    let p = this.sectionPaging.get(s.heading);
-    if (!p) { p = new ClientPaging(() => this.report()?.sections.find((x) => x.heading === s.heading)?.rows ?? []); this.sectionPaging.set(s.heading, p); }
+  /** Pager state for the table on show; kept per table so switching tabs and back keeps the page. */
+  protected paging(): ClientPaging<ReportSection['rows'][number]> {
+    const heading = this.current()?.heading ?? '';
+    let p = this.pagings.get(heading);
+    if (!p) { p = new ClientPaging(() => this.report()?.sections.find((x) => x.heading === heading)?.rows ?? []); this.pagings.set(heading, p); }
     return p;
+  }
+
+  /** Tables with a single figure have a blank third heading; it is not shown. */
+  protected shownColumns(s: ReportSection): string[] { return s.columns.filter((c) => !!c); }
+
+  protected onTabKey(e: KeyboardEvent, count: number): void {
+    const move = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'Home' ? -count : e.key === 'End' ? count : 0;
+    if (!move) return;
+    e.preventDefault();
+    const next = Math.abs(move) === count ? (move < 0 ? 0 : count - 1) : (this.section() + move + count) % count;
+    this.section.set(next);
+    queueMicrotask(() => document.getElementById('rt-' + next)?.focus());
   }
 
   protected cell(s: ReportSection, col: 1 | 2, v: number): string {
@@ -81,9 +118,10 @@ export class ReportsPage {
     return String(v);
   }
 
-  protected download(): void {
+  /** Downloads the whole report (every table) as Excel, PDF or CSV. The server records each export in the audit log. */
+  protected download(format: string): void {
     const k = this.kind();
     if (!k) return;
-    this.api.blob(`/reports/${k.key}.csv`).subscribe({ next: (r) => saveBlob(r.body as Blob, `${k.key}-report.csv`), error: (e) => this.error.set(errorMessage(e)) });
+    this.api.blob(`/reports/${k.key}.${format}`).subscribe({ next: (r) => saveBlob(r.body as Blob, `${k.key}-report.${format}`), error: (e) => this.error.set(errorMessage(e)) });
   }
 }

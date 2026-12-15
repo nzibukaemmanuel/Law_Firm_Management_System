@@ -1,4 +1,4 @@
-import { Directive, DoCheck, ElementRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { Directive, DoCheck, ElementRef, OnDestroy, OnInit, afterEveryRender, inject } from '@angular/core';
 
 const CHEVRON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-navy/70"><path d="M6 9l6 6 6-6"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ml-auto shrink-0 text-gold-dark"><path d="M20 6L9 17l-5-5"/></svg>';
@@ -24,6 +24,11 @@ export class LxSelect implements OnInit, DoCheck, OnDestroy {
   private readonly id = `lx-select-${uid++}`;
   private readonly onDocClick = (e: Event): void => { if (!this.button?.contains(e.target as Node) && !this.panel?.contains(e.target as Node)) this.close(); };
   private readonly onDismiss = (): void => this.close();
+
+  constructor() {
+    // Options are bound after the select itself, so re-read the chosen text once the page has finished rendering.
+    afterEveryRender(() => this.sync());
+  }
 
   ngOnInit(): void {
     const b = document.createElement('button');

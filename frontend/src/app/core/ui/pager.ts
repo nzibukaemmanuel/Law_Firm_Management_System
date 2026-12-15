@@ -13,6 +13,7 @@ let nextId = 0;
   selector: 'lx-pager',
   imports: [LxSelect, Icon],
   template: `
+    @if (visible()) {
     <div class="flex flex-col gap-3 border-t border-navy/10 px-4 py-3 text-sm text-navy/80 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label class="flex items-center gap-2" [for]="id">Rows per page
@@ -38,6 +39,7 @@ let nextId = 0;
         </nav>
       }
     </div>
+    }
   `,
 })
 export class Pager {
@@ -45,6 +47,9 @@ export class Pager {
   readonly size = input(10);
   readonly total = input.required<number>();
   readonly sizes = input<readonly number[]>(PAGE_SIZES);
+  /** Hide the whole footer when everything already fits on the smallest page size. */
+  readonly hideWhenFits = input(false);
+  protected readonly visible = computed(() => !this.hideWhenFits() || this.total() > this.sizes()[0]);
   readonly pageChange = output<number>();
   readonly sizeChange = output<number>();
 

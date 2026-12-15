@@ -67,6 +67,35 @@ class ReportApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void excelAndPdfExportsAreAttachmentsLimitedToTheirPermissions() throws Exception {
+        String mp = token(user("MANAGING_PARTNER"));
+        String acc = token(user("ACCOUNTANT"));
+        String lawyer = token(user("LAWYER"));
+
+        MvcResult xlsx = mvc.perform(as(get("/api/v1/reports/operations.xlsx"), mp)).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("spreadsheetml")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("operations-report.xlsx"))).andReturn();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx.getResponse().getContentAsByteArray()))) {
+            var sheet = wb.getSheetAt(0);
+            StringBuilder all = new StringBuilder();
+            sheet.forEach(row -> row.forEach(c -> all.append(c.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC ? "#" : c.getStringCellValue()).append('|')));
+            Assertions.assertTrue(all.toString().contains("Matters by status"), all.toString());
+            Assertions.assertTrue(all.toString().contains("#"), "figures are numeric cells");
+        }
+
+        MvcResult pdf = mvc.perform(as(get("/api/v1/reports/finance.pdf"), acc)).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("finance-report.pdf"))).andReturn();
+        Assertions.assertEquals("%PDF", new String(pdf.getResponse().getContentAsByteArray(), 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+
+        for (String url : new String[] {"/api/v1/reports/operations.xlsx", "/api/v1/reports/operations.pdf", "/api/v1/reports/finance.xlsx"}) {
+            mvc.perform(as(get(url), lawyer)).andExpect(status().isForbidden());
+        }
+        mvc.perform(as(get("/api/v1/reports/operations.pdf"), acc)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/reports/staff.xlsx")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void operationsReportShowsMatterCounts() throws Exception {
         String lawyer = token(user("LAWYER"));
         createMatter(lawyer, createClient(lawyer, name(), "Ops"), "Ops matter");

@@ -7,10 +7,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /** Stores files under a private directory outside any web root. Keys are server-generated UUIDs. */
 @Component
+@ConditionalOnProperty(name = "lexora.storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalDocumentStorage implements DocumentStorage {
     private static final Pattern SAFE_KEY = Pattern.compile("^[a-f0-9\\-]{36}$");
     private final Path root;

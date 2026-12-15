@@ -70,4 +70,46 @@ describe('Shell', () => {
     expect(el.querySelector('a[href="#main-content"]')?.textContent).toContain('Skip to main content');
     expect(el.querySelector('main#main-content')?.getAttribute('tabindex')).toBe('-1');
   });
+
+  it('offers skip links to the main content, the navigation and the account menu', () => {
+    const f = setup();
+    document.body.appendChild(f.nativeElement);
+    const el = f.nativeElement as HTMLElement;
+    const group = el.querySelector('[role=group][aria-label="Skip links"]') as HTMLElement;
+    const names = Array.from(group.querySelectorAll('a')).map((a) => a.textContent!.trim());
+    expect(names).toEqual(['Skip to main content', 'Skip to navigation', 'Skip to account and settings']);
+    expect(group.classList.contains('sr-only')).toBe(true); // hidden until focused
+
+    const click = (name: string) => (Array.from(group.querySelectorAll('a')).find((a) => a.textContent!.includes(name)) as HTMLElement).click();
+    click('navigation');
+    expect(document.activeElement).toBe(el.querySelector('#main-nav a'));
+    click('account');
+    expect(document.activeElement).toBe(el.querySelector('header button[aria-label="Settings"]'));
+    click('main content');
+    expect(document.activeElement).toBe(el.querySelector('main#main-content'));
+    f.nativeElement.remove();
+  });
+
+  it('offers skip links to the search box and the table only on pages that have them', () => {
+    const f = setup();
+    document.body.appendChild(f.nativeElement);
+    const el = f.nativeElement as HTMLElement;
+    const group = el.querySelector('[role=group][aria-label="Skip links"]') as HTMLElement;
+    const names = () => Array.from(group.querySelectorAll('a')).map((a) => a.textContent!.trim());
+    expect(names()).not.toContain('Skip to search');
+    expect(names()).not.toContain('Skip to table');
+
+    // a page with a search box and a table; the links appear when the skip links get focus
+    el.querySelector('main')!.insertAdjacentHTML('beforeend',
+      '<lx-table-search><input type="search" id="s" /></lx-table-search><table><tbody><tr><td><button id="first">Open</button></td></tr></tbody></table>');
+    (group.querySelector('a') as HTMLElement).dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    f.detectChanges();
+    expect(names()).toEqual(expect.arrayContaining(['Skip to search', 'Skip to table']));
+
+    (Array.from(group.querySelectorAll('a')).find((a) => a.textContent!.includes('search')) as HTMLElement).click();
+    expect(document.activeElement?.id).toBe('s');
+    (Array.from(group.querySelectorAll('a')).find((a) => a.textContent!.includes('table')) as HTMLElement).click();
+    expect(document.activeElement?.id).toBe('first');
+    f.nativeElement.remove();
+  });
 });

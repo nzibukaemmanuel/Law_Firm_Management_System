@@ -42,6 +42,11 @@ Pull the new code, then `docker compose -f docker-compose.prod.yml --env-file .e
 ## Environment variables
 See `.env.prod.example`. The API also reads `STORAGE_LOCAL_PATH`, `COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL`, set by the compose file from `PUBLIC_URL`.
 
+## Document storage
+By default uploaded files live in a private folder on the server (`STORAGE_LOCAL_PATH`, a Docker volume in production). To keep them in an S3-compatible object store instead (AWS S3, MinIO, Cloudflare R2), set `STORAGE_TYPE=s3` with `S3_BUCKET`, `S3_REGION` and, for non-AWS stores, `S3_ENDPOINT` (and `S3_PATH_STYLE=true` for MinIO). Use a **private** bucket with no public access; files are served only through the API's access checks and are written with server-side encryption. Credentials come from `S3_ACCESS_KEY` / `S3_SECRET_KEY` or, if left empty, the server's IAM role. The API refuses to start when the bucket cannot be reached.
+
+Switching does **not** copy existing files. To move an existing system: stop the API, copy every file in the storage folder to the bucket keeping its file name as the object key (for example `aws s3 sync ./data/documents s3://BUCKET/`), then set `STORAGE_TYPE=s3` and start. Keep the old folder until the new store has been checked, and keep backing up the bucket (versioning or replication) as you do the database.
+
 ## Local development
 `docker-compose.yml` starts only PostgreSQL (host port 5433) and Redis (6380). Run the API with `./mvnw spring-boot:run` (profile `dev`) and the web app with `npx ng serve`.
 

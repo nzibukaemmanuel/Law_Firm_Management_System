@@ -44,11 +44,11 @@ const ITEM_HEIGHT = 44;
         @for (a of actions(); track a.id) {
           @if (a.separator) { <hr class="my-1.5 border-navy/10" role="separator" /> }
           @if (a.link) {
-            <a role="menuitem" tabindex="-1" [routerLink]="a.link" (click)="close()"
+            <a role="menuitem" tabindex="-1" [routerLink]="a.link" (click)="$event.stopPropagation(); close()"
                class="lx-popup-item">
               @if (a.icon) { <lx-icon [name]="a.icon" [size]="20" /> }{{ a.label }}</a>
           } @else {
-            <button role="menuitem" type="button" tabindex="-1" [disabled]="a.disabled" (click)="pick(a)"
+            <button role="menuitem" type="button" tabindex="-1" [disabled]="a.disabled" (click)="$event.stopPropagation(); pick(a)"
                     class="lx-popup-item" [class.!text-danger]="a.danger">
               @if (a.icon) { <lx-icon [name]="a.icon" [size]="20" /> }{{ a.label }}</button>
           }

@@ -90,7 +90,7 @@ export const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'MOBILE_MONEY', 'CARD',
 export interface InvoiceSummary {
   id: string; invoiceNumber?: string; matterId: string; matterReference: string; clientName: string;
   status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CREDITED' | 'VOID'; total: number; paidAmount: number; balance: number;
-  issuedOn?: string; dueDate?: string; overdue: boolean;
+  issuedOn?: string; dueDate?: string; overdue: boolean; clientId?: string;
 }
 export interface InvoiceItem { lineNo: number; description: string; quantity: number; unitAmount: number; amount: number; }
 export interface PaymentItem { id: string; amount: number; withheldAmount?: number; whtCertificate?: string; method: string; reference?: string; paidOn: string; recordedBy: string; }

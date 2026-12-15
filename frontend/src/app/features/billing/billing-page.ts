@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiService, errorMessage } from '../../core/api.service';
+import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   ActionOutcome, BillingSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
@@ -10,7 +10,7 @@ import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
-import { RowMenu } from '../../core/ui/row-menu';
+import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { LxSelect } from '../../core/ui/lx-select';
 
 const STATUS_BADGE: Record<string, string> = {
@@ -39,6 +39,7 @@ const STATUS_BADGE: Record<string, string> = {
           <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Collected this month</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.collectedThisMonth) }}</p></div>
         </div>
       }
+      @if (flash()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ flash() }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="mt-5 flex items-center gap-2">
@@ -60,7 +61,7 @@ const STATUS_BADGE: Record<string, string> = {
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
                 <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="badge(i.status)">{{ pretty(i.status) }}</span></td>
-                <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'view', label: 'View invoice', icon: 'eye' }]" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="view(i.id)" /></td>
+                <td class="lx-actions"><lx-row-menu [actions]="rowActions(i)" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="rowAction(i, $event)" /></td>
               </tr>
             } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No invoices.</td></tr> }
           </tbody>
@@ -146,7 +147,7 @@ const STATUS_BADGE: Record<string, string> = {
           }
         }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
-          @if (d.canIssue) { <button class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
+          @if (d.canIssue) { <button id="iv-issue" class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
           @if (d.canVoid) {
             <label class="sr-only" for="vd-r">Reason to void</label>
             <input id="vd-r" class="lx-input w-56" placeholder="Reason to void" [value]="voidReason()" (input)="voidReason.set($any($event.target).value)" />
@@ -237,6 +238,7 @@ export class BillingPage {
   protected readonly mode = signal<'invoice' | 'time' | 'expense' | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly flash = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly voidReason = signal('');
@@ -276,12 +278,61 @@ export class BillingPage {
 
   protected readonly paging = new ClientPaging(() => this.invoices());
 
-  protected view(id: string): void {
+  /** What the row menu offers: only what the invoice's status and the user's permissions allow. */
+  protected rowActions(i: InvoiceSummary): RowAction[] {
+    const st = i.status;
+    const write = this.auth.hasAny(['BILLING_WRITE']);
+    const pay = this.auth.hasAny(['PAYMENT_RECORD']);
+    const a: RowAction[] = [{ id: 'view', label: 'View invoice', icon: 'eye' }];
+    if (st === 'DRAFT' && write) a.push({ id: 'issue', label: 'Issue invoice', icon: 'check' });
+    if ((st === 'ISSUED' || st === 'PARTIALLY_PAID') && pay) a.push({ id: 'pay', label: 'Record payment', icon: 'coins' });
+    if (st !== 'DRAFT') a.push({ id: 'pdf', label: 'Download PDF', icon: 'download' });
+    if (['ISSUED', 'PARTIALLY_PAID', 'PAID'].includes(st) && write) a.push({ id: 'credit', label: 'Issue credit note', icon: 'receipt' });
+    if (['PAID', 'CREDITED'].includes(st) && pay) a.push({ id: 'refund', label: 'Record refund', icon: 'refresh' });
+    a.push({ id: 'matter', label: 'Open matter', icon: 'briefcase', link: ['/matters', i.matterId], separator: true });
+    if (i.clientId) a.push({ id: 'client', label: 'Open client', icon: 'users', link: ['/clients', i.clientId] });
+    if (st !== 'DRAFT' && i.invoiceNumber) a.push({ id: 'copy', label: 'Copy invoice number', icon: 'document' });
+    if ((st === 'DRAFT' || st === 'ISSUED') && write) a.push({ id: 'void', label: 'Void invoice', icon: 'ban', danger: true, separator: true });
+    return a;
+  }
+
+  protected rowAction(i: InvoiceSummary, id: string): void {
+    this.flash.set(null);
+    this.error.set(null);
+    switch (id) {
+      case 'view': this.view(i.id); break;
+      case 'pdf':
+        this.api.blob(`/billing/invoices/${i.id}/pdf`).subscribe({ next: (r) => saveBlob(r.body as Blob, `invoice-${i.invoiceNumber}.pdf`), error: (e) => this.error.set(errorMessage(e)) });
+        break;
+      case 'copy':
+        navigator.clipboard?.writeText(i.invoiceNumber ?? '').then(() => this.flash.set(`Copied ${i.invoiceNumber}.`), () => this.error.set('Your browser did not allow copying.'));
+        break;
+      case 'issue': case 'pay': case 'credit': case 'refund': case 'void': this.view(i.id, id); break;
+    }
+  }
+
+  /** After the details open, take the person straight to the part of the form for what they picked. */
+  private applyIntent(d: InvoiceDetail, intent: string): void {
+    const can: Record<string, [boolean | undefined, string, string]> = {
+      issue: [d.canIssue, '#iv-issue', 'This invoice cannot be issued.'],
+      pay: [d.canRecordPayment, '#py-a', 'This invoice cannot take a payment.'],
+      credit: [d.canCredit, '#cn-a', 'A credit note cannot be issued for this invoice.'],
+      refund: [d.canRefund, '#rf-a', 'There is nothing to refund on this invoice.'],
+      void: [d.canVoid, '#vd-r', 'This invoice cannot be voided.'],
+    };
+    const [allowed, selector, why] = can[intent];
+    if (!allowed) { this.formError.set(why); return; }
+    if (intent === 'credit') this.adjust.set('credit');
+    if (intent === 'refund') { this.adjust.set('refund'); this.refundForm.patchValue({ amount: d.refundableAmount ?? 0 }); }
+    setTimeout(() => (document.querySelector(selector) as HTMLElement | null)?.focus());
+  }
+
+  protected view(id: string, intent?: string): void {
     this.formError.set(null);
     this.notice.set(null);
     this.voidReason.set('');
     this.api.get<InvoiceDetail>(`/billing/invoices/${id}`).subscribe({
-      next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); },
+      next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); if (intent) this.applyIntent(d, intent); },
       error: (e) => this.error.set(errorMessage(e)),
     });
   }

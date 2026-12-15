@@ -318,6 +318,20 @@ public class InvoiceService {
         return detail(id);
     }
 
+    /** A printable invoice. Drafts have no number yet and are not given out. The download is audited. */
+    @Transactional
+    public byte[] pdf(UUID id) {
+        InvoiceDetail d = get(id);
+        if ("DRAFT".equals(d.summary().status())) throw invalid("Issue the invoice before downloading it");
+        try {
+            byte[] bytes = InvoicePdf.render(d);
+            audit.record("INVOICE_DOWNLOADED", "INVOICE", id.toString(), Map.of("number", d.summary().invoiceNumber()));
+            return bytes;
+        } catch (java.io.IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "PDF_FAILED", "The invoice could not be produced");
+        }
+    }
+
     @Transactional(readOnly = true)
     public Summary summary() {
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
@@ -371,7 +385,8 @@ public class InvoiceService {
             return new InvoiceSummary(id, rs.getString("invoice_number"), rs.getObject("matter_id", UUID.class),
                     rs.getString("reference"), rs.getString("client_name"), st, total, paid, "VOID".equals(st) ? 0 : rs.getLong("balance"),
                     rs.getDate("issued_on") == null ? null : rs.getDate("issued_on").toLocalDate(), due,
-                    due != null && due.isBefore(today) && ("ISSUED".equals(st) || "PARTIALLY_PAID".equals(st)));
+                    due != null && due.isBefore(today) && ("ISSUED".equals(st) || "PARTIALLY_PAID".equals(st)),
+                    rs.getObject("client_id", UUID.class));
         }, id);
     }
 

@@ -39,7 +39,7 @@ import { Pager } from '../../core/ui/pager';
               <tbody>@for (x of paging.rows(); track x.row) {
                 <tr class="border-b border-navy/5"><td class="py-2">{{ x.row }}</td><td>{{ x.displayName || '-' }} {{ x.reference || '' }}</td>
                   <td><span [class]="x.outcome === 'ERROR' ? 'lx-badge-bad' : x.outcome === 'DUPLICATE' ? 'lx-badge-neutral' : 'lx-badge-ok'">{{ pretty(x.outcome) }}</span></td>
-                  <td class="text-navy/70">{{ x.message }}</td></tr> }</tbody>
+                  <td class="lx-wrap text-navy/70">{{ x.message }}</td></tr> }</tbody>
             </table>
             <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
           </div>

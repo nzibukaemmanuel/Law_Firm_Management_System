@@ -86,7 +86,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
             <tbody>
               @for (r of reconPaging.rows(); track r.id) {
                 <tr class="border-t border-navy/10">
-                  <td class="px-4 py-3">{{ r.periodEnd | date: 'mediumDate' }}@if (r.notes) { <span class="block text-xs text-navy/60">{{ r.notes }}</span> }</td>
+                  <td class="lx-wrap px-4 py-3">{{ r.periodEnd | date: 'mediumDate' }}@if (r.notes) { <span class="block text-xs text-navy/60">{{ r.notes }}</span> }</td>
                   <td class="px-4 py-3 text-right tabular-nums">{{ rwf(r.bankBalance) }}</td>
                   <td class="px-4 py-3 text-right tabular-nums">{{ rwf(r.ledgerTotal) }}</td>
                   <td class="px-4 py-3 text-right tabular-nums"><span [class]="r.difference === 0 ? 'lx-badge-ok' : 'lx-badge-bad'">{{ r.difference === 0 ? 'Balanced' : rwf(r.difference) }}</span></td>
@@ -110,7 +110,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
               @for (e of entries(); track e.id) {
                 <tr class="border-t border-navy/10" [class.opacity-60]="e.reversed">
                   <td class="p-2 whitespace-nowrap">{{ e.entryDate | date: 'mediumDate' }}</td>
-                  <td class="p-2">{{ kind(e.kind) }}{{ e.reversed ? ' (reversed)' : '' }}<span class="block text-xs text-navy/60">{{ e.description }} - {{ e.recordedBy }}{{ e.reference ? ', ref ' + e.reference : '' }}</span></td>
+                  <td class="lx-wrap p-2">{{ kind(e.kind) }}{{ e.reversed ? ' (reversed)' : '' }}<span class="block text-xs text-navy/60">{{ e.description }} - {{ e.recordedBy }}{{ e.reference ? ', ref ' + e.reference : '' }}</span></td>
                   <td class="p-2 text-right tabular-nums" [class.text-danger]="e.signedAmount < 0">{{ e.signedAmount > 0 ? '+' : '-' }} {{ rwf(abs(e.signedAmount)) }}</td>
                   <td class="lx-actions">@if (e.canReverse) { <lx-row-menu [actions]="entryActions" [label]="'Actions for this ' + kind(e.kind).toLowerCase()" (selected)="entryAction(e)" /> }</td>
                 </tr>

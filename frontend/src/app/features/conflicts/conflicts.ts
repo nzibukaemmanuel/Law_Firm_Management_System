@@ -32,7 +32,7 @@ const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', '
           <tbody>
             @for (c of paging.rows(); track c.id) {
               <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(c.id)" (keydown.enter)="view(c.id)">
-                <td class="px-4 py-3 font-medium">{{ c.reference }}</td><td class="px-4 py-3">{{ c.purpose || '-' }}</td>
+                <td class="px-4 py-3 font-medium">{{ c.reference }}</td><td class="lx-wrap px-4 py-3">{{ c.purpose || '-' }}</td>
                 <td class="px-4 py-3">{{ c.requestedBy }}</td><td class="px-4 py-3">{{ c.matchCount }}</td>
                 <td class="px-4 py-3"><span [class]="statusClass(c)">{{ c.decision ? pretty(c.decision) : pretty(c.status) }}</span></td>
                 <td class="px-4 py-3 text-navy/70">{{ c.createdAt | date: 'mediumDate' }}</td>

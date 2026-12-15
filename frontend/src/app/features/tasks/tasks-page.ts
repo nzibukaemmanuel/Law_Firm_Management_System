@@ -33,6 +33,14 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
         }
         <label class="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" [checked]="overdue()" (change)="setOverdue($any($event.target).checked)" /> Overdue only</label>
       </div>
+      <div class="mt-3 flex flex-wrap items-end gap-3" role="group" aria-label="Filter tasks">
+        <div><label class="lx-label" for="tf-p">Priority</label>
+          <select id="tf-p" class="lx-input w-40" [value]="priority()" (change)="setPriority($any($event.target).value)">
+            <option value="">All priorities</option>@for (p of priorities; track p) { <option [value]="p">{{ pretty(p) }}</option> }</select></div>
+        <div><label class="lx-label" for="tf-f">Due from</label><input id="tf-f" type="date" class="lx-input w-44" [value]="dueFrom()" [max]="dueTo() || null" (change)="setRange('from', $any($event.target).value)" /></div>
+        <div><label class="lx-label" for="tf-t">Due to</label><input id="tf-t" type="date" class="lx-input w-44" [value]="dueTo()" [min]="dueFrom() || null" (change)="setRange('to', $any($event.target).value)" /></div>
+        @if (filtered()) { <button type="button" class="lx-btn-ghost" (click)="clearFilters()">Clear filters</button> }
+      </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
@@ -122,6 +130,10 @@ export class TasksPage {
   protected readonly priorities = PRIORITIES;
   protected readonly scope = signal<string>('mine');
   protected readonly overdue = signal(false);
+  protected readonly priority = signal('');
+  protected readonly dueFrom = signal('');
+  protected readonly dueTo = signal('');
+  protected readonly filtered = computed(() => !!(this.priority() || this.dueFrom() || this.dueTo()));
   protected readonly tasks = signal<TaskItem[]>([]);
   protected readonly detail = signal<TaskDetail | null>(null);
   protected readonly matters = signal<MatterSummary[]>([]);
@@ -144,9 +156,16 @@ export class TasksPage {
   protected prio(p: string): string { return PRIORITY_BADGE[p] ?? 'lx-badge-neutral'; }
   protected setScope(s: string): void { this.scope.set(s); this.load(); }
   protected setOverdue(v: boolean): void { this.overdue.set(v); this.load(); }
+  protected setPriority(v: string): void { this.priority.set(v); this.load(); }
+  protected setRange(end: 'from' | 'to', v: string): void { (end === 'from' ? this.dueFrom : this.dueTo).set(v); this.load(); }
+  protected clearFilters(): void { this.priority.set(''); this.dueFrom.set(''); this.dueTo.set(''); this.load(); }
 
   private load(): void {
-    this.api.get<TaskItem[]>(`/tasks?scope=${this.scope()}&overdue=${this.overdue()}`).subscribe({
+    let q = `scope=${this.scope()}&overdue=${this.overdue()}`;
+    if (this.priority()) q += `&priority=${this.priority()}`;
+    if (this.dueFrom()) q += `&dueFrom=${this.dueFrom()}`;
+    if (this.dueTo()) q += `&dueTo=${this.dueTo()}`;
+    this.api.get<TaskItem[]>(`/tasks?${q}`).subscribe({
       next: (t) => { this.tasks.set(t); this.error.set(null); },
       error: (e) => this.error.set(errorMessage(e)),
     });

@@ -166,9 +166,10 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | /clients/{id}/portal-users | PORTAL_MANAGE | Portal accounts of this client |
-| POST | /clients/{id}/portal-users | PORTAL_MANAGE | `{email, fullName}`; creates a CLIENT-role user (PENDING) and sends the standard invite |
+| POST | /clients/{id}/portal-users | PORTAL_MANAGE | `{email, fullName}`; creates a CLIENT-role user (PENDING) and sends the standard invite. 409 says who holds the email if it is taken (a staff account, this client, or another client) |
 | POST | /clients/{id}/portal-users/{userId}/invite | PORTAL_MANAGE | Re-send the invite to a portal user who has not activated yet (202); 404 if the user is not this client's, 409 if already active |
 | DELETE | /clients/{id}/portal-users/{userId} | PORTAL_MANAGE | Disables the account and revokes its sessions |
+| DELETE | /clients/{id}/portal-users/{userId}?permanent=true | PORTAL_MANAGE | Deletes a portal login that was never activated (frees its email); 409 `PORTAL_USER_ACTIVE` once it has been used, 404 if not this client's |
 | GET | /clients/{id}/messages | CLIENT_READ | Thread; messages on matters the caller cannot read are hidden; marks client messages as seen |
 | POST | /clients/{id}/messages | COMMUNICATION_SEND | `{body, matterId?}`; the matter must belong to the client and be readable by the sender; notifies the client |
 | GET / POST | /clients/{id}/communications | CLIENT_READ / COMMUNICATION_SEND | Log of calls, meetings, emails, letters, SMS, other (`channel`, `direction`, `summary`, `occurredAt`) |

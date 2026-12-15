@@ -20,7 +20,7 @@ interface LeaveRequest {
   selector: 'lx-leave',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-5xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Leave</h1>
           <p class="text-navy/70">Request time off and follow its approval. Days are working days (Monday to Friday, not counting public holidays).</p></div>

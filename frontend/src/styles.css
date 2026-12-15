@@ -73,7 +73,9 @@
   @apply w-full text-left text-sm;
   & thead { @apply border-b border-navy/10 bg-soft text-xs font-semibold uppercase tracking-wide text-navy/70; }
   & th { @apply whitespace-nowrap px-4 py-3; }
-  & td { @apply px-4 py-3 align-middle; }
+  /* One line per cell. Columns of free text (reasons, notes, purposes) opt back in with class="lx-wrap". */
+  & td { @apply whitespace-nowrap px-4 py-3 align-middle; }
+  & td.lx-wrap { white-space: normal; min-width: 14rem; max-width: 28rem; }
   & tbody tr { @apply border-b border-navy/5 transition-colors last:border-0 hover:bg-soft/70; }
   & .lx-actions { @apply w-px whitespace-nowrap text-right; }
 }

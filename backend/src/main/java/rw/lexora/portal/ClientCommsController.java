@@ -60,6 +60,14 @@ public class ClientCommsController {
         return ApiResponse.ok(service.send(clientId, req));
     }
 
+    @PostMapping("/messages/{messageId}/delete")
+    @PreAuthorize("hasAuthority('MESSAGE_DELETE')")
+    public ApiResponse<Void> deleteMessage(@PathVariable UUID clientId, @PathVariable UUID messageId,
+                                           @Valid @RequestBody DeleteMessageRequest req) {
+        service.deleteMessage(clientId, messageId, req.reason());
+        return ApiResponse.ok(null);
+    }
+
     @GetMapping("/communications")
     @PreAuthorize("hasAuthority('CLIENT_READ')")
     public ApiResponse<List<Communication>> communications(@PathVariable UUID clientId) {

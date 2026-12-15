@@ -13,6 +13,7 @@ public final class PortalDtos {
 
     public record PortalUser(UUID userId, String email, String fullName, String status) {}
 
+    public record DeleteMessageRequest(@NotBlank @Size(max = 500) String reason) {}
     public record MessageRequest(@NotBlank @Size(max = 4000) String body, UUID matterId) {}
 
     public record Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,

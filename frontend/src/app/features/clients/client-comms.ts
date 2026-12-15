@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
@@ -41,23 +41,47 @@ import { LxSelect } from '../../core/ui/lx-select';
       </div>
     }
 
-    <div class="lx-card mt-4">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Secure messages</h2>
-      <ul class="mt-3 max-h-72 space-y-2 overflow-y-auto text-sm">
-        @for (m of messages(); track m.id) {
-          <li [class]="m.senderKind === 'CLIENT' ? 'rounded-lg bg-soft p-3' : 'rounded-lg bg-navy/5 p-3'">
-            <span class="font-medium">{{ m.senderName }}</span> <span class="text-xs text-navy/70">{{ m.createdAt | date: 'medium' }} {{ m.matterReference }}</span>
-            <p class="mt-1 whitespace-pre-line">{{ m.body }}</p></li>
-        } @empty { <li class="text-navy/70">No messages.</li> }
-      </ul>
-      @if (canSend()) {
-        <form [formGroup]="msgForm" (ngSubmit)="send()" class="mt-3 flex gap-2" novalidate>
-          <label class="sr-only" for="ms-b">Message</label><input id="ms-b" class="lx-input flex-1" formControlName="body" placeholder="Write a message to the client" />
-          <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send</button>
-        </form>
-        <p class="mt-1 text-xs text-navy/70">Messages are visible to the client in their portal. Do not send anything you would not put in a letter.</p>
-      }
+    <div class="lx-card mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Secure messages</h2>
+        <p class="mt-1 text-sm text-navy/70">{{ messages().length }} {{ messages().length === 1 ? 'message' : 'messages' }} in the client's portal thread.</p>
+      </div>
+      <button class="lx-btn-primary" type="button" (click)="openChat()">Open chat</button>
     </div>
+
+    @if (chatOpen()) {
+      <lx-modal heading="Chat with the client" (closed)="closeChat()">
+        @if (error()) { <p class="mb-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
+        <ul class="max-h-80 space-y-2 overflow-y-auto text-sm" aria-label="Messages">
+          @for (m of messages(); track m.id) {
+            <li [class]="m.senderKind === 'CLIENT' ? 'rounded-lg bg-soft p-3' : 'rounded-lg bg-navy/5 p-3'">
+              <div class="flex items-start justify-between gap-2">
+                <p><span class="font-medium">{{ m.senderName }}</span> <span class="ml-1 text-xs text-navy/70">{{ m.createdAt | date: 'medium' }} {{ m.matterReference }}</span></p>
+                @if (canDeleteMessage() && deleting()?.id !== m.id) { <button class="text-xs text-danger hover:underline" type="button" (click)="startDelete(m)">Delete</button> }
+              </div>
+              <p class="mt-1 whitespace-pre-line">{{ m.body }}</p>
+              @if (deleting()?.id === m.id) {
+                <div class="mt-2 rounded-lg border border-danger/30 bg-white p-3">
+                  <p class="text-xs text-navy/70">This message is deleted for good. The audit trail keeps who deleted it, when and why, but not the text.</p>
+                  <label class="lx-label mt-2" for="md-reason">Reason</label>
+                  <input id="md-reason" class="lx-input" maxlength="500" [formControl]="deleteReason" />
+                  <div class="mt-2 flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="deleting.set(null)">Cancel</button>
+                    <button class="lx-btn-primary" type="button" [disabled]="busy() || !deleteReason.value.trim()" (click)="confirmDelete(m)">Delete message</button></div>
+                </div>
+              }
+            </li>
+          } @empty { <li class="text-navy/70">No messages.</li> }
+        </ul>
+        @if (canSend()) {
+          <form [formGroup]="msgForm" (ngSubmit)="send()" class="mt-3 flex gap-2" novalidate>
+            <label class="sr-only" for="ms-b">Message</label><input id="ms-b" class="lx-input flex-1" formControlName="body" placeholder="Write a message to the client" />
+            <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send</button>
+          </form>
+          <p class="mt-1 text-xs text-navy/70">Messages are visible to the client in their portal. Do not send anything you would not put in a letter.</p>
+        }
+        <div class="mt-4 flex justify-end"><button class="lx-btn-ghost" type="button" (click)="closeChat()">Close</button></div>
+      </lx-modal>
+    }
 
     <div class="lx-card mt-4">
       <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Communication log</h2>
@@ -92,6 +116,10 @@ export class ClientComms {
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly removing = signal<PortalUserItem | null>(null);
+  protected readonly chatOpen = signal(false);
+  protected readonly deleting = signal<MessageItem | null>(null);
+  protected readonly deleteReason = new FormControl('', { nonNullable: true });
+  protected readonly canDeleteMessage = computed(() => this.auth.hasAny(['MESSAGE_DELETE']));
   protected readonly canManage = computed(() => this.auth.hasAny(['PORTAL_MANAGE']));
   protected readonly canSend = computed(() => this.auth.hasAny(['COMMUNICATION_SEND']));
   protected readonly inviteForm = this.fb.group({ fullName: ['', Validators.required], email: ['', [Validators.required, Validators.email]] });
@@ -153,6 +181,16 @@ export class ClientComms {
 
   protected revoke(u: PortalUserItem): void {
     this.api.delete(`${this.base()}/portal-users/${u.userId}`).subscribe({ next: () => this.load(), error: (e) => this.fail(e) });
+  }
+  protected openChat(): void { this.error.set(null); this.chatOpen.set(true); }
+  protected closeChat(): void { this.chatOpen.set(false); this.deleting.set(null); }
+  protected startDelete(m: MessageItem): void { this.error.set(null); this.deleteReason.setValue(''); this.deleting.set(m); }
+  protected confirmDelete(m: MessageItem): void {
+    this.busy.set(true);
+    this.api.post(`${this.base()}/messages/${m.id}/delete`, { reason: this.deleteReason.value.trim() }).subscribe({
+      next: () => { this.busy.set(false); this.deleting.set(null); this.error.set(null); this.notice.set('Message deleted. The audit trail keeps a record of it.'); this.load(); },
+      error: (e) => this.fail(e),
+    });
   }
   protected send(): void {
     if (this.msgForm.invalid) return;

@@ -30,6 +30,7 @@ public class UserAdminController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('USER_READ')")
     public ApiResponse<UserDto> get(@PathVariable UUID id) {
+        service.requireStaff(id);
         return ApiResponse.ok(service.get(id));
     }
 
@@ -37,24 +38,29 @@ public class UserAdminController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public ApiResponse<UserDto> create(@Valid @RequestBody CreateUserRequest req) {
+        service.requireStaffRoles(req.roleCodes());
         return ApiResponse.ok(service.create(req));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public ApiResponse<UserDto> update(@PathVariable UUID id, @Valid @RequestBody UpdateUserRequest req) {
+        service.requireStaff(id);
         return ApiResponse.ok(service.update(id, req));
     }
 
     @PutMapping("/{id}/roles")
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public ApiResponse<UserDto> roles(@PathVariable UUID id, @Valid @RequestBody RolesRequest req) {
+        service.requireStaff(id);
+        service.requireStaffRoles(req.roleCodes());
         return ApiResponse.ok(service.setRoles(id, req.roleCodes()));
     }
 
     @PostMapping("/{id}/status")
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public ApiResponse<UserDto> status(@PathVariable UUID id, @Valid @RequestBody StatusRequest req) {
+        service.requireStaff(id);
         return ApiResponse.ok(service.setStatus(id, req.status()));
     }
 
@@ -62,6 +68,7 @@ public class UserAdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public void delete(@PathVariable UUID id) {
+        service.requireStaff(id);
         service.delete(id);
     }
 
@@ -69,6 +76,7 @@ public class UserAdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public void resetMfa(@PathVariable UUID id) {
+        service.requireStaff(id);
         service.resetMfa(id);
     }
 
@@ -76,6 +84,7 @@ public class UserAdminController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public void invite(@PathVariable UUID id) {
+        service.requireStaff(id);
         service.resendInvite(id);
     }
 }

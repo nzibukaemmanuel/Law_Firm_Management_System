@@ -18,6 +18,7 @@ import rw.lexora.approvals.ApprovalService;
 import rw.lexora.audit.AuditService;
 import rw.lexora.billing.BillingDtos.*;
 import rw.lexora.common.api.ApiException;
+import rw.lexora.common.api.PageResponse;
 import rw.lexora.identity.security.CurrentUser;
 import rw.lexora.matters.MatterAccessService;
 import rw.lexora.matters.MatterService;
@@ -300,16 +301,57 @@ public class InvoiceService {
 
     // ---- reads ------------------------------------------------------------------------------------------
 
+    private static final String CLIENT_NAME = "coalesce(c.company_name, trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')))";
+
+    /** A WHERE clause with its arguments, shared by the plain list and the paged list. */
+    private record Filter(String where, List<Object> args) {}
+
+    /** Same visibility rules as always: assigned matters (or all, for billing staff), and drafts only for BILLING_WRITE. */
+    private Filter filter(String status, UUID matterId, String q) {
+        StringBuilder w = new StringBuilder(" where true");
+        List<Object> args = new ArrayList<>();
+        if (status != null) { w.append(" and i.status = ?"); args.add(status); }
+        if (matterId != null) { w.append(" and i.matter_id = ?"); args.add(matterId); }
+        if (!(TimeExpenseService.seesAllBilling() || CurrentUser.has("MATTER_READ_ALL"))) {
+            w.append(" and exists (select 1 from matter_assignments a where a.matter_id = i.matter_id and a.user_id = ?)");
+            args.add(CurrentUser.require().id());
+        }
+        if (!CurrentUser.has("BILLING_WRITE")) w.append(" and i.status <> 'DRAFT'");
+        // Search: every word must appear in the number, matter, client or status (at most 8 words).
+        if (q != null) {
+            String[] words = q.trim().toLowerCase().split("\\s+");
+            for (int i = 0; i < Math.min(words.length, 8); i++) {
+                if (words[i].isEmpty()) continue;
+                w.append(" and lower(coalesce(i.invoice_number,'') || ' ' || m.reference || ' ' || " + CLIENT_NAME
+                        + " || ' ' || replace(i.status,'_',' ')) like ? escape '\\'");
+                args.add("%" + words[i].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+            }
+        }
+        return new Filter(w.toString(), args);
+    }
+
     @Transactional(readOnly = true)
     public List<InvoiceSummary> list(String status, UUID matterId) {
-        UUID me = CurrentUser.require().id();
+        Filter f = filter(status, matterId, null);
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
-        return jdbc.query(SUMMARY_SELECT + " where (?::text is null or i.status = ?) "
-                + "and (?::uuid is null or i.matter_id = ?::uuid) and (? = true or exists (select 1 from matter_assignments a "
-                + "where a.matter_id = i.matter_id and a.user_id = ?)) and (i.status <> 'DRAFT' or ? = true) "
-                + "order by i.created_at desc limit 300",
-                (rs, n) -> mapSummary(rs, today), status, status, matterId, matterId,
-                TimeExpenseService.seesAllBilling() || CurrentUser.has("MATTER_READ_ALL"), me, CurrentUser.has("BILLING_WRITE"));
+        return jdbc.query(SUMMARY_SELECT + f.where() + " order by i.created_at desc limit 300",
+                (rs, n) -> mapSummary(rs, today), f.args().toArray());
+    }
+
+    /** One page of invoices (newest first) with the total; {@code q} searches number, matter, client and status. */
+    @Transactional(readOnly = true)
+    public PageResponse<InvoiceSummary> page(String status, UUID matterId, String q, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) throw ApiException.badRequest("INVALID_PAGE", "Page must be 0 or more and size 1 to 100");
+        Filter f = filter(status, matterId, q);
+        LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
+        Long total = jdbc.queryForObject("select count(*) " + SUMMARY_FROM + f.where(), Long.class, f.args().toArray());
+        List<Object> args = new ArrayList<>(f.args());
+        args.add(size);
+        args.add((long) page * size);
+        List<InvoiceSummary> items = jdbc.query(SUMMARY_SELECT + f.where() + " order by i.created_at desc, i.id limit ? offset ?",
+                (rs, n) -> mapSummary(rs, today), args.toArray());
+        long count = total == null ? 0 : total;
+        return new PageResponse<>(items, page, size, count, (int) ((count + size - 1) / size));
     }
 
     @Transactional(readOnly = true)
@@ -374,9 +416,9 @@ public class InvoiceService {
     }
 
     /** One statement for both the list and a single invoice, so the list needs no per-row follow-up query. */
-    private static final String SUMMARY_SELECT = """
-            select i.*, m.reference, coalesce(c.company_name, trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,''))) as client_name
-            from invoices i join matters m on m.id = i.matter_id join clients c on c.id = i.client_id""";
+    private static final String SUMMARY_FROM =
+            "from invoices i join matters m on m.id = i.matter_id join clients c on c.id = i.client_id";
+    private static final String SUMMARY_SELECT = "select i.*, m.reference, " + CLIENT_NAME + " as client_name " + SUMMARY_FROM;
 
     private InvoiceSummary summary(UUID id) {
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);

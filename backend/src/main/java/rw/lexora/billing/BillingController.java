@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import rw.lexora.billing.BillingDtos.*;
 import rw.lexora.common.api.ApiResponse;
+import rw.lexora.common.api.PageResponse;
 
 @RestController
 @RequestMapping("/api/v1/billing")
@@ -60,6 +61,17 @@ public class BillingController {
     public ApiResponse<List<InvoiceSummary>> list(@RequestParam(required = false) String status,
                                                   @RequestParam(required = false) UUID matterId) {
         return ApiResponse.ok(invoices.list(status == null ? null : status.toUpperCase(), matterId));
+    }
+
+    /** The invoice list with a search box and real paging (page is 0-based, size 1 to 100). */
+    @GetMapping("/invoices/page")
+    @PreAuthorize("hasAuthority('BILLING_READ')")
+    public ApiResponse<PageResponse<InvoiceSummary>> page(@RequestParam(required = false) String status,
+                                                          @RequestParam(required = false) UUID matterId,
+                                                          @RequestParam(required = false) String q,
+                                                          @RequestParam(defaultValue = "0") int page,
+                                                          @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.ok(invoices.page(status == null || status.isBlank() ? null : status.toUpperCase(), matterId, q, page, size));
     }
 
     @GetMapping("/invoices/{id}")

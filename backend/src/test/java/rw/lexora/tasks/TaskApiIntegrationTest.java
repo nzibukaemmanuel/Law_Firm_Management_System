@@ -74,6 +74,54 @@ class TaskApiIntegrationTest extends ApiTestBase {
                 .andExpect(jsonPath("$.data[?(@.id=='%s')].assigneeName".formatted(mine)).exists());
     }
 
+    private void addTask(String token, String assignee, String title) throws Exception {
+        mvc.perform(as(post("/api/v1/tasks"), token).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'title':'%s','assigneeId':'%s'}".formatted(title, assignee)))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void pagedListCountsPagesAndSearches() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String id = me.getId().toString();
+        addTask(t, id, "Draft the lease for Kigali");
+        addTask(t, id, "File the appeal");
+        addTask(t, id, "Review lease terms");
+
+        mvc.perform(as(get("/api/v1/tasks/page?scope=mine&size=2&page=0"), t)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3)).andExpect(jsonPath("$.data.totalPages").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(2));
+        mvc.perform(as(get("/api/v1/tasks/page?scope=mine&size=2&page=1"), t))
+                .andExpect(jsonPath("$.data.items.length()").value(1)).andExpect(jsonPath("$.data.page").value(1));
+        // every word must match; case does not matter
+        mvc.perform(as(get("/api/v1/tasks/page?scope=mine&q=LEASE"), t)).andExpect(jsonPath("$.data.totalElements").value(2));
+        mvc.perform(as(get("/api/v1/tasks/page?scope=mine&q=lease kigali"), t)).andExpect(jsonPath("$.data.totalElements").value(1));
+        mvc.perform(as(get("/api/v1/tasks/page?scope=mine&q=" + me.getFullName().split(" ")[0]), t))
+                .andExpect(jsonPath("$.data.totalElements").value(3));
+        // wildcard characters are searched literally
+        mvc.perform(as(get("/api/v1/tasks/page?scope=mine&q=%"), t)).andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(as(get("/api/v1/tasks/page?scope=mine&q=nothing like this"), t))
+                .andExpect(jsonPath("$.data.totalElements").value(0)).andExpect(jsonPath("$.data.items.length()").value(0));
+    }
+
+    @Test
+    void pagedListOnlyShowsWhatTheCallerMaySee() throws Exception {
+        User a = user("LAWYER");
+        User b = user("LAWYER");
+        addTask(token(a), a.getId().toString(), "Private to A");
+        mvc.perform(as(get("/api/v1/tasks/page?scope=all"), token(b))).andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(as(get("/api/v1/tasks/page?scope=all"), token(a))).andExpect(jsonPath("$.data.totalElements").value(1));
+    }
+
+    @Test
+    void pagedListRejectsBadPagingAndFilters() throws Exception {
+        String t = token(user("LAWYER"));
+        mvc.perform(as(get("/api/v1/tasks/page?size=0"), t)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/tasks/page?size=101"), t)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/tasks/page?page=-1"), t)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/tasks/page?priority=SOON"), t)).andExpect(status().isBadRequest());
+    }
+
     @Test
     void commentsAreVisibleToThoseWhoCanSeeTheTask() throws Exception {
         User me = user("LAWYER");

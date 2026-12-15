@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import rw.lexora.common.api.ApiResponse;
+import rw.lexora.common.api.PageResponse;
 import rw.lexora.tasks.TaskDtos.*;
 
 @RestController
@@ -29,6 +30,23 @@ public class TaskController {
                                         @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dueTo) {
         return ApiResponse.ok(service.list(scope, status == null ? null : status.toUpperCase(), matterId, overdue,
                 priority == null || priority.isBlank() ? null : priority.toUpperCase(), dueFrom, dueTo));
+    }
+
+    /** Same filters as the list, plus a search box and real paging (page is 0-based, size 1 to 100). */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('TASK_READ')")
+    public ApiResponse<PageResponse<Task>> page(@RequestParam(defaultValue = "mine") String scope,
+                                                @RequestParam(required = false) String status,
+                                                @RequestParam(required = false) UUID matterId,
+                                                @RequestParam(defaultValue = "false") boolean overdue,
+                                                @RequestParam(required = false) String priority,
+                                                @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dueFrom,
+                                                @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dueTo,
+                                                @RequestParam(required = false) String q,
+                                                @RequestParam(defaultValue = "0") int page,
+                                                @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.ok(service.page(scope, status == null ? null : status.toUpperCase(), matterId, overdue,
+                priority == null || priority.isBlank() ? null : priority.toUpperCase(), dueFrom, dueTo, q, page, size));
     }
 
     @GetMapping("/{id}")

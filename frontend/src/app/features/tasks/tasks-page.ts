@@ -6,7 +6,7 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterSummary, TaskDetail, TaskItem, pretty } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
-import { ClientPaging } from '../../core/ui/client-paging';
+import { PageResult, ServerPaging } from '../../core/ui/server-paging';
 import { TableSearch } from '../../core/ui/table-search';
 import { DateRange } from '../../core/ui/date-range';
 import { Modal } from '../../core/ui/modal';
@@ -137,7 +137,6 @@ export class TasksPage {
   protected readonly dueFrom = signal('');
   protected readonly dueTo = signal('');
   protected readonly filtered = computed(() => !!(this.priority() || this.dueFrom() || this.dueTo()));
-  protected readonly tasks = signal<TaskItem[]>([]);
   protected readonly detail = signal<TaskDetail | null>(null);
   protected readonly matters = signal<MatterSummary[]>([]);
   protected readonly staff = signal<LawyerOption[]>([]);
@@ -169,6 +168,7 @@ export class TasksPage {
     if ([10, 25, 50, 100].includes(size)) this.paging.setSize(size);
     const page = Number(q.get('page'));
     if (Number.isInteger(page) && page > 0) this.paging.goto(page - 1);
+    this.paging.query.set(q.get('q') ?? '');
     this.load();
   }
 
@@ -177,10 +177,10 @@ export class TasksPage {
     this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParamsHandling: 'merge', queryParams: {
       scope: this.scope() === 'mine' ? null : this.scope(), overdue: this.overdue() ? 'true' : null, priority: p(this.priority()),
       dueFrom: p(this.dueFrom()), dueTo: p(this.dueTo()),
-      page: this.paging.wanted() > 0 ? this.paging.wanted() + 1 : null, size: this.paging.size() === 10 ? null : this.paging.size() } });
+      q: p(this.paging.query().trim()), page: this.paging.wanted() > 0 ? this.paging.wanted() + 1 : null, size: this.paging.size() === 10 ? null : this.paging.size() } });
   }
-  protected goPage(p: number): void { this.paging.goto(p); this.persist(); }
-  protected setSize(n: number): void { this.paging.setSize(n); this.persist(); }
+  protected goPage(p: number): void { this.paging.goto(p); this.persist(); this.load(); }
+  protected setSize(n: number): void { this.paging.setSize(n); this.persist(); this.load(); }
 
   protected prio(p: string): string { return PRIORITY_BADGE[p] ?? 'lx-badge-neutral'; }
   protected setScope(s: string): void { this.scope.set(s); this.changed(); }
@@ -191,14 +191,18 @@ export class TasksPage {
   private changed(): void { this.paging.goto(0); this.persist(); this.load(); }
   protected clearFilters(): void { this.priority.set(''); this.dueFrom.set(''); this.dueTo.set(''); this.changed(); }
 
+  private loadTicket = 0;
+
   private load(): void {
     let q = `scope=${this.scope()}&overdue=${this.overdue()}`;
     if (this.priority()) q += `&priority=${this.priority()}`;
     if (this.dueFrom()) q += `&dueFrom=${this.dueFrom()}`;
     if (this.dueTo()) q += `&dueTo=${this.dueTo()}`;
-    this.api.get<TaskItem[]>(`/tasks?${q}`).subscribe({
-      next: (t) => { this.tasks.set(t); this.error.set(null); },
-      error: (e) => this.error.set(errorMessage(e)),
+    const ticket = ++this.loadTicket;
+    this.api.get<PageResult<TaskItem>>(`/tasks/page?${q}&${this.paging.params()}`).subscribe({
+      // an answer to an older request must not replace a newer one
+      next: (p) => { if (ticket === this.loadTicket) { this.paging.apply(p); this.error.set(null); } },
+      error: (e) => { if (ticket === this.loadTicket) this.error.set(errorMessage(e)); },
     });
   }
 
@@ -223,12 +227,8 @@ export class TasksPage {
     });
   }
 
-  /** The server filters, and the page filters again, so the filters hold even against an older server. */
-  protected readonly shown = computed(() => this.tasks().filter((t) =>
-    (!this.priority() || t.priority === this.priority()) &&
-    (!this.dueFrom() || (!!t.dueDate && t.dueDate >= this.dueFrom())) &&
-    (!this.dueTo() || (!!t.dueDate && t.dueDate <= this.dueTo()))));
-  protected readonly paging = new ClientPaging(() => this.shown());
+  /** The server filters, searches and pages; typing in the search box reloads shortly after the last keystroke. */
+  protected readonly paging = new ServerPaging<TaskItem>(() => { this.persist(); this.load(); });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 

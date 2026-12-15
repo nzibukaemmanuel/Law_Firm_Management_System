@@ -87,3 +87,7 @@ The production stack runs ClamAV (`clamav` service, internal network only) and t
 2. In `mobile/src/environments/environment.prod.ts` set `apiBase` to the firm's HTTPS API URL (plain HTTP is not supported).
 3. `cd mobile && npm ci && npm run build && npx cap add android` (and/or `ios`), then `npx cap sync` and build with Android Studio / Xcode.
 4. Not yet done: store signing, push notifications and an installable build have not been produced or tested on a device. See `mobile/README.md`.
+
+## Scheduled reports
+
+Staff can schedule the Operations, Finance or Staff report (Reports > Scheduled reports). The server produces the file at 06:00 firm time on the chosen weekday or day of the month and keeps it in the app for download; nothing is emailed. The latest 12 files of each schedule are kept. Files go to the same document storage as client documents (see "Document storage"), so back that up too. With several servers, each due run is claimed once, so a report is not produced twice.

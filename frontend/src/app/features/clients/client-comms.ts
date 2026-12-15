@@ -23,13 +23,24 @@ import { LxSelect } from '../../core/ui/lx-select';
       </lx-modal>
     }
 
+    @if (erasing(); as e) {
+      <lx-modal heading="Erase this portal login?" (closed)="erasing.set(null)">
+        <p class="text-sm"><strong>{{ e.fullName }}</strong> ({{ e.email }}) will be anonymised and unlinked from this client, and the email address becomes free again. Their messages and the audit trail stay. This cannot be undone.</p>
+        <p class="mt-2 text-sm text-navy/70">A second administrator may need to approve the request.</p>
+        <label class="lx-label mt-3" for="er-reason">Reason</label>
+        <input id="er-reason" class="lx-input" maxlength="500" [formControl]="eraseReason" />
+        <div class="mt-5 flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="erasing.set(null)">Cancel</button>
+          <button class="lx-btn-primary" type="button" [disabled]="busy() || !eraseReason.value.trim()" (click)="confirmErase(e)">Erase login</button></div>
+      </lx-modal>
+    }
+
     @if (canManage()) {
       <div class="lx-card mt-4">
         <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Client portal access</h2>
         <ul class="mt-3 divide-y divide-navy/5 text-sm">
           @for (u of portalUsers(); track u.userId) {
             <li class="flex items-center justify-between py-2"><span>{{ u.fullName }} <span class="text-navy/70">{{ u.email }}</span> <span class="lx-badge-neutral">{{ pretty(u.status) }}</span></span>
-              @if (u.status !== 'DISABLED') { <lx-row-menu [actions]="portalActionsFor(u)" [label]="'Actions for ' + u.fullName" (selected)="onPortalAction(u, $event)" /> }</li>
+              @if (portalActionsFor(u).length) { <lx-row-menu [actions]="portalActionsFor(u)" [label]="'Actions for ' + u.fullName" (selected)="onPortalAction(u, $event)" /> }</li>
           } @empty { <li class="py-2 text-navy/70">No portal users yet.</li> }
         </ul>
         <form [formGroup]="inviteForm" (ngSubmit)="invite()" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" novalidate>
@@ -116,6 +127,9 @@ export class ClientComms {
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly removing = signal<PortalUserItem | null>(null);
+  protected readonly erasing = signal<PortalUserItem | null>(null);
+  protected readonly eraseReason = new FormControl('', { nonNullable: true });
+  protected readonly canErase = computed(() => this.auth.hasAny(['PORTAL_ERASE']));
   protected readonly chatOpen = signal(false);
   protected readonly deleting = signal<MessageItem | null>(null);
   protected readonly deleteReason = new FormControl('', { nonNullable: true });
@@ -151,15 +165,18 @@ export class ClientComms {
       list.push({ id: 'resend', label: 'Resend invitation', icon: 'mail' });
       // never used: it can be deleted, which frees the email address
       list.push({ id: 'remove', label: 'Remove portal login', icon: 'trash', danger: true });
-    } else {
+    } else if (u.status !== 'DISABLED') {
       list.push({ id: 'revoke', label: 'Revoke access', icon: 'ban', danger: true });
     }
+    // a login that is not in use but appears in records cannot be deleted: erase (anonymise) it instead
+    if (this.canErase() && (u.status === 'PENDING' || u.status === 'DISABLED')) list.push({ id: 'erase', label: 'Erase login', icon: 'trash', danger: true });
     return list;
   }
 
   protected onPortalAction(u: PortalUserItem, id: string): void {
     if (id === 'revoke') this.revoke(u);
     if (id === 'resend') this.resend(u);
+    if (id === 'erase') { this.error.set(null); this.notice.set(null); this.eraseReason.setValue(''); this.erasing.set(u); }
     if (id === 'remove') { this.error.set(null); this.notice.set(null); this.removing.set(u); }
   }
 
@@ -168,6 +185,18 @@ export class ClientComms {
     this.api.delete(`${this.base()}/portal-users/${u.userId}?permanent=true`).subscribe({
       next: () => { this.busy.set(false); this.removing.set(null); this.notice.set(`Removed the portal login for ${u.email}.`); this.load(); },
       error: (e) => { this.removing.set(null); this.fail(e); },
+    });
+  }
+
+  protected confirmErase(u: PortalUserItem): void {
+    this.busy.set(true);
+    this.api.post<{ erased: boolean }>(`${this.base()}/portal-users/${u.userId}/erase`, { reason: this.eraseReason.value.trim() }).subscribe({
+      next: (r) => {
+        this.busy.set(false); this.erasing.set(null);
+        this.notice.set(r?.erased ? 'Portal login erased.' : 'Erasure sent for approval. The login stays until a second administrator approves it.');
+        this.load();
+      },
+      error: (e) => { this.erasing.set(null); this.fail(e); },
     });
   }
 

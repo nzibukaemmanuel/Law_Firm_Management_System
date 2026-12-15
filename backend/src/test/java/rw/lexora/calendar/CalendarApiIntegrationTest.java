@@ -50,6 +50,29 @@ class CalendarApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void listCarriesAttendeesAndPermissionsPerEvent() throws Exception {
+        User lead = user("LAWYER");
+        User support = user("LAWYER");
+        String t = token(lead);
+        String matter = createMatter(t, createClient(t, name(), "List"), "List matter");
+        mvc.perform(as(put("/api/v1/matters/" + matter + "/lawyers"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'leadUserId':'%s','supportingUserIds':['%s']}".formatted(lead.getId(), support.getId()))))
+                .andExpect(status().isOk());
+        String withGuest = read(create(t, event("HEARING", matter, support.getId().toString(), 30)), "$.data.id");
+        String alone = read(create(t, event("DEADLINE", matter, null, 40)), "$.data.id");
+        String guestName = read(mvc.perform(as(get("/api/v1/calendar/events/" + withGuest), t)).andReturn(),
+                "$.data.attendees[0].name");
+
+        // The list fills attendees for all events at once; each event must still get only its own.
+        mvc.perform(as(get("/api/v1/calendar/events?matterId=" + matter), t)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].attendees[0].id".formatted(withGuest)).value(support.getId().toString()))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].attendees[0].name".formatted(withGuest)).value(guestName))
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].attendees[0]".formatted(alone)).doesNotExist())
+                .andExpect(jsonPath("$.data[?(@.id=='%s')].canEdit".formatted(alone)).value(true));
+    }
+
+    @Test
     void hearingsAndDeadlinesNeedAMatter() throws Exception {
         String t = token(user("LAWYER"));
         MvcResult r = create(t, event("HEARING", null, null, 24));

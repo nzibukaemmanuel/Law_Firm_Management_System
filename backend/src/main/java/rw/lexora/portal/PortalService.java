@@ -106,8 +106,8 @@ public class PortalService {
     @Transactional(readOnly = true)
     public List<PortalInvoice> invoices() {
         return jdbc.query("""
-                select i.id, i.invoice_number, m.reference, i.status, i.total, i.paid_amount, i.issued_on, i.due_date from invoices i
-                join matters m on m.id = i.matter_id where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID')
+                select i.id, i.invoice_number, m.reference, i.status, i.total, i.paid_amount, i.issued_on, i.due_date, i.balance from invoices i
+                join matters m on m.id = i.matter_id where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED')
                 order by i.issued_on desc, i.created_at desc
                 """, (rs, n) -> {
             UUID id = rs.getObject(1, UUID.class);
@@ -116,7 +116,7 @@ public class PortalService {
             long total = rs.getLong(5);
             long paid = rs.getLong(6);
             LocalDate due = rs.getDate(8) == null ? null : rs.getDate(8).toLocalDate();
-            return new PortalInvoice(id, rs.getString(2), rs.getString(3), rs.getString(4), total, paid, total - paid,
+            return new PortalInvoice(id, rs.getString(2), rs.getString(3), rs.getString(4), total, paid, rs.getLong(9),
                     rs.getDate(7).toLocalDate(), due, lines);
         }, clientId());
     }

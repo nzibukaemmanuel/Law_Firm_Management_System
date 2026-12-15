@@ -89,14 +89,18 @@ export function fromLocalInput(v: string | null | undefined): string | null {
 export const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'MOBILE_MONEY', 'CARD', 'CHEQUE'];
 export interface InvoiceSummary {
   id: string; invoiceNumber?: string; matterId: string; matterReference: string; clientName: string;
-  status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'VOID'; total: number; paidAmount: number; balance: number;
+  status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CREDITED' | 'VOID'; total: number; paidAmount: number; balance: number;
   issuedOn?: string; dueDate?: string; overdue: boolean;
 }
 export interface InvoiceItem { lineNo: number; description: string; quantity: number; unitAmount: number; amount: number; }
-export interface PaymentItem { id: string; amount: number; method: string; reference?: string; paidOn: string; recordedBy: string; }
+export interface PaymentItem { id: string; amount: number; withheldAmount?: number; whtCertificate?: string; method: string; reference?: string; paidOn: string; recordedBy: string; }
+export interface CreditNoteItem { id: string; creditNumber: string; amount: number; reason: string; createdBy: string; createdAt: string; }
+export interface RefundItem { id: string; amount: number; method: string; reference?: string; refundedOn: string; reason: string; recordedBy: string; }
 export interface InvoiceDetail {
   summary: InvoiceSummary; taxRate: number; subtotal: number; taxAmount: number; notes?: string; voidReason?: string;
   items: InvoiceItem[]; payments: PaymentItem[]; canIssue: boolean; canVoid: boolean; canRecordPayment: boolean;
+  creditedAmount?: number; withheldAmount?: number; refundedAmount?: number; refundableAmount?: number;
+  creditNotes?: CreditNoteItem[]; refunds?: RefundItem[]; canCredit?: boolean; canRefund?: boolean;
 }
 export interface TimeEntryItem { id: string; matterId: string; matterReference: string; userName: string; workDate: string; hours: number; hourlyRate: number; amount: number; billable: boolean; description: string; invoiceId?: string; }
 export interface ExpenseItem { id: string; matterId?: string; matterReference?: string; incurredOn: string; amount: number; description: string; billable: boolean; invoiceId?: string; }

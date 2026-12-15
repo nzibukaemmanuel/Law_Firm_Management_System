@@ -5,7 +5,7 @@ import { BillingPage } from './billing-page';
 
 const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
 const summary = { id: 'i1', invoiceNumber: 'LEX-2026-0001', matterId: 'm', matterReference: 'MT-1', clientName: 'Acme', status: 'ISSUED', total: 118000, paidAmount: 0, balance: 118000, overdue: false };
-const detail = { summary, taxRate: 18, subtotal: 100000, taxAmount: 18000, items: [{ lineNo: 1, description: 'Fee', quantity: 1, unitAmount: 100000, amount: 100000 }], payments: [], canIssue: false, canVoid: false, canRecordPayment: true };
+const detail = { summary, taxRate: 18, subtotal: 100000, taxAmount: 18000, items: [{ lineNo: 1, description: 'Fee', quantity: 1, unitAmount: 100000, amount: 100000 }], payments: [], canIssue: false, canVoid: false, canRecordPayment: true, canCredit: true, canRefund: false };
 
 describe('BillingPage', () => {
   beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
@@ -19,6 +19,43 @@ describe('BillingPage', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('LEX-2026-0001');
     expect(f.nativeElement.textContent).toContain('RWF 118,000');
+  });
+
+  it('records withholding tax with its certificate and issues a credit note', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(BillingPage);
+    f.detectChanges();
+    ctl.expectOne('/api/v1/billing/invoices').flush(env([summary]));
+    f.detectChanges();
+    (f.nativeElement.querySelector('tbody tr') as HTMLElement).click();
+    ctl.expectOne('/api/v1/billing/invoices/i1').flush(env(detail));
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const set = (id: string, v: string) => { const i = el.querySelector(id) as HTMLInputElement; i.value = v; i.dispatchEvent(new Event('input')); };
+
+    set('#py-a', '100000');
+    set('#py-w', '18000');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    ctl.expectNone('/api/v1/billing/invoices/i1/payments'); // a certificate number is required
+    f.detectChanges();
+    expect(el.textContent).toContain('certificate number');
+    set('#py-c', 'RRA-2026-001');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const pay = ctl.expectOne('/api/v1/billing/invoices/i1/payments');
+    expect(pay.request.body).toMatchObject({ amount: 100000, withheldAmount: 18000, whtCertificate: 'RRA-2026-001' });
+    pay.flush({ success: false, timestamp: 'x', error: { code: 'X', message: 'no' } }, { status: 409, statusText: 'Conflict' });
+    f.detectChanges();
+
+    const open = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Issue credit note')) as HTMLButtonElement;
+    open.click();
+    f.detectChanges();
+    set('#cn-a', '5000');
+    set('#cn-r', 'Fee reduced');
+    (el.querySelector('#cn-a')!.closest('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const cn = ctl.expectOne('/api/v1/billing/invoices/i1/credit-notes');
+    expect(cn.request.body).toEqual({ amount: 5000, reason: 'Fee reduced' });
+    ctl.match(() => true);
   });
 
   it('reuses the same idempotency key when a failed payment is retried', () => {

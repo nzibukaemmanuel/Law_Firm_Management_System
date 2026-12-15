@@ -14,7 +14,7 @@ import { RowMenu } from '../../core/ui/row-menu';
 import { LxSelect } from '../../core/ui/lx-select';
 
 const STATUS_BADGE: Record<string, string> = {
-  DRAFT: 'lx-badge-neutral', ISSUED: 'lx-badge-warn', PARTIALLY_PAID: 'lx-badge-warn', PAID: 'lx-badge-ok', VOID: 'lx-badge-bad',
+  DRAFT: 'lx-badge-neutral', ISSUED: 'lx-badge-warn', PARTIALLY_PAID: 'lx-badge-warn', PAID: 'lx-badge-ok', CREDITED: 'lx-badge-neutral', VOID: 'lx-badge-bad',
 };
 
 @Component({
@@ -83,15 +83,30 @@ const STATUS_BADGE: Record<string, string> = {
           <dt class="text-navy/60">Subtotal</dt><dd class="text-right tabular-nums">{{ rwf(d.subtotal) }}</dd>
           <dt class="text-navy/60">Tax ({{ d.taxRate }}%)</dt><dd class="text-right tabular-nums">{{ rwf(d.taxAmount) }}</dd>
           <dt class="font-semibold">Total</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(d.summary.total) }}</dd>
+          @if (d.creditedAmount) { <dt class="text-navy/60">Credit notes</dt><dd class="text-right tabular-nums">- {{ rwf(d.creditedAmount) }}</dd> }
           <dt class="text-navy/60">Paid</dt><dd class="text-right tabular-nums">{{ rwf(d.summary.paidAmount) }}</dd>
+          @if (d.withheldAmount) { <dt class="text-navy/60">Tax withheld</dt><dd class="text-right tabular-nums">{{ rwf(d.withheldAmount) }}</dd> }
+          @if (d.refundedAmount) { <dt class="text-navy/60">Refunded</dt><dd class="text-right tabular-nums">- {{ rwf(d.refundedAmount) }}</dd> }
           <dt class="font-semibold">Balance</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(d.summary.balance) }}</dd>
         </dl>
         @if (d.voidReason) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm">Voided: {{ d.voidReason }}</p> }
         <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Payments</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
-          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/50">by {{ p.recordedBy }}</span></span><span class="tabular-nums">{{ rwf(p.amount) }}</span></li>
+          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/50">by {{ p.recordedBy }}</span></span><span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/60">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
           } @empty { <li class="py-1.5 text-navy/60">No payments yet.</li> }
         </ul>
+        @if (d.creditNotes?.length) {
+          <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Credit notes</h3>
+          <ul class="mt-1 divide-y divide-navy/5 text-sm">
+            @for (c of d.creditNotes; track c.id) { <li class="flex justify-between py-1.5"><span>{{ c.creditNumber }} - {{ c.reason }} <span class="text-navy/50">by {{ c.createdBy }}</span></span><span class="tabular-nums">- {{ rwf(c.amount) }}</span></li> }
+          </ul>
+        }
+        @if (d.refunds?.length) {
+          <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Refunds</h3>
+          <ul class="mt-1 divide-y divide-navy/5 text-sm">
+            @for (f of d.refunds; track f.id) { <li class="flex justify-between py-1.5"><span>{{ f.refundedOn | date: 'mediumDate' }} - {{ pretty(f.method) }} {{ f.reference }} - {{ f.reason }} <span class="text-navy/50">by {{ f.recordedBy }}</span></span><span class="tabular-nums">- {{ rwf(f.amount) }}</span></li> }
+          </ul>
+        }
         @if (formError()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
         @if (d.canRecordPayment) {
           <form [formGroup]="payForm" (ngSubmit)="pay(d)" class="mt-4 grid gap-2 border-t border-navy/10 pt-4 sm:grid-cols-4" novalidate>
@@ -99,8 +114,35 @@ const STATUS_BADGE: Record<string, string> = {
             <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
             <div><label class="lx-label" for="py-r">Reference</label><input id="py-r" class="lx-input" formControlName="reference" /></div>
             <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" /></div>
+            <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
+            <div class="sm:col-span-2"><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
             <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record payment</button></div>
           </form>
+        }
+        @if (d.canCredit || d.canRefund) {
+          <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-navy/10 pt-4">
+            @if (d.canCredit) { <button class="lx-btn-ghost" type="button" (click)="adjust.set(adjust() === 'credit' ? null : 'credit')">Issue credit note</button> }
+            @if (d.canRefund) { <button class="lx-btn-ghost" type="button" (click)="adjust.set(adjust() === 'refund' ? null : 'refund'); refundForm.patchValue({ amount: d.refundableAmount ?? 0 })">Record refund</button> }
+          </div>
+          @if (adjust() === 'credit') {
+            <form [formGroup]="creditForm" (ngSubmit)="credit(d)" class="mt-3 grid gap-2 sm:grid-cols-3" novalidate>
+              <div><label class="lx-label" for="cn-a">Credit amount (RWF)</label><input id="cn-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
+              <div class="sm:col-span-2"><label class="lx-label" for="cn-r">Reason</label><input id="cn-r" class="lx-input" maxlength="500" formControlName="reason" /></div>
+              <p class="text-xs text-navy/60 sm:col-span-3">A credit note lowers what the client owes. If they have already paid, the excess can then be refunded.</p>
+              <div class="sm:col-span-3 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Issue credit note</button></div>
+            </form>
+          }
+          @if (adjust() === 'refund') {
+            <form [formGroup]="refundForm" (ngSubmit)="refund(d)" class="mt-3 grid gap-2 sm:grid-cols-4" novalidate>
+              <div><label class="lx-label" for="rf-a">Refund (RWF)</label><input id="rf-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
+              <div><label class="lx-label" for="rf-m">Method</label><select id="rf-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
+              <div><label class="lx-label" for="rf-r">Reference</label><input id="rf-r" class="lx-input" formControlName="reference" /></div>
+              <div><label class="lx-label" for="rf-d">Refunded on</label><input id="rf-d" type="date" class="lx-input" formControlName="refundedOn" /></div>
+              <div class="sm:col-span-4"><label class="lx-label" for="rf-w">Reason</label><input id="rf-w" class="lx-input" maxlength="500" formControlName="reason" /></div>
+              <p class="text-xs text-navy/60 sm:col-span-4">Up to {{ rwf(d.refundableAmount ?? 0) }} has been overpaid and can be refunded. Tax withheld is never refunded.</p>
+              <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record refund</button></div>
+            </form>
+          }
         }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           @if (d.canIssue) { <button class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
@@ -180,7 +222,7 @@ export class BillingPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly statuses = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID'];
+  protected readonly statuses = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CREDITED', 'VOID'];
   protected readonly methods = PAYMENT_METHODS;
   protected readonly invoices = signal<InvoiceSummary[]>([]);
   protected readonly summary = signal<BillingSummary | null>(null);
@@ -201,7 +243,10 @@ export class BillingPage {
   protected readonly canLogTime = computed(() => this.auth.hasAny(['MATTER_WRITE']));
 
   private readonly today = () => new Date().toISOString().slice(0, 10);
-  protected readonly payForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['MOBILE_MONEY'], reference: [''], paidOn: [this.today()] });
+  protected readonly payForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['MOBILE_MONEY'], reference: [''], paidOn: [this.today()], withheldAmount: [0], whtCertificate: [''] });
+  protected readonly adjust = signal<'credit' | 'refund' | null>(null);
+  protected readonly creditForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], reason: ['', Validators.required] });
+  protected readonly refundForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['BANK_TRANSFER'], reference: [''], refundedOn: [this.today()], reason: ['', Validators.required] });
   protected readonly invForm = this.fb.group({ matterId: ['', Validators.required], itemDescription: [''], itemQuantity: [1], itemUnit: [0], taxRate: [0], dueDate: [''] });
   protected readonly timeForm = this.fb.group({ matterId: ['', Validators.required], workDate: [this.today()], hours: [1, [Validators.required, Validators.min(0.01)]], hourlyRate: [0, Validators.required], description: ['', Validators.required], billable: [true] });
   protected readonly expForm = this.fb.group({ matterId: [''], incurredOn: [this.today()], amount: [0, [Validators.required, Validators.min(1)]], description: ['', Validators.required], billable: [true] });
@@ -233,7 +278,7 @@ export class BillingPage {
     this.formError.set(null);
     this.voidReason.set('');
     this.api.get<InvoiceDetail>(`/billing/invoices/${id}`).subscribe({
-      next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today() }); },
+      next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); },
       error: (e) => this.error.set(errorMessage(e)),
     });
   }
@@ -258,13 +303,41 @@ export class BillingPage {
   private payKey: string | null = null;
   protected pay(d: InvoiceDetail): void {
     const v = this.payForm.getRawValue();
-    if (this.payForm.invalid || v.amount < 1) { this.formError.set('Enter an amount.'); return; }
+    const withheld = Math.round(v.withheldAmount || 0);
+    if (this.payForm.invalid || (v.amount < 1 && withheld < 1)) { this.formError.set('Enter the amount received or the tax withheld.'); return; }
+    if (withheld > 0 && !v.whtCertificate.trim()) { this.formError.set('Enter the withholding tax certificate number.'); return; }
     this.payKey ??= crypto.randomUUID();
     this.busy.set(true);
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {
-      amount: Math.round(v.amount), method: v.method, reference: v.reference || null, paidOn: v.paidOn, idempotencyKey: this.payKey,
+      amount: Math.round(v.amount), withheldAmount: withheld, whtCertificate: withheld > 0 ? v.whtCertificate.trim() : null,
+      method: v.method, reference: v.reference || null, paidOn: v.paidOn, idempotencyKey: this.payKey,
     }).subscribe({
-      next: (r) => { this.payKey = null; this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today() }); },
+      next: (r) => { this.payKey = null; this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
+      error: (e) => this.fail(e),
+    });
+  }
+
+  protected credit(d: InvoiceDetail): void {
+    const v = this.creditForm.getRawValue();
+    if (this.creditForm.invalid) { this.formError.set('Enter the credit amount and the reason.'); return; }
+    this.busy.set(true);
+    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/credit-notes`, { amount: Math.round(v.amount), reason: v.reason.trim() }).subscribe({
+      next: (r) => { this.after(r); this.adjust.set(null); this.creditForm.reset({ amount: 0, reason: '' }); },
+      error: (e) => this.fail(e),
+    });
+  }
+
+  /** Like payments, a refund carries one key per attempt so a retry cannot record it twice. */
+  private refundKey: string | null = null;
+  protected refund(d: InvoiceDetail): void {
+    const v = this.refundForm.getRawValue();
+    if (this.refundForm.invalid) { this.formError.set('Enter the refund amount and the reason.'); return; }
+    this.refundKey ??= crypto.randomUUID();
+    this.busy.set(true);
+    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/refunds`, {
+      amount: Math.round(v.amount), method: v.method, reference: v.reference || null, refundedOn: v.refundedOn, reason: v.reason.trim(), idempotencyKey: this.refundKey,
+    }).subscribe({
+      next: (r) => { this.refundKey = null; this.after(r); this.adjust.set(null); this.refundForm.reset({ amount: 0, method: 'BANK_TRANSFER', reference: '', refundedOn: this.today(), reason: '' }); },
       error: (e) => this.fail(e),
     });
   }

@@ -1,8 +1,12 @@
 package rw.lexora.calendar;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,8 +60,10 @@ public class CalendarService {
         UUID me = CurrentUser.require().id();
         boolean all = CurrentUser.has("MATTER_READ_ALL");
         boolean matterRead = CurrentUser.has("MATTER_READ");
-        List<UUID> ids = jdbc.query("""
-                select e.id from calendar_events e
+        Map<UUID, Boolean> writable = new HashMap<>();
+        List<Event> events = jdbc.query("""
+                select e.*, m.reference as matter_reference from calendar_events e
+                left join matters m on m.id = e.matter_id
                 where e.starts_at >= ? and e.starts_at < ?
                   and (?::text is null or e.event_type = ?) and (?::uuid is null or e.matter_id = ?::uuid)
                   and (? = true or e.created_by = ?
@@ -65,9 +71,9 @@ public class CalendarService {
                        or (? = true and e.matter_id is not null and exists
                             (select 1 from matter_assignments m where m.matter_id = e.matter_id and m.user_id = ?)))
                 order by e.starts_at limit 500
-                """, (rs, i) -> rs.getObject(1, UUID.class), Timestamp.from(start), Timestamp.from(end),
+                """, (rs, i) -> map(rs, writable), Timestamp.from(start), Timestamp.from(end),
                 type, type, matterId, matterId, all, me, me, matterRead, me);
-        return ids.stream().map(this::load).toList();
+        return withAttendees(events);
     }
 
     @Transactional(readOnly = true)
@@ -235,24 +241,49 @@ public class CalendarService {
     }
 
     private Event load(UUID id) {
-        Row r = row(id);
-        Map<UUID, String> names = jdbc.query("select id, full_name from users", rs -> {
-            var m = new java.util.HashMap<UUID, String>();
-            while (rs.next()) m.put(rs.getObject(1, UUID.class), rs.getString(2));
-            return m;
-        });
-        List<Attendee> attendees = attendeeIds(id).stream()
-                .map(u -> new Attendee(u, names.getOrDefault(u, "Unknown")))
-                .sorted(java.util.Comparator.comparing(Attendee::name)).toList();
-        boolean canEdit = editable(r) && "SCHEDULED".equals(r.status());
-        return jdbc.queryForObject("""
+        List<Event> found = jdbc.query("""
                 select e.*, m.reference as matter_reference from calendar_events e
                 left join matters m on m.id = e.matter_id where e.id = ?
-                """, (rs, i) -> new Event(id, rs.getString("event_type"), rs.getString("title"),
-                rs.getString("description"), rs.getObject("matter_id", UUID.class), rs.getString("matter_reference"),
-                rs.getObject("client_id", UUID.class), rs.getTimestamp("starts_at").toInstant(),
+                """, (rs, i) -> map(rs, new HashMap<>()), id);
+        if (found.isEmpty()) throw ApiException.notFound("Event");
+        return withAttendees(found).get(0);
+    }
+
+    /** One row of calendar_events (plus matter_reference) as an event with no attendees yet. */
+    private Event map(ResultSet rs, Map<UUID, Boolean> writable) throws SQLException {
+        Row r = new Row(rs.getObject("id", UUID.class), rs.getString("event_type"), rs.getObject("matter_id", UUID.class),
+                rs.getObject("created_by", UUID.class), rs.getString("status"));
+        boolean canEdit = "SCHEDULED".equals(r.status()) && CurrentUser.has("CALENDAR_WRITE")
+                && (r.createdBy().equals(CurrentUser.require().id())
+                    || r.matterId() != null && writable.computeIfAbsent(r.matterId(), matters::canWrite));
+        return new Event(r.id(), r.type(), rs.getString("title"), rs.getString("description"), r.matterId(),
+                rs.getString("matter_reference"), rs.getObject("client_id", UUID.class),
+                rs.getTimestamp("starts_at").toInstant(),
                 rs.getTimestamp("ends_at") == null ? null : rs.getTimestamp("ends_at").toInstant(),
-                rs.getString("location"), rs.getString("court"), rs.getString("status"),
-                rs.getInt("reschedule_count"), rs.getString("status_reason"), attendees, canEdit), id);
+                rs.getString("location"), rs.getString("court"), r.status(), rs.getInt("reschedule_count"),
+                rs.getString("status_reason"), List.of(), canEdit);
+    }
+
+    /** Fills in the attendees of every event with a single query (names joined in, no per-event lookups). */
+    private List<Event> withAttendees(List<Event> events) {
+        if (events.isEmpty()) return events;
+        UUID[] ids = events.stream().map(Event::id).toArray(UUID[]::new);
+        Map<UUID, List<Attendee>> byEvent = new HashMap<>();
+        jdbc.query(con -> {
+            var ps = con.prepareStatement("""
+                    select a.event_id, a.user_id, u.full_name from calendar_event_attendees a
+                    join users u on u.id = a.user_id where a.event_id = any (?)
+                    """);
+            ps.setArray(1, con.createArrayOf("uuid", ids));
+            return ps;
+        }, rs -> {
+            byEvent.computeIfAbsent(rs.getObject(1, UUID.class), k -> new ArrayList<>())
+                    .add(new Attendee(rs.getObject(2, UUID.class), rs.getString(3)));
+        });
+        return events.stream().map(e -> new Event(e.id(), e.eventType(), e.title(), e.description(), e.matterId(),
+                e.matterReference(), e.clientId(), e.startsAt(), e.endsAt(), e.location(), e.court(), e.status(),
+                e.rescheduleCount(), e.statusReason(),
+                byEvent.getOrDefault(e.id(), List.of()).stream()
+                        .sorted(java.util.Comparator.comparing(Attendee::name)).toList(), e.canEdit())).toList();
     }
 }

@@ -55,6 +55,9 @@ describe('BillingPage', () => {
     (el.querySelector('#cn-a')!.closest('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     const cn = ctl.expectOne('/api/v1/billing/invoices/i1/credit-notes');
     expect(cn.request.body).toEqual({ amount: 5000, reason: 'Fee reduced' });
+    cn.flush(env({ approval: { id: 'a1', summary: 'Credit note' } }));
+    f.detectChanges();
+    expect(el.textContent).toContain('Sent for approval');
     ctl.match(() => true);
   });
 

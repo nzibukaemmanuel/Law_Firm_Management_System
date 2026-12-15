@@ -64,5 +64,8 @@ public final class BillingDtos {
             boolean canRecordPayment, long creditedAmount, long withheldAmount, long refundedAmount, long refundableAmount,
             List<CreditNote> creditNotes, List<Refund> refunds, boolean canCredit, boolean canRefund) {}
 
+    /** Exactly one is set: the invoice when the action ran, or the approval request when it now awaits a second person. */
+    public record Outcome(InvoiceDetail invoice, rw.lexora.approvals.ApprovalService.Request approval) {}
+
     public record Summary(long outstanding, long overdue, long collectedThisMonth, long draftCount, long issuedCount) {}
 }

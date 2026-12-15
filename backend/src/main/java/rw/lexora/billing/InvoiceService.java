@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import rw.lexora.approvals.ApprovalService;
 import rw.lexora.audit.AuditService;
 import rw.lexora.billing.BillingDtos.*;
 import rw.lexora.common.api.ApiException;
@@ -35,11 +36,13 @@ public class InvoiceService {
     private final JdbcTemplate jdbc;
     private final MatterAccessService matters;
     private final AuditService audit;
+    private final ApprovalService approvals;
 
-    public InvoiceService(JdbcTemplate jdbc, MatterAccessService matters, AuditService audit) {
+    public InvoiceService(JdbcTemplate jdbc, MatterAccessService matters, AuditService audit, ApprovalService approvals) {
         this.jdbc = jdbc;
         this.matters = matters;
         this.audit = audit;
+        this.approvals = approvals;
     }
 
     private record Row(UUID id, UUID matterId, String status, long total, long paid, long credited, long withheld, long refunded) {
@@ -131,10 +134,32 @@ public class InvoiceService {
         return detail(id);
     }
 
-    public InvoiceDetail voidInvoice(UUID id, VoidRequest req) {
+    /** Voiding an issued invoice waits for a second person's approval; a draft is simply discarded. */
+    public Outcome voidInvoice(UUID id, VoidRequest req) {
         Row r = lock(id);
+        checkVoidable(r);
+        if (approvals.required() && !"DRAFT".equals(r.status())) {
+            return pending("INVOICE_VOID", id, "Void invoice " + label(id) + ": " + req.reason().trim(), Map.of("reason", req.reason().trim()));
+        }
+        return new Outcome(applyVoid(id, req), null);
+    }
+
+    private void checkVoidable(Row r) {
         if ("VOID".equals(r.status())) throw invalid("Already void");
         if (r.paid() > 0 || r.credited() > 0 || r.withheld() > 0) throw invalid("An invoice with payments, credit notes or withholding cannot be voided");
+    }
+
+    private Outcome pending(String action, UUID id, String summary, Map<String, Object> payload) {
+        return new Outcome(null, approvals.submit(action, id, label(id), summary, payload));
+    }
+
+    private String label(UUID id) {
+        return jdbc.queryForObject("select coalesce(invoice_number, 'draft') from invoices where id = ?", String.class, id);
+    }
+
+    InvoiceDetail applyVoid(UUID id, VoidRequest req) {
+        Row r = lock(id);
+        checkVoidable(r);
         jdbc.update("update invoices set status = 'VOID', void_reason = ?, updated_at = now() where id = ?",
                 req.reason().trim(), id);
         jdbc.update("update time_entries set invoice_id = null where invoice_id = ?", id);
@@ -182,16 +207,27 @@ public class InvoiceService {
     }
 
     /** A credit note lowers what the client owes. If they have already paid, the excess becomes refundable. */
-    public InvoiceDetail issueCreditNote(UUID id, CreditNoteRequest req) {
-        Row r = lock(id);
+    public Outcome issueCreditNote(UUID id, CreditNoteRequest req) {
+        checkCredit(lock(id), req);
+        if (!approvals.required()) return new Outcome(applyCreditNote(id, req, CurrentUser.require().id()), null);
+        return pending("CREDIT_NOTE", id, "Credit note of RWF " + req.amount() + " on " + label(id) + ": " + req.reason().trim(),
+                Map.of("amount", req.amount(), "reason", req.reason().trim()));
+    }
+
+    private void checkCredit(Row r, CreditNoteRequest req) {
         if ("DRAFT".equals(r.status()) || "VOID".equals(r.status())) throw invalid("Credit notes apply to issued invoices; edit or void a draft instead");
         if (req.amount() > r.charge()) {
             throw new ApiException(HttpStatus.CONFLICT, "CREDIT_TOO_LARGE", "A credit note cannot exceed the remaining " + r.charge() + " on this invoice");
         }
+    }
+
+    InvoiceDetail applyCreditNote(UUID id, CreditNoteRequest req, UUID actor) {
+        Row r = lock(id);
+        checkCredit(r, req);
         String number = "CN-%d-%04d".formatted(LocalDate.now(MatterService.FIRM_ZONE).getYear(),
                 jdbc.queryForObject("select nextval('credit_note_seq')", Long.class));
         jdbc.update("insert into credit_notes (credit_number, invoice_id, amount, reason, created_by) values (?, ?, ?, ?, ?)",
-                number, id, req.amount(), req.reason().trim(), CurrentUser.require().id());
+                number, id, req.amount(), req.reason().trim(), actor);
         jdbc.update("update invoices set credited_amount = credited_amount + ? where id = ?", req.amount(), id);
         refreshStatus(id);
         audit.record("CREDIT_NOTE_ISSUED", "INVOICE", id.toString(), Map.of("number", number, "amount", req.amount()));
@@ -199,9 +235,31 @@ public class InvoiceService {
     }
 
     /** Cash returned to the client. Only what they have paid beyond what is now owed can be refunded. */
-    public InvoiceDetail recordRefund(UUID id, RefundRequest req) {
+    public Outcome recordRefund(UUID id, RefundRequest req) {
         String method = req.method().toUpperCase();
         if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
+        Row r = lock(id);
+        if (!approvals.required()) return new Outcome(applyRefund(id, req, CurrentUser.require().id()), null);
+        checkRefund(r, req);
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("amount", req.amount());
+        payload.put("method", method);
+        payload.put("reference", req.reference());
+        payload.put("refundedOn", req.refundedOn().toString());
+        payload.put("reason", req.reason().trim());
+        payload.put("idempotencyKey", req.idempotencyKey());
+        return pending("REFUND", id, "Refund of RWF " + req.amount() + " on " + label(id) + ": " + req.reason().trim(), payload);
+    }
+
+    private void checkRefund(Row r, RefundRequest req) {
+        if ("DRAFT".equals(r.status()) || "VOID".equals(r.status())) throw invalid("This invoice cannot be refunded");
+        if (req.amount() > r.refundable()) {
+            throw new ApiException(HttpStatus.CONFLICT, "REFUND_TOO_LARGE", "Only " + r.refundable() + " has been overpaid and can be refunded");
+        }
+    }
+
+    InvoiceDetail applyRefund(UUID id, RefundRequest req, UUID actor) {
+        String method = req.method().toUpperCase();
         Row r = lock(id);
         var existing = jdbc.query("select invoice_id, amount from refunds where idempotency_key = ?",
                 (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2)}, req.idempotencyKey());
@@ -209,14 +267,11 @@ public class InvoiceService {
             if (existing.get(0)[0].equals(id) && (long) existing.get(0)[1] == req.amount()) return detail(id); // safe retry
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was used for a different refund");
         }
-        if ("DRAFT".equals(r.status()) || "VOID".equals(r.status())) throw invalid("This invoice cannot be refunded");
-        if (req.amount() > r.refundable()) {
-            throw new ApiException(HttpStatus.CONFLICT, "REFUND_TOO_LARGE", "Only " + r.refundable() + " has been overpaid and can be refunded");
-        }
+        checkRefund(r, req);
         jdbc.update("""
                 insert into refunds (invoice_id, amount, method, reference, refunded_on, reason, idempotency_key, recorded_by)
                 values (?, ?, ?, ?, ?, ?, ?, ?)""", id, req.amount(), method, req.reference(), Date.valueOf(req.refundedOn()),
-                req.reason().trim(), req.idempotencyKey(), CurrentUser.require().id());
+                req.reason().trim(), req.idempotencyKey(), actor);
         jdbc.update("update invoices set refunded_amount = refunded_amount + ? where id = ?", req.amount(), id);
         refreshStatus(id);
         audit.record("REFUND_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "method", method));

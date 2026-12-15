@@ -18,6 +18,7 @@ const NAV: NavItem[] = [
   { label: 'Documents', path: '/documents', any: ['DOCUMENT_READ'], icon: 'folder', group: 'Practice' },
   { label: 'Calendar', path: '/calendar', any: ['CALENDAR_READ'], icon: 'calendar', group: 'Work' },
   { label: 'Leave', path: '/leave', any: ['LEAVE_REQUEST'], icon: 'sun', group: 'Work' },
+  { label: 'Approvals', path: '/approvals', any: ['APPROVAL_DECIDE', 'BILLING_WRITE', 'PAYMENT_RECORD'], icon: 'check', group: 'Finance' },
   { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], icon: 'tasks', group: 'Work' },
   { label: 'Billing', path: '/billing', any: ['BILLING_READ'], icon: 'receipt', group: 'Finance' },
   { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], icon: 'chart', group: 'Finance' },

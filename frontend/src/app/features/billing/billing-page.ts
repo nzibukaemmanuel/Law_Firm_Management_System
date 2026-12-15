@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
-  BillingSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
+  ActionOutcome, BillingSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
 } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
@@ -107,6 +107,7 @@ const STATUS_BADGE: Record<string, string> = {
             @for (f of d.refunds; track f.id) { <li class="flex justify-between py-1.5"><span>{{ f.refundedOn | date: 'mediumDate' }} - {{ pretty(f.method) }} {{ f.reference }} - {{ f.reason }} <span class="text-navy/50">by {{ f.recordedBy }}</span></span><span class="tabular-nums">- {{ rwf(f.amount) }}</span></li> }
           </ul>
         }
+        @if (notice()) { <p class="mt-3 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
         @if (formError()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
         @if (d.canRecordPayment) {
           <form [formGroup]="payForm" (ngSubmit)="pay(d)" class="mt-4 grid gap-2 border-t border-navy/10 pt-4 sm:grid-cols-4" novalidate>
@@ -237,6 +238,7 @@ export class BillingPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
   protected readonly voidReason = signal('');
   protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));
   protected readonly canExpense = computed(() => this.auth.hasAny(['EXPENSE_WRITE']));
@@ -276,6 +278,7 @@ export class BillingPage {
 
   protected view(id: string): void {
     this.formError.set(null);
+    this.notice.set(null);
     this.voidReason.set('');
     this.api.get<InvoiceDetail>(`/billing/invoices/${id}`).subscribe({
       next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); },
@@ -283,9 +286,16 @@ export class BillingPage {
     });
   }
 
-  private after(d: InvoiceDetail): void { this.busy.set(false); this.detail.set(d); this.formError.set(null); this.load(); this.refreshSummary(); }
+  private after(d: InvoiceDetail): void { this.notice.set(null); this.busy.set(false); this.detail.set(d); this.formError.set(null); this.load(); this.refreshSummary(); }
   private refreshSummary(): void {
     if (this.summary()) this.api.get<BillingSummary>('/billing/summary').subscribe((s) => this.summary.set(s));
+  }
+  /** Credit notes, refunds and voids may wait for approval; say so instead of pretending they happened. */
+  private outcome(o: ActionOutcome): void {
+    if (o.invoice) { this.after(o.invoice); return; }
+    this.busy.set(false);
+    this.formError.set(null);
+    this.notice.set('Sent for approval. It takes effect once someone else approves it; follow it under Approvals.');
   }
   private fail(e: unknown): void { this.busy.set(false); this.formError.set(errorMessage(e)); }
 
@@ -296,7 +306,7 @@ export class BillingPage {
   protected voidIt(d: InvoiceDetail): void {
     if (!this.voidReason().trim()) { this.formError.set('Give a reason for voiding.'); return; }
     this.busy.set(true);
-    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/void`, { reason: this.voidReason().trim() }).subscribe({ next: (r) => this.after(r), error: (e) => this.fail(e) });
+    this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/void`, { reason: this.voidReason().trim() }).subscribe({ next: (r) => this.outcome(r), error: (e) => this.fail(e) });
   }
 
   /** One idempotency key per form submission attempt: a retry after a timeout cannot record twice. */
@@ -321,8 +331,8 @@ export class BillingPage {
     const v = this.creditForm.getRawValue();
     if (this.creditForm.invalid) { this.formError.set('Enter the credit amount and the reason.'); return; }
     this.busy.set(true);
-    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/credit-notes`, { amount: Math.round(v.amount), reason: v.reason.trim() }).subscribe({
-      next: (r) => { this.after(r); this.adjust.set(null); this.creditForm.reset({ amount: 0, reason: '' }); },
+    this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/credit-notes`, { amount: Math.round(v.amount), reason: v.reason.trim() }).subscribe({
+      next: (r) => { this.outcome(r); this.adjust.set(null); this.creditForm.reset({ amount: 0, reason: '' }); },
       error: (e) => this.fail(e),
     });
   }
@@ -334,10 +344,10 @@ export class BillingPage {
     if (this.refundForm.invalid) { this.formError.set('Enter the refund amount and the reason.'); return; }
     this.refundKey ??= crypto.randomUUID();
     this.busy.set(true);
-    this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/refunds`, {
+    this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/refunds`, {
       amount: Math.round(v.amount), method: v.method, reference: v.reference || null, refundedOn: v.refundedOn, reason: v.reason.trim(), idempotencyKey: this.refundKey,
     }).subscribe({
-      next: (r) => { this.refundKey = null; this.after(r); this.adjust.set(null); this.refundForm.reset({ amount: 0, method: 'BANK_TRANSFER', reference: '', refundedOn: this.today(), reason: '' }); },
+      next: (r) => { this.refundKey = null; this.outcome(r); this.adjust.set(null); this.refundForm.reset({ amount: 0, method: 'BANK_TRANSFER', reference: '', refundedOn: this.today(), reason: '' }); },
       error: (e) => this.fail(e),
     });
   }

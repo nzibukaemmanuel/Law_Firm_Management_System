@@ -161,4 +161,33 @@ public class TrustService {
                 req.description(), req.entryDate(), null, null, req.idempotencyKey(), CurrentUser.require().id());
         return entry(id);
     }
+
+    // ---- monthly reconciliation -----------------------------------------------------------------------------
+
+    /**
+     * Compares the bank statement balance with the total of every client ledger as at the same date. A difference
+     * is recorded, not hidden: the accountant explains it in the notes and the next reconciliation shows whether it cleared.
+     */
+    public Reconciliation reconcile(ReconciliationRequest req) {
+        if (req.periodEnd().isAfter(LocalDate.now(MatterService.FIRM_ZONE))) throw ApiException.badRequest("FUTURE_DATE", "The date cannot be in the future");
+        long ledger = jdbc.queryForObject("select coalesce(sum(signed_amount), 0) from trust_entries where entry_date <= ?", Long.class,
+                Date.valueOf(req.periodEnd()));
+        long difference = req.bankBalance() - ledger;
+        UUID id = jdbc.queryForObject("""
+                insert into trust_reconciliations (period_end, bank_balance, ledger_total, difference, notes, recorded_by)
+                values (?, ?, ?, ?, ?, ?) returning id""", UUID.class, Date.valueOf(req.periodEnd()), req.bankBalance(), ledger, difference,
+                req.notes() == null || req.notes().isBlank() ? null : req.notes().trim(), CurrentUser.require().id());
+        audit.record("TRUST_RECONCILED", "TRUST_RECONCILIATION", id.toString(), Map.of("difference", difference));
+        return reconciliations().stream().filter(r -> r.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Reconciliation> reconciliations() {
+        return jdbc.query("""
+                select r.id, r.period_end, r.bank_balance, r.ledger_total, r.difference, r.notes, u.full_name, r.created_at
+                from trust_reconciliations r join users u on u.id = r.recorded_by
+                order by r.period_end desc, r.created_at desc limit 60
+                """, (rs, i) -> new Reconciliation(rs.getObject(1, UUID.class), rs.getDate(2).toLocalDate(), rs.getLong(3), rs.getLong(4),
+                rs.getLong(5), rs.getString(6), rs.getString(7), rs.getTimestamp(8).toInstant()));
+    }
 }

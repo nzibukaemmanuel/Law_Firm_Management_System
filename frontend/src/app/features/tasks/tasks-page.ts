@@ -21,7 +21,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
   selector: 'lx-tasks',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-5xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Tasks</h1>
           <p class="text-navy/70">Work assigned to you and tasks you have delegated.</p></div>
@@ -51,12 +51,12 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
           <tbody>
             @for (t of paging.rows(); track t.id) {
               <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(t.id)" (keydown.enter)="view(t.id)">
-                <td class="px-4 py-3 font-medium" [class.line-through]="t.status === 'DONE' || t.status === 'CANCELLED'">{{ t.title }}</td>
-                <td class="px-4 py-3">{{ t.matterReference || '-' }}</td>
-                <td class="px-4 py-3">{{ t.assigneeName }}</td>
-                <td class="px-4 py-3">@if (t.dueDate) { <span [class]="t.overdue ? 'font-medium text-danger' : ''">{{ t.dueDate | date: 'mediumDate' }}{{ t.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
+                <td class="whitespace-nowrap px-4 py-3 font-medium" [class.line-through]="t.status === 'DONE' || t.status === 'CANCELLED'">{{ t.title }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ t.matterReference || '-' }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ t.assigneeName }}</td>
+                <td class="whitespace-nowrap px-4 py-3">@if (t.dueDate) { <span [class]="t.overdue ? 'font-medium text-danger' : ''">{{ t.dueDate | date: 'mediumDate' }}{{ t.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="prio(t.priority)">{{ pretty(t.priority) }}</span></td>
-                <td class="px-4 py-3">{{ pretty(t.status) }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ pretty(t.status) }}</td>
                 <td class="lx-actions"><lx-row-menu [actions]="actionsFor(t)" [label]="'Actions for ' + t.title" (selected)="onAction(t, $event)" /></td>
               </tr>
             } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No tasks here.</td></tr> }

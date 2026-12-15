@@ -264,4 +264,37 @@ public class TrustService {
         invoices.applyTrustPayment(req.invoiceId(), req.amount(), "trust-" + id, actor);
         return entry(id);
     }
+
+    // ---- reversals (need a second person) -------------------------------------------------------------------
+
+    /** Corrects a deposit or withdrawal with an opposite entry. Nothing is edited or deleted. */
+    public Result reverse(UUID entryId, ReverseRequest req) {
+        checkReversible(entryId);
+        if (!approvals.required()) return new Result(applyReversal(entryId, req, CurrentUser.require().id()), null);
+        var e = jdbc.queryForObject("select client_id, kind, signed_amount from trust_entries where id = ?",
+                (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3)}, entryId);
+        return new Result(null, approvals.submit("TRUST_REVERSAL", "TRUST_ENTRY", entryId, clientName((UUID) e[0]),
+                "Reverse the trust " + ((String) e[1]).toLowerCase() + " of RWF " + Math.abs((long) e[2]) + " for " + clientName((UUID) e[0])
+                        + ": " + req.reason().trim(), Map.of("reason", req.reason().trim())));
+    }
+
+    private void checkReversible(UUID entryId) {
+        var e = jdbc.query("select kind from trust_entries where id = ?", (rs, i) -> rs.getString(1), entryId);
+        if (e.isEmpty()) throw ApiException.notFound("Trust entry");
+        if (!e.get(0).equals("DEPOSIT") && !e.get(0).equals("WITHDRAWAL")) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_REVERSIBLE", "Only a deposit or a withdrawal can be reversed; refund an invoice payment on the invoice");
+        }
+        if (jdbc.queryForObject("select count(*) from trust_entries where reverses_id = ?", Integer.class, entryId) > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "ALREADY_REVERSED", "This entry has already been reversed");
+        }
+    }
+
+    Entry applyReversal(UUID entryId, ReverseRequest req, UUID actor) {
+        checkReversible(entryId);
+        var e = jdbc.queryForObject("select client_id, matter_id, signed_amount, method from trust_entries where id = ?",
+                (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4)}, entryId);
+        UUID id = post((UUID) e[0], (UUID) e[1], "REVERSAL", -(long) e[2], (String) e[3], null, "Reversal: " + req.reason().trim(),
+                LocalDate.now(MatterService.FIRM_ZONE), null, entryId, null, actor);
+        return entry(id);
+    }
 }

@@ -23,8 +23,12 @@ public class TaskController {
     public ApiResponse<List<Task>> list(@RequestParam(defaultValue = "mine") String scope,
                                         @RequestParam(required = false) String status,
                                         @RequestParam(required = false) UUID matterId,
-                                        @RequestParam(defaultValue = "false") boolean overdue) {
-        return ApiResponse.ok(service.list(scope, status == null ? null : status.toUpperCase(), matterId, overdue));
+                                        @RequestParam(defaultValue = "false") boolean overdue,
+                                        @RequestParam(required = false) String priority,
+                                        @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dueFrom,
+                                        @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dueTo) {
+        return ApiResponse.ok(service.list(scope, status == null ? null : status.toUpperCase(), matterId, overdue,
+                priority == null || priority.isBlank() ? null : priority.toUpperCase(), dueFrom, dueTo));
     }
 
     @GetMapping("/{id}")

@@ -97,4 +97,22 @@ class TaskApiIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/tasks"), token(user("RECEPTIONIST")))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/tasks")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void filtersByPriorityAndDueDateRange() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        for (String[] x : new String[][] {{"URGENT", "2031-03-05"}, {"LOW", "2031-03-10"}, {"URGENT", "2031-04-20"}, {"URGENT", null}}) {
+            MvcResult r = mvc.perform(as(post("/api/v1/tasks"), t).contentType(MediaType.APPLICATION_JSON).content(json(
+                    "{'title':'T','assigneeId':'%s','priority':'%s','dueDate':%s}".formatted(me.getId(), x[0], x[1] == null ? "null" : "'" + x[1] + "'")))).andReturn();
+            Assertions.assertEquals(201, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        }
+        mvc.perform(as(get("/api/v1/tasks?priority=urgent"), t)).andExpect(jsonPath("$.data.length()").value(3));
+        mvc.perform(as(get("/api/v1/tasks?dueFrom=2031-03-01&dueTo=2031-03-31"), t)).andExpect(jsonPath("$.data.length()").value(2));
+        mvc.perform(as(get("/api/v1/tasks?priority=URGENT&dueFrom=2031-03-01&dueTo=2031-03-31"), t)).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(as(get("/api/v1/tasks?dueFrom=2031-04-01"), t)).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(as(get("/api/v1/tasks?dueTo=2031-03-07"), t)).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(as(get("/api/v1/tasks?dueFrom=2031-05-01&dueTo=2031-04-01"), t)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/tasks?priority=nope"), t)).andExpect(status().isBadRequest());
+    }
 }

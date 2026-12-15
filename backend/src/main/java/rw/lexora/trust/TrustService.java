@@ -190,4 +190,41 @@ public class TrustService {
                 """, (rs, i) -> new Reconciliation(rs.getObject(1, UUID.class), rs.getDate(2).toLocalDate(), rs.getLong(3), rs.getLong(4),
                 rs.getLong(5), rs.getString(6), rs.getString(7), rs.getTimestamp(8).toInstant()));
     }
+
+    // ---- withdrawals (need a second person) -----------------------------------------------------------------
+
+    public Result withdraw(WithdrawalRequest req) {
+        String method = req.method().toUpperCase();
+        if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown method");
+        requireFunds(req.clientId(), req.amount());
+        if (!approvals.required()) return new Result(applyWithdrawal(req, CurrentUser.require().id()), null);
+        Map<String, Object> p = new java.util.LinkedHashMap<>();
+        p.put("clientId", req.clientId().toString());
+        p.put("matterId", req.matterId() == null ? null : req.matterId().toString());
+        p.put("amount", req.amount());
+        p.put("method", method);
+        p.put("reference", req.reference());
+        p.put("entryDate", req.entryDate().toString());
+        p.put("description", req.description().trim());
+        p.put("idempotencyKey", req.idempotencyKey());
+        return new Result(null, approvals.submit("TRUST_WITHDRAWAL", "TRUST_ACCOUNT", req.clientId(), clientName(req.clientId()),
+                "Trust withdrawal of RWF " + req.amount() + " for " + clientName(req.clientId()) + ": " + req.description().trim(), p));
+    }
+
+    Entry applyWithdrawal(WithdrawalRequest req, UUID actor) {
+        UUID id = post(req.clientId(), req.matterId(), "WITHDRAWAL", -req.amount(), req.method().toUpperCase(), req.reference(),
+                req.description(), req.entryDate(), null, null, req.idempotencyKey(), actor);
+        return entry(id);
+    }
+
+    private void requireFunds(UUID clientId, long amount) {
+        long held = jdbc.query("select balance from trust_accounts where client_id = ?", (rs, i) -> rs.getLong(1), clientId)
+                .stream().findFirst().orElse(0L);
+        if (amount > held) throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_TRUST_FUNDS", "Only RWF " + held + " is held for this client");
+    }
+
+    private String clientName(UUID clientId) {
+        return jdbc.query("select " + CLIENT_NAME + " from clients c where c.id = ?", (rs, i) -> rs.getString(1), clientId)
+                .stream().findFirst().orElseThrow(() -> ApiException.notFound("Client"));
+    }
 }

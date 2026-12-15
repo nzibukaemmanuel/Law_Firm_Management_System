@@ -35,10 +35,10 @@ const KINDS: Kind[] = [
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
       @if (report(); as rep) {
         <div class="mt-6">
-          <div class="mb-4 flex gap-1 overflow-x-auto border-b-2 border-navy/10" role="tablist" aria-label="Report tables" (keydown)="onTabKey($event, rep.sections.length)">
+          <div class="mb-4 flex flex-wrap gap-x-1 border-b-2 border-navy/10" role="tablist" aria-label="Report tables" (keydown)="onTabKey($event, rep.sections.length)">
             @for (s of rep.sections; track s.heading; let i = $index) {
               <button type="button" role="tab" [id]="'rt-' + i" [attr.aria-selected]="section() === i" [attr.aria-controls]="'rp-' + i" [attr.tabindex]="section() === i ? 0 : -1"
-                      class="-mb-0.5 whitespace-nowrap border-b-4 px-5 py-3 text-base font-bold transition"
+                      class="-mb-0.5 border-b-4 px-3 py-2.5 text-sm font-bold leading-tight transition sm:px-4"
                       [class]="section() === i ? 'border-gold text-navy' : 'border-transparent text-navy/60 hover:border-navy/20 hover:text-navy'" (click)="section.set(i)">{{ s.heading }}</button>
             }
           </div>

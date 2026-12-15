@@ -19,7 +19,8 @@ import rw.lexora.documents.DocumentDtos.*;
 @RequestMapping("/api/v1")
 public class DocumentController {
     /** Only these types are rendered inline; everything else is forced to download. */
-    private static final Set<String> INLINE_TYPES = Set.of("application/pdf", "image/png", "image/jpeg");
+    private static final Set<String> INLINE_TYPES = Set.of("application/pdf", "image/png", "image/jpeg",
+            "text/plain", "text/csv"); // text is shown by the app as plain text, never as HTML
     private final DocumentService service;
 
     public DocumentController(DocumentService service) {

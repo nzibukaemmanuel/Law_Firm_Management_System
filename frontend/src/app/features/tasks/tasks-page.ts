@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterSummary, TaskDetail, TaskItem, pretty } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { DateRange } from '../../core/ui/date-range';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
@@ -19,7 +20,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
 
 @Component({
   selector: 'lx-tasks',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, DateRange, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -36,8 +37,8 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
         <div><label class="lx-label" for="tf-p">Priority</label>
           <select id="tf-p" class="lx-input w-40" (change)="setPriority($any($event.target).value)">
             <option value="" [selected]="!priority()">All priorities</option>@for (p of priorities; track p) { <option [value]="p" [selected]="priority() === p">{{ pretty(p) }}</option> }</select></div>
-        <div><label class="lx-label" for="tf-f">Due from</label><input id="tf-f" type="date" class="lx-input w-40" [value]="dueFrom()" [max]="dueTo() || null" (change)="setRange('from', $any($event.target).value)" /></div>
-        <div><label class="lx-label" for="tf-t">Due to</label><input id="tf-t" type="date" class="lx-input w-40" [value]="dueTo()" [min]="dueFrom() || null" (change)="setRange('to', $any($event.target).value)" /></div>
+        <div><span class="lx-label" id="tf-dl">Due date</span>
+          <lx-date-range idPrefix="tf" startLabel="Due from" endLabel="Due to" [from]="dueFrom()" [to]="dueTo()" (fromChange)="setRange('from', $event)" (toChange)="setRange('to', $event)" /></div>
         @if (filtered()) { <button type="button" class="lx-btn-ghost" (click)="clearFilters()">Clear filters</button> }
         <label class="ml-auto flex h-10 items-center gap-2 text-sm"><input type="checkbox" [checked]="overdue()" (change)="setOverdue($any($event.target).checked)" /> Overdue only</label>
       </div>

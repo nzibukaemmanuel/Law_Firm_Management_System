@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { LxSelect } from '../../core/ui/lx-select';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
@@ -21,7 +22,7 @@ const BADGE: Record<string, string> = { PENDING: 'lx-badge-warn', APPROVED: 'lx-
 /** Sensitive actions wait here for a second person. Approvers decide; requesters follow or withdraw their own. */
 @Component({
   selector: 'lx-approvals',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Approvals</h1>
@@ -35,6 +36,7 @@ const BADGE: Record<string, string> = { PENDING: 'lx-badge-warn', APPROVED: 'lx-
           <option value="PENDING">Waiting</option><option value="">Everything</option><option value="APPROVED">Approved</option>
           <option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option></select>
       </div>
+      <lx-table-search [paging]="paging" />
       <div class="lx-card mt-3 overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="p-3">Request</th><th class="p-3">Asked by</th><th class="p-3">Status</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>

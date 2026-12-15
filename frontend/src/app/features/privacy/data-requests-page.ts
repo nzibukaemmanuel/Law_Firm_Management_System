@@ -14,7 +14,7 @@ import { RowMenu } from '../../core/ui/row-menu';
   selector: 'lx-data-requests',
   imports: [Pager, RowMenu, DatePipe, RouterLink, ReactiveFormsModule, Modal],
   template: `
-    <section class="mx-auto max-w-5xl">
+    <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Data-subject requests</h1>
       <p class="text-navy/70">Access, correction, erasure, objection and portability requests. Carrying out the decision (for example deleting data) is a separate, supervised step.</p>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }

@@ -15,7 +15,7 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
   selector: 'lx-portal',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
-    <section class="mx-auto max-w-4xl">
+    <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>
       @if (me(); as m) { <p class="text-navy/70">{{ m.clientName }} - client {{ m.clientReference }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }

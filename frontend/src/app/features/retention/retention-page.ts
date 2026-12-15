@@ -20,7 +20,7 @@ const TITLE: Record<Mode, string> = { extend: 'Extend retention', hold: 'Place a
   selector: 'lx-retention',
   imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Retention review</h1>
       <p class="text-navy/70">Documents whose retention period has ended. Nothing is deleted automatically; you decide what happens to each one.</p>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }

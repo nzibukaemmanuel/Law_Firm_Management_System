@@ -17,7 +17,7 @@ import { LxSelect } from '../../core/ui/lx-select';
   selector: 'lx-clients-list',
   imports: [LxSelect, Pager, RowMenu, Modal, ReactiveFormsModule, RouterLink, ClientForm],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Clients</h1>
           <p class="text-navy/70">Individuals and organisations the firm acts for.</p></div>

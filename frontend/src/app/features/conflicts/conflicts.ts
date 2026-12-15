@@ -16,7 +16,7 @@ const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', '
   selector: 'lx-conflicts',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Conflict checks</h1>
           <p class="text-navy/70">Search existing clients and matter parties before taking on new work. The system only flags possible matches; a reviewer decides.</p></div>

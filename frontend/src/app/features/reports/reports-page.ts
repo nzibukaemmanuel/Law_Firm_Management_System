@@ -19,7 +19,7 @@ const KINDS: Kind[] = [
   selector: 'lx-reports',
   imports: [Pager, RowMenu, RouterLink],
   template: `
-    <section class="mx-auto max-w-5xl" aria-labelledby="reports-title">
+    <section class="mx-auto max-w-7xl" aria-labelledby="reports-title">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 id="reports-title" class="font-serif text-2xl font-semibold text-navy sm:text-3xl">Reports</h1>
           <p class="text-sm text-navy/70">Figures are calculated from current records. Exports are recorded in the audit log. <a routerLink="/reports/scheduled" class="font-medium text-slate underline">Scheduled reports</a></p></div>

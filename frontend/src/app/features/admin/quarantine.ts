@@ -22,7 +22,7 @@ interface RescanResult { scanned: number; quarantined: number; failed: number }
   selector: 'lx-quarantine',
   imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-5xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Quarantined files</h1>
           <p class="text-navy/70">Files that failed a virus scan. They cannot be opened by anyone until released. Stored files are re-scanned every hour.</p></div>

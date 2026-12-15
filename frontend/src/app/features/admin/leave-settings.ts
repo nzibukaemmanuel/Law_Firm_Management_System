@@ -15,7 +15,7 @@ interface Holiday { date: string; name: string }
   selector: 'lx-leave-settings',
   imports: [ReactiveFormsModule, DatePipe, Pager, RowMenu, LxSelect],
   template: `
-    <section class="mx-auto max-w-5xl">
+    <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Leave settings</h1>
       <p class="text-navy/70">Set how many working days each kind of leave allows per year, and list the public holidays that are not counted as leave days.</p>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }

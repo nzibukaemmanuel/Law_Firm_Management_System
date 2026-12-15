@@ -16,7 +16,7 @@ const KINDS: Record<string, string> = { operations: 'Operations', finance: 'Fina
   selector: 'lx-scheduled-reports',
   imports: [ReactiveFormsModule, DatePipe, RouterLink],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-7xl">
       <a routerLink="/reports" class="text-sm font-medium text-slate hover:underline">&larr; Reports</a>
       <h1 class="mt-1 font-serif text-3xl font-semibold text-navy">Scheduled reports</h1>
       <p class="text-navy/70">A report is produced at 06:00 on the day you choose and kept here for download. Nothing is emailed. The latest 12 files of each schedule are kept.</p>

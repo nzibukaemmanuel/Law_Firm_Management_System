@@ -23,7 +23,7 @@ const BADGE: Record<string, string> = { PENDING: 'lx-badge-warn', APPROVED: 'lx-
   selector: 'lx-approvals',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-5xl">
+    <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Approvals</h1>
       <p class="text-navy/70">Credit notes, refunds and voided invoices take effect only after a different person approves them.</p>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }

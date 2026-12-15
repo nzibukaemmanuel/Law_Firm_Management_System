@@ -24,7 +24,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
   selector: 'lx-trust',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Trust accounts</h1>
           <p class="text-navy/60">Money the firm holds for clients. This is a record only; amounts are in Rwandan francs.</p></div>

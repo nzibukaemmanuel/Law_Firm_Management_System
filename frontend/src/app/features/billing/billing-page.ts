@@ -118,17 +118,6 @@ const VOID_REASONS = [
         }
         @if (notice()) { <p class="mt-3 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
         @if (formError()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
-        @if (d.canRecordPayment) {
-          <form [formGroup]="payForm" (ngSubmit)="pay(d)" class="mt-4 grid gap-2 border-t border-navy/10 pt-4 sm:grid-cols-4" novalidate>
-            <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
-            <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
-            <div><label class="lx-label" for="py-r">Reference</label><input id="py-r" class="lx-input" formControlName="reference" /></div>
-            <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" /></div>
-            <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
-            <div class="sm:col-span-2"><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
-            <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record payment</button></div>
-          </form>
-        }
         @if (d.canCredit || d.canRefund) {
           <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-navy/10 pt-4">
             @if (d.canCredit) { <button class="lx-btn-ghost" type="button" (click)="adjust.set(adjust() === 'credit' ? null : 'credit')">Issue credit note</button> }
@@ -156,9 +145,31 @@ const VOID_REASONS = [
         }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           @if (d.canIssue) { <button id="iv-issue" class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
+          @if (d.canRecordPayment) { <button id="py-open" class="lx-btn-primary" type="button" (click)="openPay(d)">Record payment</button> }
           @if (d.canVoid) { <button id="vd-open" class="lx-btn-ghost text-danger" type="button" (click)="openVoid()">Void invoice</button> }
         </div>
       </lx-modal>
+    }
+
+    @if (payOpen()) {
+      @if (detail(); as d) {
+        <lx-modal heading="Record payment" (closed)="payOpen.set(false)">
+          <form [formGroup]="payForm" (ngSubmit)="pay(d)" class="grid gap-3 sm:grid-cols-2" novalidate>
+            <p class="text-sm sm:col-span-2"><strong>{{ d.summary.invoiceNumber }}</strong> - {{ d.summary.clientName }}. Balance {{ rwf(d.summary.balance) }}.</p>
+            <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
+            <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
+            <div><label class="lx-label" for="py-r">Reference</label><input id="py-r" class="lx-input" formControlName="reference" /></div>
+            <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" /></div>
+            <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
+            <div><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
+            @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger sm:col-span-2" role="alert">{{ formError() }}</p> }
+            <div class="flex justify-end gap-2 sm:col-span-2">
+              <button class="lx-btn-ghost" type="button" (click)="payOpen.set(false)">Cancel</button>
+              <button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button>
+            </div>
+          </form>
+        </lx-modal>
+      }
     }
 
     @if (voidOpen()) {
@@ -271,6 +282,7 @@ export class BillingPage {
   protected readonly voidReason = signal('');
   protected readonly voidChoice = signal('');
   protected readonly voidOpen = signal(false);
+  protected readonly payOpen = signal(false);
   protected readonly voidGroups = VOID_REASONS;
   protected readonly OTHER = OTHER_REASON;
   protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));
@@ -353,6 +365,7 @@ export class BillingPage {
     };
     const [allowed, selector, why] = can[intent];
     if (!allowed) { this.formError.set(why); return; }
+    if (intent === 'pay') this.openPay(d);
     if (intent === 'void') this.openVoid();
     if (intent === 'credit') this.adjust.set('credit');
     if (intent === 'refund') { this.adjust.set('refund'); this.refundForm.patchValue({ amount: d.refundableAmount ?? 0 }); }
@@ -370,7 +383,7 @@ export class BillingPage {
     });
   }
 
-  private after(d: InvoiceDetail): void { this.notice.set(null); this.busy.set(false); this.detail.set(d); this.formError.set(null); this.load(); this.refreshSummary(); }
+  private after(d: InvoiceDetail): void { this.payOpen.set(false); this.notice.set(null); this.busy.set(false); this.detail.set(d); this.formError.set(null); this.load(); this.refreshSummary(); }
   private refreshSummary(): void {
     if (this.summary()) this.api.get<BillingSummary>('/billing/summary').subscribe((s) => this.summary.set(s));
   }
@@ -387,6 +400,11 @@ export class BillingPage {
   protected issue(d: InvoiceDetail): void {
     this.busy.set(true);
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/issue`).subscribe({ next: (r) => this.after(r), error: (e) => this.fail(e) });
+  }
+  protected openPay(d: InvoiceDetail): void {
+    this.formError.set(null);
+    this.payForm.patchValue({ amount: d.summary.balance });
+    this.payOpen.set(true);
   }
   protected openVoid(): void { this.formError.set(null); this.voidChoice.set(''); this.voidReason.set(''); this.voidOpen.set(true); }
 

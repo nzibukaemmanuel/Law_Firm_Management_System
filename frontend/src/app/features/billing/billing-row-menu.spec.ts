@@ -131,3 +131,22 @@ describe('Void reasons', () => {
     ctl.expectNone((r) => r.url.endsWith('/void'));
   });
 });
+
+describe('Payment dialog', () => {
+  it('opens from the row menu with the balance filled in, including the tax withheld fields, and Cancel closes it', () => {
+    const { f, ctl, el } = setup([inv('ISSUED')]);
+    menuLabels(f, el);
+    (Array.from(el.querySelectorAll('[role=menuitem]')).find((b) => b.textContent?.includes('Record payment')) as HTMLElement).click();
+    const d = { summary: inv('ISSUED'), taxRate: 18, subtotal: 1, taxAmount: 0, items: [], payments: [], canIssue: false, canVoid: false, canRecordPayment: true, canCredit: false, canRefund: false };
+    ctl.expectOne('/api/v1/billing/invoices/i-ISSUED').flush(env(d));
+    f.detectChanges();
+    expect(el.querySelectorAll('dialog').length).toBe(2);
+    expect((el.querySelector('#py-a') as HTMLInputElement).value).toBe('118000');
+    expect(el.querySelector('#py-w')).not.toBeNull();
+    expect(el.querySelector('#py-c')).not.toBeNull();
+    expect(el.querySelector('#py-w')?.closest('dialog')?.textContent).toContain('Record payment');
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Cancel') as HTMLElement).click();
+    f.detectChanges();
+    expect(el.querySelector('#py-a')).toBeNull();
+  });
+});

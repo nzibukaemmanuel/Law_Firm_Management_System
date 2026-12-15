@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import rw.lexora.clients.ClientDtos.*;
@@ -14,9 +15,11 @@ import rw.lexora.common.api.PageResponse;
 @RequestMapping("/api/v1/clients")
 public class ClientController {
     private final ClientService service;
+    private final ClientDeletionService deletion;
 
-    public ClientController(ClientService service) {
+    public ClientController(ClientService service, ClientDeletionService deletion) {
         this.service = service;
+        this.deletion = deletion;
     }
 
     @GetMapping
@@ -60,6 +63,15 @@ public class ClientController {
     @PreAuthorize("hasAuthority('CLIENT_ARCHIVE')")
     public ApiResponse<ClientDetail> archive(@PathVariable UUID id) {
         return ApiResponse.ok(service.archive(id));
+    }
+
+    /** 200 when the client was deleted now; 202 when the deletion waits for a second person to approve it. */
+    @PostMapping("/{id}/delete")
+    @PreAuthorize("hasAuthority('CLIENT_DELETE')")
+    public ResponseEntity<ApiResponse<ClientDeletionService.Outcome>> delete(@PathVariable UUID id,
+            @Valid @RequestBody ClientDeletionService.DeleteRequest req) {
+        var outcome = deletion.request(id, req.reason());
+        return ResponseEntity.status(outcome.deleted() ? HttpStatus.OK : HttpStatus.ACCEPTED).body(ApiResponse.ok(outcome));
     }
 
     @PostMapping("/{id}/restore")

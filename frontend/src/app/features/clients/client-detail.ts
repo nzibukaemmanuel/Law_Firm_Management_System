@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ClientDetail, HistoryEntry, pretty, STATUS_BADGE } from '../../core/legal-models';
@@ -8,10 +8,11 @@ import { Modal } from '../../core/ui/modal';
 import { ClientForm } from './client-form';
 import { ClientComms } from './client-comms';
 import { ClientPrivacy } from './client-privacy';
+import { ClientDeleteDialog, DeleteOutcome } from './client-delete-dialog';
 
 @Component({
   selector: 'lx-client-detail',
-  imports: [RouterLink, DatePipe, ClientForm, Modal, ClientComms, ClientPrivacy],
+  imports: [RouterLink, DatePipe, ClientForm, Modal, ClientComms, ClientPrivacy, ClientDeleteDialog],
   template: `
     <section class="mx-auto max-w-5xl">
       <a routerLink="/clients" class="text-sm text-navy/70 hover:text-navy">&larr; All clients</a>
@@ -29,6 +30,7 @@ import { ClientPrivacy } from './client-privacy';
             @if (canWrite() && c.status !== 'ARCHIVED') { <button class="lx-btn-ghost" type="button" (click)="editing.set(true)">Edit</button> }
             @if (canArchive()) {
               @if (c.status === 'ARCHIVED') { <button class="lx-btn-ghost" type="button" (click)="restore()">Restore</button> }
+              @if (c.status === 'ARCHIVED' && canDelete()) { <button class="lx-btn-ghost text-danger" type="button" (click)="deleting.set(true)">Delete permanently</button> }
               @else { <button class="lx-btn-ghost" type="button" (click)="confirmArchive.set(true)">Archive</button> }
             }
           </div>
@@ -79,6 +81,9 @@ import { ClientPrivacy } from './client-privacy';
         <lx-client-privacy [clientId]="c.id" />
 
         @if (editing()) { <lx-client-form [client]="c" (closed)="editing.set(false)" (saved)="onSaved($event)" /> }
+        @if (deleting()) {
+          <lx-client-delete-dialog [client]="c" (closed)="deleting.set(false)" (done)="onDeleted($event)" />
+        }
         @if (confirmArchive()) {
           <lx-modal heading="Archive this client?" (closed)="confirmArchive.set(false)">
             <p class="text-sm">{{ c.displayName }} will be hidden from the default list. Archiving is refused while the client has open matters.</p>
@@ -94,6 +99,7 @@ export class ClientDetailPage {
   readonly id = input.required<string>();
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   protected readonly pretty = pretty;
   protected readonly client = signal<ClientDetail | null>(null);
   protected readonly history = signal<HistoryEntry[]>([]);
@@ -101,6 +107,8 @@ export class ClientDetailPage {
   protected readonly notice = signal<string | null>(null);
   protected readonly editing = signal(false);
   protected readonly confirmArchive = signal(false);
+  protected readonly deleting = signal(false);
+  protected readonly canDelete = computed(() => this.auth.hasAny(['CLIENT_DELETE']));
   protected readonly canWrite = computed(() => this.auth.hasAny(['CLIENT_WRITE']));
   protected readonly canArchive = computed(() => this.auth.hasAny(['CLIENT_ARCHIVE']));
 
@@ -121,6 +129,12 @@ export class ClientDetailPage {
     this.api.post<ClientDetail>(`/clients/${this.id()}/archive`).subscribe({
       next: () => { this.notice.set('Client archived.'); this.error.set(null); this.load(); }, error: (e) => this.error.set(errorMessage(e)),
     });
+  }
+
+  protected onDeleted(o: DeleteOutcome): void {
+    this.deleting.set(false);
+    if (o === 'DELETED') { this.router.navigate(['/clients']); return; }
+    this.notice.set('Deletion sent for approval. The client stays archived until it is approved.');
   }
 
   protected restore(): void {

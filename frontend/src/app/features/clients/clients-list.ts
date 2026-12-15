@@ -12,10 +12,11 @@ import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { ClientForm } from './client-form';
 import { LxSelect } from '../../core/ui/lx-select';
+import { ClientDeleteDialog, DeleteOutcome } from './client-delete-dialog';
 
 @Component({
   selector: 'lx-clients-list',
-  imports: [LxSelect, Pager, RowMenu, Modal, ReactiveFormsModule, RouterLink, ClientForm],
+  imports: [LxSelect, Pager, RowMenu, Modal, ReactiveFormsModule, RouterLink, ClientForm, ClientDeleteDialog],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -38,6 +39,7 @@ import { LxSelect } from '../../core/ui/lx-select';
         </select>
       </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
+      @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
@@ -74,6 +76,10 @@ import { LxSelect } from '../../core/ui/lx-select';
       </lx-modal>
     }
 
+    @if (toDelete(); as c) {
+      <lx-client-delete-dialog [client]="c" (closed)="toDelete.set(null)" (done)="deleted($event)" />
+    }
+
     @if (creating()) {
       <lx-client-form (closed)="creating.set(false)" (saved)="onSaved($event.id)" />
     }
@@ -102,17 +108,28 @@ export class ClientsList {
   }
 
   protected readonly toArchive = signal<ClientSummary | null>(null);
+  protected readonly notice = signal<string | null>(null);
+  protected readonly toDelete = signal<ClientSummary | null>(null);
   protected readonly canArchive = computed(() => this.auth.hasAny(['CLIENT_ARCHIVE']));
+  protected readonly canDelete = computed(() => this.auth.hasAny(['CLIENT_DELETE']));
 
   protected actionsFor(c: ClientSummary): RowAction[] {
     const list: RowAction[] = [{ id: 'view', label: 'View details', icon: 'eye', link: ['/clients', c.id] }];
     if (this.canArchive()) list.push(c.status === 'ARCHIVED' ? { id: 'restore', label: 'Restore client', icon: 'refresh' } : { id: 'archive', label: 'Archive client', icon: 'archive', danger: true });
+    if (this.canDelete() && c.status === 'ARCHIVED') list.push({ id: 'delete', label: 'Delete permanently', icon: 'trash', danger: true });
     return list;
   }
 
   protected onAction(c: ClientSummary, id: string): void {
     if (id === 'archive') this.toArchive.set(c);
     if (id === 'restore') this.post(`/clients/${c.id}/restore`);
+    if (id === 'delete') this.toDelete.set(c);
+  }
+
+  protected deleted(o: DeleteOutcome): void {
+    this.toDelete.set(null);
+    this.notice.set(o === 'DELETED' ? 'Client deleted.' : 'Deletion sent for approval.');
+    this.load();
   }
 
   protected archive(c: ClientSummary): void { this.toArchive.set(null); this.post(`/clients/${c.id}/archive`); }

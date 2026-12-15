@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import rw.lexora.common.api.ApiResponse;
@@ -14,9 +15,11 @@ import rw.lexora.portal.PortalDtos.*;
 @RequestMapping("/api/v1/clients/{clientId}")
 public class ClientCommsController {
     private final ClientCommsService service;
+    private final PortalLoginErasureService erasure;
 
-    public ClientCommsController(ClientCommsService service) {
+    public ClientCommsController(ClientCommsService service, PortalLoginErasureService erasure) {
         this.service = service;
+        this.erasure = erasure;
     }
 
     @GetMapping("/portal-users")
@@ -43,6 +46,14 @@ public class ClientCommsController {
                                     @RequestParam(defaultValue = "false") boolean permanent) {
         if (permanent) service.remove(clientId, userId); else service.revoke(clientId, userId);
         return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/portal-users/{userId}/erase")
+    @PreAuthorize("hasAuthority('PORTAL_ERASE')")
+    public ResponseEntity<ApiResponse<PortalLoginErasureService.Outcome>> erase(@PathVariable UUID clientId, @PathVariable UUID userId,
+            @Valid @RequestBody PortalLoginErasureService.EraseRequest req) {
+        PortalLoginErasureService.Outcome o = erasure.request(clientId, userId, req.reason());
+        return ResponseEntity.status(o.erased() ? HttpStatus.OK : HttpStatus.ACCEPTED).body(ApiResponse.ok(o));
     }
 
     @GetMapping("/messages")

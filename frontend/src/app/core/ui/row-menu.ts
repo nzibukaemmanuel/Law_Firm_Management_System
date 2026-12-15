@@ -15,7 +15,7 @@ export interface RowAction {
 }
 
 const MENU_WIDTH = 208;
-const ITEM_HEIGHT = 40;
+const ITEM_HEIGHT = 44;
 
 /**
  * "Kebab" actions menu for a table row. The popup is `position: fixed` so the table's horizontal scroll area can't clip it.
@@ -31,19 +31,26 @@ const ITEM_HEIGHT = 40;
       <lx-icon [name]="icon()" />
     </button>
     @if (open()) {
-      <div #menu role="menu" [attr.aria-label]="label()" class="fixed z-50 rounded-lg bg-white py-1 text-sm shadow-lg ring-1 ring-navy/10"
+      <div #menu role="menu" [attr.aria-label]="label()" class="lx-popup fixed"
            [style.top.px]="pos().top" [style.left.px]="pos().left" [style.width.px]="width()" (keydown)="onKey($event)">
+        @if (header(); as h) {
+          <div class="flex items-center gap-3 px-4 pb-3 pt-2" role="presentation">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-navy/10 text-sm font-bold text-navy" aria-hidden="true">{{ initials(h.name) }}</span>
+            <span class="min-w-0"><span class="block truncate font-semibold text-navy">{{ h.name }}</span>
+              @if (h.detail) { <span class="block truncate text-xs text-navy/60">{{ h.detail }}</span> }</span>
+          </div>
+          <hr class="border-navy/10" role="separator" />
+        }
         @for (a of actions(); track a.id) {
-          @if (a.separator) { <hr class="my-1 border-navy/10" role="separator" /> }
+          @if (a.separator) { <hr class="my-1.5 border-navy/10" role="separator" /> }
           @if (a.link) {
             <a role="menuitem" tabindex="-1" [routerLink]="a.link" (click)="close()"
-               class="flex items-center gap-2 px-3 py-2 text-navy hover:bg-soft focus-visible:bg-soft focus-visible:outline-none">
-              @if (a.icon) { <lx-icon [name]="a.icon" [size]="16" /> }{{ a.label }}</a>
+               class="lx-popup-item">
+              @if (a.icon) { <lx-icon [name]="a.icon" [size]="20" /> }{{ a.label }}</a>
           } @else {
             <button role="menuitem" type="button" tabindex="-1" [disabled]="a.disabled" (click)="pick(a)"
-                    class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-soft focus-visible:bg-soft focus-visible:outline-none disabled:opacity-50"
-                    [class]="a.danger ? 'text-danger' : 'text-navy'">
-              @if (a.icon) { <lx-icon [name]="a.icon" [size]="16" /> }{{ a.label }}</button>
+                    class="lx-popup-item" [class.!text-danger]="a.danger">
+              @if (a.icon) { <lx-icon [name]="a.icon" [size]="20" /> }{{ a.label }}</button>
           }
         }
       </div>
@@ -57,6 +64,8 @@ export class RowMenu {
   readonly selected = output<string>();
   /** Trigger icon (kebab by default) and the menu width in px. */
   readonly icon = input<IconName>('more');
+  /** Optional account-style heading: avatar initials, a name and a smaller line under it. */
+  readonly header = input<{ name: string; detail?: string } | null>(null);
   readonly width = input(MENU_WIDTH);
   readonly triggerClass = input('rounded-lg p-2 text-navy/70 transition hover:bg-navy/5 hover:text-navy focus-visible:outline-2 focus-visible:outline-gold');
   protected readonly open = signal(false);
@@ -65,6 +74,10 @@ export class RowMenu {
   private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly count = computed(() => this.actions().length);
+
+  protected initials(name: string): string {
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+  }
 
   protected toggle(event: Event): void {
     event.stopPropagation(); // rows can be clickable; the menu must not trigger the row
@@ -113,7 +126,7 @@ export class RowMenu {
   private show(): void {
     const r = this.trigger().nativeElement.getBoundingClientRect();
     const width = this.width();
-    const height = this.count() * ITEM_HEIGHT + 8;
+    const height = this.count() * ITEM_HEIGHT + 8 + (this.header() ? 64 : 0);
     const below = window.innerHeight - r.bottom;
     const top = below < height + 8 && r.top > height ? r.top - height - 4 : r.bottom + 4;
     const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));

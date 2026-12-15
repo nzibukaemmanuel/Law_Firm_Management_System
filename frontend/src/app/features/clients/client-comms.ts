@@ -5,11 +5,12 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { CHANNELS, CommunicationItem, MessageItem, PortalUserItem, pretty } from '../../core/legal-models';
+import { LxSelect } from '../../core/ui/lx-select';
 
 /** Staff view of a client's portal access, secure messages and communication log. */
 @Component({
   selector: 'lx-client-comms',
-  imports: [RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [LxSelect, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 

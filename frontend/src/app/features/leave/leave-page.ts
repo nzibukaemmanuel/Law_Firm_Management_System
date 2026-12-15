@@ -7,6 +7,7 @@ import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
+import { LxSelect } from '../../core/ui/lx-select';
 
 interface Balance { code: string; name: string; entitlement: number | null; used: number; pending: number; remaining: number | null }
 interface LeaveType { code: string; name: string; active: boolean }
@@ -17,7 +18,7 @@ interface LeaveRequest {
 
 @Component({
   selector: 'lx-leave',
-  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">

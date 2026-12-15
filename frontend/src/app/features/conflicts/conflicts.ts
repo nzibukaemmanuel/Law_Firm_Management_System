@@ -8,12 +8,13 @@ import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
+import { LxSelect } from '../../core/ui/lx-select';
 
 const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', 'OTHER'];
 
 @Component({
   selector: 'lx-conflicts',
-  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">

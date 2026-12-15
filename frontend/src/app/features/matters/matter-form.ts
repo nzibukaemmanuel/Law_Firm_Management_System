@@ -5,10 +5,11 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Category, ClientSummary, ConflictSummary, Department, LawyerOption, MatterDetail, pretty } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
+import { LxSelect } from '../../core/ui/lx-select';
 
 @Component({
   selector: 'lx-matter-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [LxSelect, ReactiveFormsModule, RouterLink],
   template: `
     <section class="mx-auto max-w-3xl">
       <a routerLink="/matters" class="text-sm text-navy/60 hover:text-navy">&larr; All matters</a>

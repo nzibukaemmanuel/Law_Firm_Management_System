@@ -6,13 +6,14 @@ import { ClientPaging } from '../../core/ui/client-paging';
 import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
+import { LxSelect } from '../../core/ui/lx-select';
 
 type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 @Component({
   selector: 'lx-portal',
-  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-4xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>

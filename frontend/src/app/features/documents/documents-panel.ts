@@ -9,6 +9,7 @@ import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
+import { LxSelect } from '../../core/ui/lx-select';
 
 const LEVELS = ['GENERAL', 'INTERNAL', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL'];
 const MAX = 25 * 1024 * 1024;
@@ -16,7 +17,7 @@ const MAX = 25 * 1024 * 1024;
 /** Document list for one matter (or the whole firm when no matterId is given), with upload and version management. */
 @Component({
   selector: 'lx-documents-panel',
-  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <input class="lx-input max-w-xs" type="search" placeholder="Search documents" aria-label="Search documents" (input)="search($event)" />

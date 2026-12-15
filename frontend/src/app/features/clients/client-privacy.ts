@@ -4,11 +4,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { CONSENT_METHODS, CONSENT_PURPOSES, ConsentView, DataRequestItem, REQUEST_TYPES, pretty } from '../../core/legal-models';
+import { LxSelect } from '../../core/ui/lx-select';
 
 /** Consent position, consent history and data-subject requests for one client. */
 @Component({
   selector: 'lx-client-privacy',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [LxSelect, ReactiveFormsModule, DatePipe],
   template: `
     <div class="lx-card mt-4">
       <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">Consent and privacy</h2>

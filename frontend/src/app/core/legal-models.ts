@@ -156,3 +156,10 @@ export interface RetentionDisposal {
   id: string; title: string; matterReference?: string; clientName?: string; category?: string; versions: number; retentionUntil: string;
   reason: string; requestedBy: string; approvedBy?: string; disposedAt: string;
 }
+
+export interface ReportSchedule {
+  id: string; name: string; kind: 'operations' | 'finance' | 'staff'; format: 'xlsx' | 'pdf' | 'csv'; frequency: 'WEEKLY' | 'MONTHLY';
+  dayOfWeek: number | null; dayOfMonth: number | null; active: boolean; nextRunAt: string; lastRunAt: string | null; lastError: string | null;
+  createdBy: string; canManage: boolean;
+}
+export interface GeneratedReport { id: string; scheduleId: string; scheduleName: string; kind: string; format: string; filename: string; sizeBytes: number; generatedAt: string; }

@@ -31,6 +31,8 @@ describe('BillingPage', () => {
     (f.nativeElement.querySelector('tbody tr') as HTMLElement).click();
     ctl.expectOne('/api/v1/billing/invoices/i1').flush(env(detail));
     f.detectChanges();
+    (f.nativeElement.querySelector('#py-open') as HTMLElement).click();
+    f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     const set = (id: string, v: string) => { const i = el.querySelector(id) as HTMLInputElement; i.value = v; i.dispatchEvent(new Event('input')); };
 
@@ -70,6 +72,8 @@ describe('BillingPage', () => {
     f.detectChanges();
     (f.nativeElement.querySelector('tbody tr') as HTMLElement).click();
     ctl.expectOne('/api/v1/billing/invoices/i1').flush(env(detail));
+    f.detectChanges();
+    (f.nativeElement.querySelector('#py-open') as HTMLElement).click();
     f.detectChanges();
 
     const submit = () => (f.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));

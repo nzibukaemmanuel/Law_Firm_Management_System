@@ -145,3 +145,14 @@ export interface TrustReconciliation { id: string; periodEnd: string; bankBalanc
 export interface TrustSummary { totalHeld: number; clientsWithFunds: number; lastReconciliation?: TrustReconciliation }
 /** A trust action either was recorded (entry) or now waits for a second person (approval). */
 export interface TrustResult { entry?: TrustEntry; approval?: { id: string; summary: string } }
+
+/** Retention review: documents past their retention date. Nothing is ever deleted automatically. */
+export interface RetentionItem {
+  id: string; title: string; matterReference?: string; clientName?: string; category?: string; policy?: string; retentionUntil?: string;
+  daysOverdue: number; legalHold: boolean; legalHoldReason?: string; confidentiality: string; versions: number; totalBytes: number; disposalPending: boolean;
+}
+export interface RetentionSummary { pastRetention: number; comingUp: number; onHold: number; disposed: number }
+export interface RetentionDisposal {
+  id: string; title: string; matterReference?: string; clientName?: string; category?: string; versions: number; retentionUntil: string;
+  reason: string; requestedBy: string; approvedBy?: string; disposedAt: string;
+}

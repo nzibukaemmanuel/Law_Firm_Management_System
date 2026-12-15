@@ -49,8 +49,15 @@ const DESKTOP = '(min-width: 1024px)';
   imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, Icon, RowMenu],
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
-    <a href="#main-content" class="sr-only z-50 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-       (click)="skipToMain($event)">Skip to main content</a>
+    <!-- Skip links: hidden until the first one is reached with Tab, then they show together as one bar. -->
+    <div role="group" aria-label="Skip links" (focusin)="scanPage()"
+         class="sr-only z-50 focus-within:not-sr-only focus-within:fixed focus-within:left-4 focus-within:top-4 focus-within:flex focus-within:flex-wrap focus-within:gap-2 focus-within:rounded-xl focus-within:bg-white focus-within:p-2 focus-within:shadow-lg">
+      <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'main')">Skip to main content</a>
+      @if (!drawerHidden()) { <a href="#main-nav" [class]="skipClass" (click)="skipTo($event, 'nav')">Skip to navigation</a> }
+      @if (page().search) { <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'search')">Skip to search</a> }
+      @if (page().table) { <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'table')">Skip to table</a> }
+      <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'account')">Skip to account and settings</a>
+    </div>
 
     <div class="min-h-screen transition-[grid-template-columns] duration-200 lg:grid motion-reduce:transition-none"
          [class]="rail() ? 'lg:grid-cols-[4.5rem_1fr]' : 'lg:grid-cols-[16rem_1fr]'">
@@ -72,7 +79,7 @@ const DESKTOP = '(min-width: 1024px)';
           </button>
         </div>
 
-        <nav class="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main">
+        <nav id="main-nav" class="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main">
           @for (g of groups(); track g.name; let first = $first) {
             @if (rail()) {
               @if (!first) { <hr class="mx-2 my-3 border-white/10" /> }
@@ -133,6 +140,10 @@ export class Shell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly skipClass = 'rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy focus:outline-none focus:ring-2 focus:ring-navy';
+  /** Which page-specific skip links make sense here: only offered when the page has a search box or a table. */
+  protected readonly page = signal({ search: false, table: false });
   protected readonly user = this.auth.user;
   protected readonly menuOpen = signal(false);
   protected readonly collapsed = signal(readCollapsed());
@@ -176,6 +187,9 @@ export class Shell {
     // After navigating, move focus to the page so keyboard and screen-reader users start at the new content.
     const nav = this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe(() => {
       this.main()?.nativeElement.focus({ preventScroll: true });
+      // the new page is drawn just after navigation, and its data a little later: look twice
+      setTimeout(() => this.scanPage(), 0);
+      setTimeout(() => this.scanPage(), 600);
     });
     inject(DestroyRef).onDestroy(() => { media?.removeEventListener('change', onChange); nav.unsubscribe(); });
   }
@@ -186,9 +200,34 @@ export class Shell {
     try { localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0'); } catch { /* storage unavailable: keep it for this visit only */ }
   }
 
-  protected skipToMain(event: Event): void {
-    event.preventDefault(); // a plain #fragment link would fight the router's <base href>
-    this.main()?.nativeElement.focus();
+  /** Looks at the current page for things worth a skip link. Also runs when the skip links get focus. */
+  protected scanPage(): void {
+    const host = this.host.nativeElement;
+    const next = { search: !!host.querySelector('main lx-table-search input'), table: !!host.querySelector('main table') };
+    const now = this.page();
+    if (next.search !== now.search || next.table !== now.table) this.page.set(next);
+  }
+
+  /** Moves focus to the chosen part of the page. (A plain #fragment link would fight the router's <base href>.) */
+  protected skipTo(event: Event, where: 'main' | 'nav' | 'search' | 'table' | 'account'): void {
+    event.preventDefault();
+    const host = this.host.nativeElement;
+    let target: HTMLElement | null | undefined;
+    switch (where) {
+      case 'main': target = this.main()?.nativeElement; break;
+      case 'nav': target = host.querySelector<HTMLElement>('#main-nav a'); break;
+      case 'search': target = host.querySelector<HTMLElement>('main lx-table-search input'); break;
+      case 'table':
+        // the first thing in the table that can be used, so Tab carries on from there; otherwise the table itself
+        target = host.querySelector<HTMLElement>('main table :is(a[href], button, input, select, [tabindex="0"])');
+        if (!target) {
+          target = host.querySelector<HTMLElement>('main table');
+          target?.setAttribute('tabindex', '-1');
+        }
+        break;
+      case 'account': target = host.querySelector<HTMLElement>('header button[aria-label="Settings"]'); break;
+    }
+    (target ?? this.main()?.nativeElement)?.focus();
   }
 
   protected signOut(): void {

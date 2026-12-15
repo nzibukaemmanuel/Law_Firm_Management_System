@@ -12,7 +12,7 @@ import { LxSelect } from '../../core/ui/lx-select';
   imports: [LxSelect, ReactiveFormsModule, RouterLink],
   template: `
     <section class="mx-auto max-w-3xl">
-      <a routerLink="/matters" class="text-sm text-navy/60 hover:text-navy">&larr; All matters</a>
+      <a routerLink="/matters" class="text-sm text-navy/70 hover:text-navy">&larr; All matters</a>
       <h1 class="mt-3 font-serif text-3xl font-semibold text-navy">New matter</h1>
       <form [formGroup]="form" (ngSubmit)="save()" class="lx-card mt-6 space-y-4" novalidate>
         <div><label class="lx-label" for="mf-title">Title</label><input id="mf-title" class="lx-input" formControlName="title" /></div>
@@ -48,17 +48,17 @@ import { LxSelect } from '../../core/ui/lx-select';
               @for (l of lawyers(); track l.id) { <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="supporting().has(l.id)" (change)="toggle(l.id)" />{{ l.fullName }}</label> }
             </div>
           </fieldset>
-        } @else { <p class="text-sm text-navy/60">You will be the lead lawyer. A partner can add other lawyers afterwards.</p> }
+        } @else { <p class="text-sm text-navy/70">You will be the lead lawyer. A partner can add other lawyers afterwards.</p> }
 
         <div>
           <label class="lx-label" for="mf-cc">Conflict check (required)</label>
           <select id="mf-cc" class="lx-input" formControlName="conflictCheckId"><option value="">None</option>
             @for (c of cleared(); track c.id) { <option [value]="c.id">{{ c.reference }} - {{ c.purpose || pretty(c.decision || c.status) }}</option> }</select>
-          <p class="mt-1 text-xs text-navy/60">Only checks with no matches, or cleared by a reviewer, can be linked.</p>
+          <p class="mt-1 text-xs text-navy/70">Only checks with no matches, or cleared by a reviewer, can be linked.</p>
           @if (canOverride() && !form.controls.conflictCheckId.value) {
             <label class="lx-label mt-3" for="mf-ov">Open without a check - reason</label>
             <textarea id="mf-ov" class="lx-input" rows="2" formControlName="conflictOverrideReason"></textarea>
-            <p class="mt-1 text-xs text-navy/60">Recorded on the matter and in the audit log.</p>
+            <p class="mt-1 text-xs text-navy/70">Recorded on the matter and in the audit log.</p>
           }
         </div>
 

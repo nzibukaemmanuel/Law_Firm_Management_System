@@ -28,7 +28,7 @@ let nextId = 0;
           <button type="button" class="rounded-lg p-2 hover:bg-navy/5 disabled:opacity-40" aria-label="Previous page" [disabled]="page() === 0" (click)="pageChange.emit(page() - 1)">
             <lx-icon name="chevron-left" [size]="18" /></button>
           @for (p of pages(); track $index) {
-            @if (p < 0) { <span class="px-1 text-navy/50" aria-hidden="true">…</span> }
+            @if (p < 0) { <span class="px-1 text-navy/70" aria-hidden="true">…</span> }
             @else {
               <button type="button" class="min-w-9 rounded-lg px-2 py-1.5 text-sm" [class]="p === page() ? 'bg-navy font-semibold text-white' : 'hover:bg-navy/5'"
                       [attr.aria-current]="p === page() ? 'page' : null" [attr.aria-label]="'Page ' + (p + 1)" (click)="pageChange.emit(p)">{{ p + 1 }}</button>

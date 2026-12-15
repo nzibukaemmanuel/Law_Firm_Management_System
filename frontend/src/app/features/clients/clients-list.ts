@@ -20,7 +20,7 @@ import { LxSelect } from '../../core/ui/lx-select';
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Clients</h1>
-          <p class="text-navy/60">Individuals and organisations the firm acts for.</p></div>
+          <p class="text-navy/70">Individuals and organisations the firm acts for.</p></div>
         <div class="flex gap-2">
           @if (canImport()) { <a class="lx-btn-ghost" routerLink="/clients/import">Import from Excel</a> }
           @if (canWrite()) { <button class="lx-btn-primary" type="button" (click)="creating.set(true)">New client</button> }
@@ -41,7 +41,7 @@ import { LxSelect } from '../../core/ui/lx-select';
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
-          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
             <tr><th class="px-4 py-3">Client</th><th class="px-4 py-3">Type</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Contact</th><th class="px-4 py-3">City</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
@@ -51,14 +51,14 @@ import { LxSelect } from '../../core/ui/lx-select';
               @for (c of data()?.items; track c.id) {
                 <tr class="border-b border-navy/5 last:border-0 hover:bg-soft/60">
                   <td class="px-4 py-3"><a [routerLink]="['/clients', c.id]" class="font-medium text-navy hover:text-gold-dark">{{ c.displayName }}</a>
-                    <p class="text-xs text-navy/60">{{ c.reference }}</p></td>
+                    <p class="text-xs text-navy/70">{{ c.reference }}</p></td>
                   <td class="px-4 py-3">{{ pretty(c.type) }}</td>
                   <td class="px-4 py-3"><span [class]="badge(c.status)">{{ pretty(c.status) }}</span></td>
                   <td class="px-4 py-3 text-navy/70">{{ c.email || c.phone || '-' }}</td>
                   <td class="px-4 py-3 text-navy/70">{{ c.city || '-' }}</td>
                   <td class="lx-actions"><lx-row-menu [actions]="actionsFor(c)" [label]="'Actions for ' + c.displayName" (selected)="onAction(c, $event)" /></td>
                 </tr>
-              } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No clients match your search.</td></tr> }
+              } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/70">No clients match your search.</td></tr> }
             }
           </tbody>
         </table>

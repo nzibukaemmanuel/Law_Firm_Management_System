@@ -12,7 +12,7 @@ import { LxSelect } from '../../core/ui/lx-select';
   imports: [LxSelect, ReactiveFormsModule, DatePipe],
   template: `
     <div class="lx-card mt-4">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">Consent and privacy</h2>
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Consent and privacy</h2>
       @if (error()) { <p class="mt-2 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
       <ul class="mt-3 divide-y divide-navy/5 text-sm">
         @for (c of view()?.current ?? []; track c.purpose) {
@@ -32,10 +32,10 @@ import { LxSelect } from '../../core/ui/lx-select';
         <details class="mt-3 text-sm"><summary class="cursor-pointer text-navy/70">History ({{ view()!.history.length }})</summary>
           <ul class="mt-2 space-y-1">@for (h of view()!.history; track h.id) { <li>{{ h.recordedAt | date: 'medium' }} - {{ pretty(h.purpose) }} {{ h.granted ? 'granted' : 'withdrawn' }} ({{ pretty(h.method) }}) by {{ h.recordedBy }}</li> }</ul></details>
       }
-      <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-navy/60">Data-subject requests</h3>
+      <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-navy/70">Data-subject requests</h3>
       <ul class="mt-2 divide-y divide-navy/5 text-sm">
-        @for (r of requests(); track r.id) { <li class="py-2">{{ pretty(r.requestType) }} - <span class="text-navy/60">due {{ r.dueDate | date: 'mediumDate' }}</span> - {{ pretty(r.status) }}<span class="block text-navy/70">{{ r.details }}</span></li>
-        } @empty { <li class="py-2 text-navy/60">None.</li> }
+        @for (r of requests(); track r.id) { <li class="py-2">{{ pretty(r.requestType) }} - <span class="text-navy/70">due {{ r.dueDate | date: 'mediumDate' }}</span> - {{ pretty(r.status) }}<span class="block text-navy/70">{{ r.details }}</span></li>
+        } @empty { <li class="py-2 text-navy/70">None.</li> }
       </ul>
       @if (canWrite()) {
         <form [formGroup]="requestForm" (ngSubmit)="open()" class="mt-3 grid gap-2 sm:grid-cols-[9rem_1fr_auto]" novalidate>

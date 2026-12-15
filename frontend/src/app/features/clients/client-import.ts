@@ -10,9 +10,9 @@ import { Pager } from '../../core/ui/pager';
   imports: [RouterLink, Pager],
   template: `
     <section class="mx-auto max-w-4xl">
-      <a routerLink="/clients" class="text-sm text-navy/60 hover:text-navy">&larr; All clients</a>
+      <a routerLink="/clients" class="text-sm text-navy/70 hover:text-navy">&larr; All clients</a>
       <h1 class="mt-3 font-serif text-3xl font-semibold text-navy">Import clients from Excel</h1>
-      <p class="text-navy/60">Always check the report first. Existing clients are never overwritten; suspected duplicates are skipped.</p>
+      <p class="text-navy/70">Always check the report first. Existing clients are never overwritten; suspected duplicates are skipped.</p>
 
       <ol class="lx-card mt-6 space-y-4 text-sm">
         <li><span class="font-semibold">1.</span> Download the template and fill it in (up to 1,000 rows).
@@ -23,7 +23,7 @@ import { Pager } from '../../core/ui/pager';
           <span class="mt-2 flex gap-2">
             <button class="lx-btn-ghost" type="button" [disabled]="!file() || busy()" (click)="run(true)">Check file (no changes)</button>
             <button class="lx-btn-primary" type="button" [disabled]="!canImport() || busy()" (click)="run(false)">Import</button></span>
-          @if (file() && !checked()) { <span class="mt-1 block text-xs text-navy/60">Run the check first; Import unlocks after a check with no row errors blocking it.</span> }</li>
+          @if (file() && !checked()) { <span class="mt-1 block text-xs text-navy/70">Run the check first; Import unlocks after a check with no row errors blocking it.</span> }</li>
       </ol>
 
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }

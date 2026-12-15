@@ -5,11 +5,11 @@
   --color-navy: #142C43;
   --color-slate-brand: #244C65;
   --color-gold: #C3A36A;
-  --color-gold-dark: #8F7338;   /* gold text on white, AA contrast */
+  --color-gold-dark: #7A6230;   /* gold text on white or soft grey, AA contrast (5.3:1 on #F5F6F8) */
   --color-soft: #F5F6F8;
   --color-success: #1F7A4D;
   --color-danger: #B42318;
-  --color-warning: #9A6700;
+  --color-warning: #8A5B00;
   --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
 }
@@ -32,7 +32,7 @@
 @utility lx-btn-accent { @apply lx-btn bg-gold text-navy hover:brightness-95; }
 @utility lx-btn-ghost { @apply lx-btn bg-transparent text-navy ring-1 ring-navy/15 hover:bg-soft; }
 @utility lx-input {
-  @apply block w-full rounded-lg border border-navy/20 bg-white px-3 py-2 text-sm text-navy placeholder:text-navy/40 focus:border-gold focus:outline-none;
+  @apply block w-full rounded-lg border border-navy/20 bg-white px-3 py-2 text-sm text-navy placeholder:text-navy/70 focus:border-gold focus:outline-none;
   /* Drop-downs: our own chevron, a gold focus ring and readable, roomy options. */
   &:is(select) {
     @apply cursor-pointer appearance-none bg-no-repeat pr-9 transition hover:border-navy/40 focus:ring-2 focus:ring-gold/40;

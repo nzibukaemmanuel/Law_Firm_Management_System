@@ -6,17 +6,17 @@ import { AuthService } from '../../core/auth/auth.service';
   template: `
     <section class="mx-auto max-w-4xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome, {{ firstName() }}</h1>
-      <p class="mt-1 text-navy/60">Your workspace and access at a glance.</p>
+      <p class="mt-1 text-navy/70">Your workspace and access at a glance.</p>
 
       <div class="mt-8 grid gap-4 sm:grid-cols-2">
         <div class="lx-card">
-          <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">Your roles</h2>
+          <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Your roles</h2>
           <p class="mt-3 flex flex-wrap gap-2">
             @for (r of user()?.roles; track r) { <span class="lx-badge-neutral">{{ pretty(r) }}</span> }
           </p>
         </div>
         <div class="lx-card">
-          <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">Account security</h2>
+          <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Account security</h2>
           <p class="mt-3 text-sm">
             Multi-factor authentication:
             @if (user()?.mfaEnabled) { <span class="lx-badge-ok">Enabled</span> } @else { <span class="lx-badge-bad">Not enabled</span> }
@@ -25,7 +25,7 @@ import { AuthService } from '../../core/auth/auth.service';
       </div>
 
       <div class="lx-card mt-4">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">What you can do</h2>
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">What you can do</h2>
         <div class="mt-4 space-y-4">
           @for (g of grouped(); track g.module) {
             <div>
@@ -34,7 +34,7 @@ import { AuthService } from '../../core/auth/auth.service';
                 @for (p of g.codes; track p) { <span class="lx-badge-neutral font-mono text-[11px]">{{ p }}</span> }
               </p>
             </div>
-          } @empty { <p class="text-sm text-navy/60">No permissions are assigned to your roles yet. Contact an administrator.</p> }
+          } @empty { <p class="text-sm text-navy/70">No permissions are assigned to your roles yet. Contact an administrator.</p> }
         </div>
       </div>
     </section>

@@ -16,47 +16,47 @@ import { LxSelect } from '../../core/ui/lx-select';
 
     @if (canManage()) {
       <div class="lx-card mt-4">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">Client portal access</h2>
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Client portal access</h2>
         <ul class="mt-3 divide-y divide-navy/5 text-sm">
           @for (u of portalUsers(); track u.userId) {
-            <li class="flex items-center justify-between py-2"><span>{{ u.fullName }} <span class="text-navy/60">{{ u.email }}</span> <span class="lx-badge-neutral">{{ pretty(u.status) }}</span></span>
+            <li class="flex items-center justify-between py-2"><span>{{ u.fullName }} <span class="text-navy/70">{{ u.email }}</span> <span class="lx-badge-neutral">{{ pretty(u.status) }}</span></span>
               @if (u.status !== 'DISABLED') { <lx-row-menu [actions]="portalActions" [label]="'Actions for ' + u.fullName" (selected)="revoke(u)" /> }</li>
-          } @empty { <li class="py-2 text-navy/60">No portal users yet.</li> }
+          } @empty { <li class="py-2 text-navy/70">No portal users yet.</li> }
         </ul>
         <form [formGroup]="inviteForm" (ngSubmit)="invite()" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" novalidate>
           <div><label class="lx-label" for="pu-n">Full name</label><input id="pu-n" class="lx-input" formControlName="fullName" /></div>
           <div><label class="lx-label" for="pu-e">Email</label><input id="pu-e" type="email" class="lx-input" formControlName="email" /></div>
           <div class="self-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Send invitation</button></div>
         </form>
-        <p class="mt-2 text-xs text-navy/60">The client receives a link to set a password. They see only their own matters, shared documents and issued invoices.</p>
+        <p class="mt-2 text-xs text-navy/70">The client receives a link to set a password. They see only their own matters, shared documents and issued invoices.</p>
       </div>
     }
 
     <div class="lx-card mt-4">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">Secure messages</h2>
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Secure messages</h2>
       <ul class="mt-3 max-h-72 space-y-2 overflow-y-auto text-sm">
         @for (m of messages(); track m.id) {
           <li [class]="m.senderKind === 'CLIENT' ? 'rounded-lg bg-soft p-3' : 'rounded-lg bg-navy/5 p-3'">
-            <span class="font-medium">{{ m.senderName }}</span> <span class="text-xs text-navy/50">{{ m.createdAt | date: 'medium' }} {{ m.matterReference }}</span>
+            <span class="font-medium">{{ m.senderName }}</span> <span class="text-xs text-navy/70">{{ m.createdAt | date: 'medium' }} {{ m.matterReference }}</span>
             <p class="mt-1 whitespace-pre-line">{{ m.body }}</p></li>
-        } @empty { <li class="text-navy/60">No messages.</li> }
+        } @empty { <li class="text-navy/70">No messages.</li> }
       </ul>
       @if (canSend()) {
         <form [formGroup]="msgForm" (ngSubmit)="send()" class="mt-3 flex gap-2" novalidate>
           <label class="sr-only" for="ms-b">Message</label><input id="ms-b" class="lx-input flex-1" formControlName="body" placeholder="Write a message to the client" />
           <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send</button>
         </form>
-        <p class="mt-1 text-xs text-navy/50">Messages are visible to the client in their portal. Do not send anything you would not put in a letter.</p>
+        <p class="mt-1 text-xs text-navy/70">Messages are visible to the client in their portal. Do not send anything you would not put in a letter.</p>
       }
     </div>
 
     <div class="lx-card mt-4">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/60">Communication log</h2>
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Communication log</h2>
       <ul class="mt-3 divide-y divide-navy/5 text-sm">
         @for (c of comms(); track c.id) {
-          <li class="py-2"><span class="font-medium">{{ pretty(c.channel) }}, {{ c.direction.toLowerCase() }}</span> <span class="text-xs text-navy/50">{{ c.occurredAt | date: 'medium' }} by {{ c.loggedBy }} {{ c.matterReference }}</span>
+          <li class="py-2"><span class="font-medium">{{ pretty(c.channel) }}, {{ c.direction.toLowerCase() }}</span> <span class="text-xs text-navy/70">{{ c.occurredAt | date: 'medium' }} by {{ c.loggedBy }} {{ c.matterReference }}</span>
             <p>{{ c.summary }}</p></li>
-        } @empty { <li class="py-2 text-navy/60">Nothing logged yet.</li> }
+        } @empty { <li class="py-2 text-navy/70">Nothing logged yet.</li> }
       </ul>
       @if (canSend()) {
         <form [formGroup]="logForm" (ngSubmit)="log()" class="mt-3 grid gap-2 sm:grid-cols-[8rem_8rem_1fr_auto]" novalidate>

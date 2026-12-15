@@ -11,7 +11,7 @@ import { Component } from '@angular/core';
           <h1 class="font-serif text-4xl font-semibold leading-tight">Manage with clarity.<br />Practice with confidence.</h1>
           <p class="mt-4 max-w-md text-navy/70">A secure workspace for matters, clients, documents and billing - built for the way your firm works.</p>
         </div>
-        <p class="text-xs text-navy/50">Confidential. Access is monitored and audited.</p>
+        <p class="text-xs text-navy/70">Confidential. Access is monitored and audited.</p>
       </aside>
       <main class="flex items-center justify-center bg-navy px-6 py-12">
         <div class="w-full max-w-md rounded-2xl bg-soft p-8 shadow-xl">

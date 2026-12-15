@@ -22,7 +22,7 @@ const STATUS_STYLE: Record<string, string> = {
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Users</h1>
-          <p class="text-navy/60">Manage who can sign in and what they can do.</p></div>
+          <p class="text-navy/70">Manage who can sign in and what they can do.</p></div>
         @if (canManage()) { <button class="lx-btn-primary" type="button" (click)="openCreate()">Invite user</button> }
       </div>
 
@@ -38,7 +38,7 @@ const STATUS_STYLE: Record<string, string> = {
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
-          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
             <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Roles</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">MFA</th>
                 <th class="px-4 py-3">Last sign-in</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
@@ -48,7 +48,7 @@ const STATUS_STYLE: Record<string, string> = {
             } @else {
               @for (u of data()?.items; track u.id) {
                 <tr class="border-b border-navy/5 last:border-0">
-                  <td class="px-4 py-3"><p class="font-medium">{{ u.fullName }}</p><p class="text-xs text-navy/60">{{ u.email }}</p></td>
+                  <td class="px-4 py-3"><p class="font-medium">{{ u.fullName }}</p><p class="text-xs text-navy/70">{{ u.email }}</p></td>
                   <td class="px-4 py-3"><span class="flex flex-wrap gap-1">@for (r of u.roles; track r) { <span class="lx-badge-neutral">{{ pretty(r) }}</span> }</span></td>
                   <td class="px-4 py-3"><span [class]="style(u.status)">{{ pretty(u.status) }}</span></td>
                   <td class="px-4 py-3">{{ u.mfaEnabled ? 'On' : 'Off' }}</td>
@@ -57,7 +57,7 @@ const STATUS_STYLE: Record<string, string> = {
                     @if (canManage()) { <lx-row-menu [actions]="actionsFor(u)" [label]="'Actions for ' + u.fullName" (selected)="onAction(u, $event)" /> }
                   </td>
                 </tr>
-              } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/60">No users match your filters.</td></tr> }
+              } @empty { <tr><td colspan="6" class="px-4 py-10 text-center text-navy/70">No users match your filters.</td></tr> }
             }
           </tbody>
         </table>
@@ -76,7 +76,7 @@ const STATUS_STYLE: Record<string, string> = {
               <label class="mr-4 inline-flex items-center gap-2 text-sm"><input type="checkbox" [checked]="picked().has(r.code)" (change)="toggle(r.code)" />{{ r.name }}</label>
             }
           </fieldset>
-          <p class="text-xs text-navy/60">They receive an email link to set their own password.</p>
+          <p class="text-xs text-navy/70">They receive an email link to set their own password.</p>
           @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
           <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="creating.set(false)">Cancel</button>
             <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send invite</button></div>
@@ -89,7 +89,7 @@ const STATUS_STYLE: Record<string, string> = {
         <div class="space-y-2">
           @for (r of roles(); track r.code) {
             <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" [checked]="picked().has(r.code)" (change)="toggle(r.code)" />
-              <span><span class="font-medium">{{ r.name }}</span><span class="block text-xs text-navy/60">{{ r.description }}</span></span></label>
+              <span><span class="font-medium">{{ r.name }}</span><span class="block text-xs text-navy/70">{{ r.description }}</span></span></label>
           }
         </div>
         @if (formError()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }

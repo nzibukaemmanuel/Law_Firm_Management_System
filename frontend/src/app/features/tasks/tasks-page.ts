@@ -23,7 +23,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Tasks</h1>
-          <p class="text-navy/60">Work assigned to you and tasks you have delegated.</p></div>
+          <p class="text-navy/70">Work assigned to you and tasks you have delegated.</p></div>
         @if (canWrite()) { <button class="lx-btn-primary" type="button" (click)="openCreate()">New task</button> }
       </div>
 
@@ -37,7 +37,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
-          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
             <tr><th class="px-4 py-3">Task</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Assignee</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Priority</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
@@ -51,7 +51,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
                 <td class="px-4 py-3">{{ pretty(t.status) }}</td>
                 <td class="lx-actions"><lx-row-menu [actions]="actionsFor(t)" [label]="'Actions for ' + t.title" (selected)="onAction(t, $event)" /></td>
               </tr>
-            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No tasks here.</td></tr> }
+            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No tasks here.</td></tr> }
           </tbody>
         </table>
         <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
@@ -86,9 +86,9 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
       <lx-modal [heading]="d.task.title" (closed)="detail.set(null)">
         <p class="flex flex-wrap items-center gap-2 text-sm"><span [class]="prio(d.task.priority)">{{ pretty(d.task.priority) }}</span>
           <span class="lx-badge-neutral">{{ pretty(d.task.status) }}</span>
-          @if (d.task.matterReference) { <span class="text-navy/60">{{ d.task.matterReference }}</span> }</p>
+          @if (d.task.matterReference) { <span class="text-navy/70">{{ d.task.matterReference }}</span> }</p>
         @if (d.task.description) { <p class="mt-3 whitespace-pre-line text-sm">{{ d.task.description }}</p> }
-        <p class="mt-2 text-xs text-navy/60">Assigned to {{ d.task.assigneeName }} by {{ d.task.createdByName }}{{ d.task.dueDate ? ', due ' + (d.task.dueDate | date: 'mediumDate') : '' }}</p>
+        <p class="mt-2 text-xs text-navy/70">Assigned to {{ d.task.assigneeName }} by {{ d.task.createdByName }}{{ d.task.dueDate ? ', due ' + (d.task.dueDate | date: 'mediumDate') : '' }}</p>
         @if (d.task.canChangeStatus) {
           <div class="mt-4 flex items-center gap-2">
             <label class="lx-label mb-0" for="tk-st">Status</label>
@@ -96,11 +96,11 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
               @for (s of statuses; track s) { <option [value]="s">{{ pretty(s) }}</option> }</select>
           </div>
         }
-        <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-navy/60">Comments</h3>
+        <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-navy/70">Comments</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
           @for (c of d.comments; track c.id) {
-            <li class="py-2"><span class="font-medium">{{ c.authorName }}</span> <time class="text-xs text-navy/50">{{ c.createdAt | date: 'medium' }}</time><br />{{ c.body }}</li>
-          } @empty { <li class="py-2 text-navy/60">No comments yet.</li> }
+            <li class="py-2"><span class="font-medium">{{ c.authorName }}</span> <time class="text-xs text-navy/70">{{ c.createdAt | date: 'medium' }}</time><br />{{ c.body }}</li>
+          } @empty { <li class="py-2 text-navy/70">No comments yet.</li> }
         </ul>
         <form [formGroup]="commentForm" (ngSubmit)="addComment(d.task.id)" class="mt-3 flex gap-2" novalidate>
           <label class="sr-only" for="tk-cm">Comment</label>

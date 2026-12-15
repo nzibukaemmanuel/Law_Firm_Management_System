@@ -34,7 +34,7 @@ export class PasswordToggle implements OnInit, OnDestroy {
     this.r.addClass(this.button, 'flex');
     this.r.addClass(this.button, 'items-center');
     this.r.addClass(this.button, 'px-3');
-    this.r.addClass(this.button, 'text-navy/60');
+    this.r.addClass(this.button, 'text-navy/70');
     this.r.addClass(this.button, 'hover:text-navy');
     this.r.addClass(this.button, 'focus-visible:outline-2');
     this.r.addClass(this.button, 'rounded-lg');

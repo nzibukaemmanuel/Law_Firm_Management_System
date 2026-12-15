@@ -21,7 +21,7 @@ const NEXT: Record<string, string[]> = {
   imports: [LxSelect, RowMenu, RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel],
   template: `
     <section class="mx-auto max-w-5xl">
-      <a routerLink="/matters" class="text-sm text-navy/60 hover:text-navy">&larr; All matters</a>
+      <a routerLink="/matters" class="text-sm text-navy/70 hover:text-navy">&larr; All matters</a>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
 
@@ -29,7 +29,7 @@ const NEXT: Record<string, string[]> = {
         <div class="mt-3 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 class="font-serif text-3xl font-semibold text-navy">{{ d.title }}</h1>
-            <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-navy/60">{{ d.reference }}
+            <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-navy/70">{{ d.reference }}
               <a [routerLink]="['/clients', d.clientId]" class="hover:text-navy">{{ d.clientName }}</a>
               <span [class]="badge(d.status)">{{ pretty(d.status) }}</span><span class="lx-badge-neutral">{{ pretty(d.priority) }} priority</span></p>
           </div>
@@ -41,7 +41,7 @@ const NEXT: Record<string, string[]> = {
           @for (t of tabs; track t.key) {
             <button type="button" role="tab" [attr.aria-selected]="tab() === t.key" (click)="select(t.key)"
                     class="-mb-px border-b-2 px-3 py-2 text-sm font-medium"
-                    [class]="tab() === t.key ? 'border-gold text-navy' : 'border-transparent text-navy/60 hover:text-navy'">{{ t.label }}</button>
+                    [class]="tab() === t.key ? 'border-gold text-navy' : 'border-transparent text-navy/70 hover:text-navy'">{{ t.label }}</button>
           }
         </nav>
 
@@ -49,14 +49,14 @@ const NEXT: Record<string, string[]> = {
           @switch (tab()) {
             @case ('overview') {
               <div class="lx-card"><dl class="grid grid-cols-[9rem_1fr] gap-y-2 text-sm">
-                <dt class="text-navy/60">Category</dt><dd>{{ d.category?.name || '-' }}</dd>
-                <dt class="text-navy/60">Department</dt><dd>{{ d.department?.name || '-' }}</dd>
-                <dt class="text-navy/60">Court</dt><dd>{{ d.court || '-' }}</dd>
-                <dt class="text-navy/60">Jurisdiction</dt><dd>{{ d.jurisdiction || '-' }}</dd>
-                <dt class="text-navy/60">Case number</dt><dd>{{ d.caseNumber || '-' }}</dd>
-                <dt class="text-navy/60">Opened</dt><dd>{{ d.openedOn }}</dd>
-                @if (d.closedOn) { <dt class="text-navy/60">Closed</dt><dd>{{ d.closedOn }} - {{ d.closureReason }}</dd> }
-                <dt class="text-navy/60">Conflict check</dt><dd>{{ d.conflictCheck ? d.conflictCheck.reference + ' (' + pretty(d.conflictCheck.decision || 'no matches') + ')' : 'Not linked' }}</dd>
+                <dt class="text-navy/70">Category</dt><dd>{{ d.category?.name || '-' }}</dd>
+                <dt class="text-navy/70">Department</dt><dd>{{ d.department?.name || '-' }}</dd>
+                <dt class="text-navy/70">Court</dt><dd>{{ d.court || '-' }}</dd>
+                <dt class="text-navy/70">Jurisdiction</dt><dd>{{ d.jurisdiction || '-' }}</dd>
+                <dt class="text-navy/70">Case number</dt><dd>{{ d.caseNumber || '-' }}</dd>
+                <dt class="text-navy/70">Opened</dt><dd>{{ d.openedOn }}</dd>
+                @if (d.closedOn) { <dt class="text-navy/70">Closed</dt><dd>{{ d.closedOn }} - {{ d.closureReason }}</dd> }
+                <dt class="text-navy/70">Conflict check</dt><dd>{{ d.conflictCheck ? d.conflictCheck.reference + ' (' + pretty(d.conflictCheck.decision || 'no matches') + ')' : 'Not linked' }}</dd>
               </dl>
               @if (d.description) { <p class="mt-4 whitespace-pre-line border-t border-navy/10 pt-3 text-sm">{{ d.description }}</p> }</div>
             }
@@ -65,9 +65,9 @@ const NEXT: Record<string, string[]> = {
                 <ul class="divide-y divide-navy/5 text-sm">
                   @for (p of d.parties; track p.id) {
                     <li class="flex items-center justify-between py-2"><span><span class="font-medium">{{ p.name }}</span> <span class="lx-badge-neutral">{{ pretty(p.type) }}</span>
-                      <span class="block text-xs text-navy/60">{{ p.description }} {{ p.email }} {{ p.phone }}</span></span>
+                      <span class="block text-xs text-navy/70">{{ p.description }} {{ p.email }} {{ p.phone }}</span></span>
                       @if (d.access.canWrite) { <lx-row-menu [actions]="partyActions" [label]="'Actions for ' + p.name" (selected)="removeParty(p)" /> }</li>
-                  } @empty { <li class="py-4 text-navy/60">No parties recorded.</li> }
+                  } @empty { <li class="py-4 text-navy/70">No parties recorded.</li> }
                 </ul>
                 @if (d.access.canWrite) {
                   <form [formGroup]="partyForm" (ngSubmit)="addParty()" class="mt-4 grid gap-2 border-t border-navy/10 pt-4 sm:grid-cols-[1fr_1fr_auto]" novalidate>
@@ -85,7 +85,7 @@ const NEXT: Record<string, string[]> = {
                   @for (l of d.lawyers; track l.userId) { <li class="py-2"><span class="font-medium">{{ l.fullName }}</span> <span [class]="l.role === 'LEAD' ? 'lx-badge-ok' : 'lx-badge-neutral'">{{ pretty(l.role) }}</span></li> }
                 </ul>
                 @if (d.access.canAssign) { <button class="lx-btn-ghost mt-4" type="button" (click)="openLawyers()">Change lawyers</button> }
-                <p class="mt-3 text-xs text-navy/60">Assigned lawyers are the only users (besides firm-wide readers) who can open this matter.</p>
+                <p class="mt-3 text-xs text-navy/70">Assigned lawyers are the only users (besides firm-wide readers) who can open this matter.</p>
               </div>
             }
             @case ('timeline') {
@@ -100,7 +100,7 @@ const NEXT: Record<string, string[]> = {
                     <textarea class="lx-input" rows="2" formControlName="body" placeholder="Details" aria-label="Entry details"></textarea>
                     <div class="flex items-center justify-between">
                       @if (canNotes()) { <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="privileged" />Privileged (only users with legal-notes access)</label> }
-                      @else { <span class="text-xs text-navy/60">Entries are visible to everyone on the matter.</span> }
+                      @else { <span class="text-xs text-navy/70">Entries are visible to everyone on the matter.</span> }
                       <button class="lx-btn-primary" type="submit">Add entry</button>
                     </div>
                   </form>
@@ -110,20 +110,20 @@ const NEXT: Record<string, string[]> = {
                     <li class="border-l-2 pl-3" [class]="t.privileged ? 'border-gold' : 'border-navy/15'">
                       <p class="font-medium">{{ t.title }} @if (t.privileged) { <span class="lx-badge-bad">Privileged</span> }</p>
                       @if (t.body) { <p class="whitespace-pre-line text-navy/80">{{ t.body }}</p> }
-                      <p class="text-xs text-navy/60">{{ pretty(t.type) }} - {{ t.actor || 'system' }} - {{ t.at | date: 'medium' }}</p>
+                      <p class="text-xs text-navy/70">{{ pretty(t.type) }} - {{ t.actor || 'system' }} - {{ t.at | date: 'medium' }}</p>
                     </li>
-                  } @empty { <li class="text-navy/60">Nothing on the timeline yet.</li> }
+                  } @empty { <li class="text-navy/70">Nothing on the timeline yet.</li> }
                 </ul>
-                @if (!d.access.canViewPrivileged) { <p class="mt-3 text-xs text-navy/60">Privileged entries are hidden from your role.</p> }
+                @if (!d.access.canViewPrivileged) { <p class="mt-3 text-xs text-navy/70">Privileged entries are hidden from your role.</p> }
               </div>
             }
             @case ('documents') { <lx-documents-panel [matterId]="d.id" /> }
             @case ('activity') {
               <div class="lx-card"><ul class="divide-y divide-navy/5 text-sm">
                 @for (a of activity(); track a.occurredAt + a.action) {
-                  <li class="flex justify-between py-2"><span>{{ pretty(a.action) }} <span class="text-navy/50">by {{ a.actorEmail || 'system' }}</span></span>
-                    <time class="text-xs text-navy/60">{{ a.occurredAt | date: 'medium' }}</time></li>
-                } @empty { <li class="py-4 text-navy/60">No activity recorded.</li> }</ul></div>
+                  <li class="flex justify-between py-2"><span>{{ pretty(a.action) }} <span class="text-navy/70">by {{ a.actorEmail || 'system' }}</span></span>
+                    <time class="text-xs text-navy/70">{{ a.occurredAt | date: 'medium' }}</time></li>
+                } @empty { <li class="py-4 text-navy/70">No activity recorded.</li> }</ul></div>
             }
           }
         </div>

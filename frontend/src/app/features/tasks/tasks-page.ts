@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterSummary, TaskDetail, TaskItem, pretty } from '../../core/legal-models';
@@ -27,19 +28,18 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
         @if (canWrite()) { <button class="lx-btn-primary" type="button" (click)="openCreate()">New task</button> }
       </div>
 
-      <div class="mt-5 flex flex-wrap items-center gap-2">
+      <div class="mt-5 flex flex-wrap items-end gap-x-2 gap-y-3" role="group" aria-label="Filter tasks">
         @for (s of scopes; track s[0]) {
           <button type="button" [class]="scope() === s[0] ? 'lx-btn-primary' : 'lx-btn-ghost'" [attr.aria-pressed]="scope() === s[0]" (click)="setScope(s[0])">{{ s[1] }}</button>
         }
-        <label class="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" [checked]="overdue()" (change)="setOverdue($any($event.target).checked)" /> Overdue only</label>
-      </div>
-      <div class="mt-3 flex flex-wrap items-end gap-3" role="group" aria-label="Filter tasks">
+        <span class="mx-1 hidden h-10 w-px bg-navy/15 sm:block" aria-hidden="true"></span>
         <div><label class="lx-label" for="tf-p">Priority</label>
-          <select id="tf-p" class="lx-input w-40" [value]="priority()" (change)="setPriority($any($event.target).value)">
-            <option value="">All priorities</option>@for (p of priorities; track p) { <option [value]="p">{{ pretty(p) }}</option> }</select></div>
-        <div><label class="lx-label" for="tf-f">Due from</label><input id="tf-f" type="date" class="lx-input w-44" [value]="dueFrom()" [max]="dueTo() || null" (change)="setRange('from', $any($event.target).value)" /></div>
-        <div><label class="lx-label" for="tf-t">Due to</label><input id="tf-t" type="date" class="lx-input w-44" [value]="dueTo()" [min]="dueFrom() || null" (change)="setRange('to', $any($event.target).value)" /></div>
+          <select id="tf-p" class="lx-input w-40" (change)="setPriority($any($event.target).value)">
+            <option value="" [selected]="!priority()">All priorities</option>@for (p of priorities; track p) { <option [value]="p" [selected]="priority() === p">{{ pretty(p) }}</option> }</select></div>
+        <div><label class="lx-label" for="tf-f">Due from</label><input id="tf-f" type="date" class="lx-input w-40" [value]="dueFrom()" [max]="dueTo() || null" (change)="setRange('from', $any($event.target).value)" /></div>
+        <div><label class="lx-label" for="tf-t">Due to</label><input id="tf-t" type="date" class="lx-input w-40" [value]="dueTo()" [min]="dueFrom() || null" (change)="setRange('to', $any($event.target).value)" /></div>
         @if (filtered()) { <button type="button" class="lx-btn-ghost" (click)="clearFilters()">Clear filters</button> }
+        <label class="ml-auto flex h-10 items-center gap-2 text-sm"><input type="checkbox" [checked]="overdue()" (change)="setOverdue($any($event.target).checked)" /> Overdue only</label>
       </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
@@ -62,7 +62,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
             } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No tasks here.</td></tr> }
           </tbody>
         </table>
-        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
+        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="goPage($event)" (sizeChange)="setSize($event)" />
       </div>
     </section>
 
@@ -151,14 +151,42 @@ export class TasksPage {
   });
   protected readonly commentForm = this.fb.group({ body: ['', [Validators.required, Validators.maxLength(2000)]] });
 
-  constructor() { this.load(); }
+  constructor() {
+    // Come back to the same view after a reload or a shared link: the choices live in the address.
+    const q = this.route.snapshot.queryParamMap;
+    const scope = q.get('scope');
+    if (scope && SCOPES.some((s) => s[0] === scope)) this.scope.set(scope);
+    this.overdue.set(q.get('overdue') === 'true');
+    const prio = q.get('priority');
+    if (prio && PRIORITIES.includes(prio)) this.priority.set(prio);
+    const iso = /^\d{4}-\d{2}-\d{2}$/;
+    if (iso.test(q.get('dueFrom') ?? '')) this.dueFrom.set(q.get('dueFrom')!);
+    if (iso.test(q.get('dueTo') ?? '')) this.dueTo.set(q.get('dueTo')!);
+    const size = Number(q.get('size'));
+    if ([10, 25, 50, 100].includes(size)) this.paging.setSize(size);
+    const page = Number(q.get('page'));
+    if (Number.isInteger(page) && page > 0) this.paging.goto(page - 1);
+    this.load();
+  }
+
+  private persist(): void {
+    const p = (v: string | null) => v || null;
+    this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParamsHandling: 'merge', queryParams: {
+      scope: this.scope() === 'mine' ? null : this.scope(), overdue: this.overdue() ? 'true' : null, priority: p(this.priority()),
+      dueFrom: p(this.dueFrom()), dueTo: p(this.dueTo()),
+      page: this.paging.wanted() > 0 ? this.paging.wanted() + 1 : null, size: this.paging.size() === 10 ? null : this.paging.size() } });
+  }
+  protected goPage(p: number): void { this.paging.goto(p); this.persist(); }
+  protected setSize(n: number): void { this.paging.setSize(n); this.persist(); }
 
   protected prio(p: string): string { return PRIORITY_BADGE[p] ?? 'lx-badge-neutral'; }
-  protected setScope(s: string): void { this.scope.set(s); this.load(); }
-  protected setOverdue(v: boolean): void { this.overdue.set(v); this.load(); }
-  protected setPriority(v: string): void { this.priority.set(v); this.load(); }
-  protected setRange(end: 'from' | 'to', v: string): void { (end === 'from' ? this.dueFrom : this.dueTo).set(v); this.load(); }
-  protected clearFilters(): void { this.priority.set(''); this.dueFrom.set(''); this.dueTo.set(''); this.load(); }
+  protected setScope(s: string): void { this.scope.set(s); this.changed(); }
+  protected setOverdue(v: boolean): void { this.overdue.set(v); this.changed(); }
+  protected setPriority(v: string): void { this.priority.set(v); this.changed(); }
+  protected setRange(end: 'from' | 'to', v: string): void { (end === 'from' ? this.dueFrom : this.dueTo).set(v); this.changed(); }
+  /** A new filter starts again from the first page. */
+  private changed(): void { this.paging.goto(0); this.persist(); this.load(); }
+  protected clearFilters(): void { this.priority.set(''); this.dueFrom.set(''); this.dueTo.set(''); this.changed(); }
 
   private load(): void {
     let q = `scope=${this.scope()}&overdue=${this.overdue()}`;
@@ -192,7 +220,14 @@ export class TasksPage {
     });
   }
 
-  protected readonly paging = new ClientPaging(() => this.tasks());
+  /** The server filters, and the page filters again, so the filters hold even against an older server. */
+  protected readonly shown = computed(() => this.tasks().filter((t) =>
+    (!this.priority() || t.priority === this.priority()) &&
+    (!this.dueFrom() || (!!t.dueDate && t.dueDate >= this.dueFrom())) &&
+    (!this.dueTo() || (!!t.dueDate && t.dueDate <= this.dueTo()))));
+  protected readonly paging = new ClientPaging(() => this.shown());
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected actionsFor(t: TaskItem): RowAction[] {
     const list: RowAction[] = [{ id: 'view', label: 'View details', icon: 'eye' }];

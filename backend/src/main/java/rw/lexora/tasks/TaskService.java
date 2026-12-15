@@ -1,8 +1,11 @@
 package rw.lexora.tasks;
 
 import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,8 +58,11 @@ public class TaskService {
         boolean matterRead = CurrentUser.has("MATTER_READ");
         String mode = scope == null ? "mine" : scope.toLowerCase();
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
-        List<UUID> ids = jdbc.query("""
-                select t.id from tasks t
+        Map<UUID, Boolean> writable = new HashMap<>();
+        return jdbc.query("""
+                select t.*, m.reference as matter_reference, a.full_name as assignee_name, c.full_name as creator_name
+                from tasks t left join matters m on m.id = t.matter_id
+                join users a on a.id = t.assignee_id join users c on c.id = t.created_by
                 where (?::text is null or t.status = ?) and (?::uuid is null or t.matter_id = ?::uuid)
                   and (? = false or (t.due_date < ? and t.status in ('OPEN','IN_PROGRESS')))
                   and (?::text is null or t.priority = ?) and (?::date is null or t.due_date >= ?::date) and (?::date is null or t.due_date <= ?::date)
@@ -65,10 +71,9 @@ public class TaskService {
                           (? = true or (? = true and exists (select 1 from matter_assignments a
                                          where a.matter_id = t.matter_id and a.user_id = ?))))) end)
                 order by (t.status in ('DONE','CANCELLED')), t.due_date nulls last, t.created_at desc limit 300
-                """, (rs, i) -> rs.getObject(1, UUID.class), status, status, matterId, matterId, overdueOnly,
+                """, (rs, i) -> map(rs, today, writable), status, status, matterId, matterId, overdueOnly,
                 Date.valueOf(today), priority, priority, dueFrom == null ? null : Date.valueOf(dueFrom), dueFrom == null ? null : Date.valueOf(dueFrom),
                 dueTo == null ? null : Date.valueOf(dueTo), dueTo == null ? null : Date.valueOf(dueTo), mode, me, me, me, me, all, matterRead, me);
-        return ids.stream().map(this::load).toList();
     }
 
     @Transactional(readOnly = true)
@@ -185,13 +190,22 @@ public class TaskService {
     }
 
     private boolean canEdit(Row r) {
+        return canEdit(r, new HashMap<>());
+    }
+
+    /** {@code writable} caches matter write checks so a list of tasks asks once per matter, not once per task. */
+    private boolean canEdit(Row r, Map<UUID, Boolean> writable) {
         if (!CurrentUser.has("TASK_WRITE")) return false;
         return r.createdBy().equals(CurrentUser.require().id())
-                || r.matterId() != null && matters.canWrite(r.matterId());
+                || r.matterId() != null && writable.computeIfAbsent(r.matterId(), matters::canWrite);
     }
 
     private boolean canChangeStatus(Row r) {
-        return r.assigneeId().equals(CurrentUser.require().id()) || canEdit(r);
+        return canChangeStatus(r, new HashMap<>());
+    }
+
+    private boolean canChangeStatus(Row r, Map<UUID, Boolean> writable) {
+        return r.assigneeId().equals(CurrentUser.require().id()) || canEdit(r, writable);
     }
 
     private List<Comment> comments(UUID taskId) {
@@ -203,25 +217,26 @@ public class TaskService {
     }
 
     private Task load(UUID id) {
-        Row r = row(id);
-        boolean edit = canEdit(r);
-        boolean status = canChangeStatus(r);
-        LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
-        return jdbc.queryForObject("""
+        List<Task> found = jdbc.query("""
                 select t.*, m.reference as matter_reference, a.full_name as assignee_name, c.full_name as creator_name
                 from tasks t left join matters m on m.id = t.matter_id
                 join users a on a.id = t.assignee_id join users c on c.id = t.created_by where t.id = ?
-                """, (rs, i) -> {
-            LocalDate due = rs.getDate("due_date") == null ? null : rs.getDate("due_date").toLocalDate();
-            String st = rs.getString("status");
-            boolean open = "OPEN".equals(st) || "IN_PROGRESS".equals(st);
-            Instant done = rs.getTimestamp("completed_at") == null ? null : rs.getTimestamp("completed_at").toInstant();
-            return new Task(id, rs.getString("title"), rs.getString("description"),
-                    rs.getObject("matter_id", UUID.class), rs.getString("matter_reference"),
-                    rs.getObject("assignee_id", UUID.class), rs.getString("assignee_name"), rs.getString("priority"),
-                    st, due, open && due != null && due.isBefore(today), done,
-                    rs.getObject("created_by", UUID.class), rs.getString("creator_name"), edit, status,
-                    rs.getTimestamp("created_at").toInstant());
-        }, id);
+                """, (rs, i) -> map(rs, LocalDate.now(MatterService.FIRM_ZONE), new HashMap<>()), id);
+        if (found.isEmpty()) throw ApiException.notFound("Task");
+        return found.get(0);
+    }
+
+    private Task map(ResultSet rs, LocalDate today, Map<UUID, Boolean> writable) throws SQLException {
+        UUID id = rs.getObject("id", UUID.class);
+        Row r = new Row(id, rs.getObject("matter_id", UUID.class), rs.getObject("assignee_id", UUID.class),
+                rs.getObject("created_by", UUID.class), rs.getString("status"));
+        LocalDate due = rs.getDate("due_date") == null ? null : rs.getDate("due_date").toLocalDate();
+        String st = r.status();
+        boolean open = "OPEN".equals(st) || "IN_PROGRESS".equals(st);
+        Instant done = rs.getTimestamp("completed_at") == null ? null : rs.getTimestamp("completed_at").toInstant();
+        return new Task(id, rs.getString("title"), rs.getString("description"), r.matterId(),
+                rs.getString("matter_reference"), r.assigneeId(), rs.getString("assignee_name"), rs.getString("priority"),
+                st, due, open && due != null && due.isBefore(today), done, r.createdBy(), rs.getString("creator_name"),
+                canEdit(r, writable), canChangeStatus(r, writable), rs.getTimestamp("created_at").toInstant());
     }
 }

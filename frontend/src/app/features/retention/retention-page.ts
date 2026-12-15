@@ -74,7 +74,7 @@ const TITLE: Record<Mode, string> = { extend: 'Extend retention', hold: 'Place a
               @for (x of disposalPaging.rows(); track x.id) {
                 <tr class="border-t border-navy/10">
                   <td class="px-4 py-3"><span class="font-medium">{{ x.title }}</span><span class="block text-xs text-navy/70">{{ x.clientName }}{{ x.matterReference ? ' - ' + x.matterReference : '' }} - {{ x.versions }} version(s)</span></td>
-                  <td class="px-4 py-3">{{ x.reason }}<span class="block text-xs text-navy/70">Retention ended {{ x.retentionUntil | date: 'mediumDate' }}</span></td>
+                  <td class="lx-wrap px-4 py-3">{{ x.reason }}<span class="block text-xs text-navy/70">Retention ended {{ x.retentionUntil | date: 'mediumDate' }}</span></td>
                   <td class="px-4 py-3">{{ x.requestedBy }}<span class="block text-xs text-navy/70">{{ x.approvedBy ? 'approved by ' + x.approvedBy : '' }}</span></td>
                   <td class="px-4 py-3">{{ x.disposedAt | date: 'medium' }}</td>
                 </tr>

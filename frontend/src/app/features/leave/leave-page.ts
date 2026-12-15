@@ -48,7 +48,7 @@ interface LeaveRequest {
             <tbody>
               @for (r of pendingPaging.rows(); track r.id) {
                 <tr class="border-t border-navy/10">
-                  <td class="p-3">{{ r.userName }}@if (r.reason) { <span class="block text-xs text-navy/70">{{ r.reason }}</span> }</td>
+                  <td class="lx-wrap p-3">{{ r.userName }}@if (r.reason) { <span class="block text-xs text-navy/70">{{ r.reason }}</span> }</td>
                   <td class="p-3">{{ r.typeName }}</td>
                   <td class="p-3">{{ r.startDate | date: 'mediumDate' }} to {{ r.endDate | date: 'mediumDate' }}</td>
                   <td class="p-3">{{ r.days }}</td>

@@ -39,7 +39,7 @@ const KINDS: Kind[] = [
             @for (s of rep.sections; track s.heading; let i = $index) {
               <button type="button" role="tab" [id]="'rt-' + i" [attr.aria-selected]="section() === i" [attr.aria-controls]="'rp-' + i" [attr.tabindex]="section() === i ? 0 : -1"
                       class="-mb-0.5 border-b-4 px-3 py-2.5 text-sm font-bold leading-tight transition sm:px-4"
-                      [class]="section() === i ? 'border-gold text-navy' : 'border-transparent text-navy/60 hover:border-navy/20 hover:text-navy'" (click)="section.set(i)">{{ s.heading }}</button>
+                      [class]="section() === i ? 'border-gold text-navy' : 'border-transparent text-navy/70 hover:border-navy/20 hover:text-navy'" (click)="section.set(i)">{{ s.heading }}</button>
             }
           </div>
           @if (current(); as s) {
@@ -51,7 +51,7 @@ const KINDS: Kind[] = [
                   <tr><td class="px-4 py-2">{{ r.label }}</td>
                     @if (s.columns[1]) { <td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 1, r.a) }}</td> }
                     @if (s.columns[2]) { <td class="px-4 py-2 text-right tabular-nums">{{ cell(s, 2, r.b) }}</td> }</tr>
-                } @empty { <tr><td [attr.colspan]="shownColumns(s).length" class="px-4 py-6 text-center text-navy/60">No data yet.</td></tr> }</tbody>
+                } @empty { <tr><td [attr.colspan]="shownColumns(s).length" class="px-4 py-6 text-center text-navy/70">No data yet.</td></tr> }</tbody>
               </table>
               <lx-pager [hideWhenFits]="true" [page]="paging().page()" [size]="paging().size()" [total]="paging().total()" (pageChange)="paging().goto($event)" (sizeChange)="paging().setSize($event)" />
             </div></div>

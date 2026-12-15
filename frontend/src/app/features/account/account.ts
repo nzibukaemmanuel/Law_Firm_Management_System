@@ -30,7 +30,7 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
           @if (pwError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ pwError() }}</p> }
           <div><button class="lx-btn-primary" type="submit" [disabled]="busy()">Update password</button></div>
         </form>
-        <p class="mt-3 text-xs text-navy/50">You will be signed out everywhere after changing your password.</p>
+        <p class="mt-3 text-xs text-navy/70">You will be signed out everywhere after changing your password.</p>
       </div>
 
       <div class="lx-card">
@@ -59,7 +59,7 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
               }
               <span class="mt-2 block">Or add a time-based account manually using this key:</span>
               <p class="mt-1 break-all rounded-lg bg-soft p-3 font-mono text-sm tracking-wider">{{ setup()!.secret }}</p>
-              <details class="mt-1 text-xs text-navy/60"><summary class="cursor-pointer">Or use the otpauth link</summary>
+              <details class="mt-1 text-xs text-navy/70"><summary class="cursor-pointer">Or use the otpauth link</summary>
                 <p class="mt-1 break-all font-mono">{{ setup()!.otpauthUri }}</p></details>
             </li>
             <li>Enter the 6-digit code it shows to confirm:

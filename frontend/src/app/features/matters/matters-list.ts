@@ -19,7 +19,7 @@ import { LxSelect } from '../../core/ui/lx-select';
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Matters</h1>
-          <p class="text-navy/60">{{ canReadAll() ? 'All matters in the firm.' : 'Matters you are assigned to.' }}</p></div>
+          <p class="text-navy/70">{{ canReadAll() ? 'All matters in the firm.' : 'Matters you are assigned to.' }}</p></div>
         @if (canWrite()) { <a class="lx-btn-primary" routerLink="/matters/new">New matter</a> }
       </div>
 
@@ -39,7 +39,7 @@ import { LxSelect } from '../../core/ui/lx-select';
 
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
-          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
             <tr><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Client</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Lead</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
@@ -49,7 +49,7 @@ import { LxSelect } from '../../core/ui/lx-select';
               @for (m of data()?.items; track m.id) {
                 <tr class="border-b border-navy/5 last:border-0 hover:bg-soft/60">
                   <td class="px-4 py-3"><a [routerLink]="['/matters', m.id]" class="font-medium text-navy hover:text-gold-dark">{{ m.title }}</a>
-                    <p class="text-xs text-navy/60">{{ m.reference }}{{ m.priority === 'URGENT' || m.priority === 'HIGH' ? ' - ' + pretty(m.priority) + ' priority' : '' }}</p></td>
+                    <p class="text-xs text-navy/70">{{ m.reference }}{{ m.priority === 'URGENT' || m.priority === 'HIGH' ? ' - ' + pretty(m.priority) + ' priority' : '' }}</p></td>
                   <td class="px-4 py-3">{{ m.clientName || '-' }}</td>
                   <td class="px-4 py-3 text-navy/70">{{ m.category?.name || '-' }}</td>
                   <td class="px-4 py-3 text-navy/70">{{ m.leadLawyer || '-' }}</td>
@@ -57,7 +57,7 @@ import { LxSelect } from '../../core/ui/lx-select';
                   <td class="px-4 py-3 text-navy/70">{{ m.updatedAt | date: 'mediumDate' }}</td>
                   <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'open', label: 'Open matter', icon: 'eye', link: ['/matters', m.id] }, { id: 'client', label: 'View client', icon: 'users', link: ['/clients', m.clientId] }]" [label]="'Actions for ' + m.title" /></td>
                 </tr>
-              } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No matters match your filters.</td></tr> }
+              } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No matters match your filters.</td></tr> }
             }
           </tbody>
         </table>

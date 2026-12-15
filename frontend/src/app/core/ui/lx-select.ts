@@ -109,7 +109,7 @@ export class LxSelect implements OnInit, DoCheck, OnDestroy {
     for (const child of Array.from(this.select.children)) {
       if (child instanceof HTMLOptGroupElement) {
         const h = document.createElement('div');
-        h.className = 'px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-navy/60';
+        h.className = 'px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-navy/70';
         h.textContent = child.label;
         panel.append(h);
         Array.from(child.children).forEach((o) => add(o as HTMLOptionElement));

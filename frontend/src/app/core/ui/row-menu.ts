@@ -37,7 +37,7 @@ const ITEM_HEIGHT = 44;
           <div class="flex items-center gap-3 px-4 pb-3 pt-2" role="presentation">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-navy/10 text-sm font-bold text-navy" aria-hidden="true">{{ initials(h.name) }}</span>
             <span class="min-w-0"><span class="block truncate font-semibold text-navy">{{ h.name }}</span>
-              @if (h.detail) { <span class="block truncate text-xs text-navy/60">{{ h.detail }}</span> }</span>
+              @if (h.detail) { <span class="block truncate text-xs text-navy/70">{{ h.detail }}</span> }</span>
           </div>
           <hr class="border-navy/10" role="separator" />
         }

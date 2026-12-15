@@ -10,7 +10,7 @@ import { AuthLayout } from './auth-layout';
   template: `
     <lx-auth-layout>
       <h2 class="font-serif text-3xl font-semibold text-navy">Reset your password</h2>
-      <p class="mt-1 text-sm text-navy/60">Enter your email and we will send a reset link if an account exists.</p>
+      <p class="mt-1 text-sm text-navy/70">Enter your email and we will send a reset link if an account exists.</p>
       @if (sent()) {
         <p class="mt-6 rounded-lg bg-success/10 p-4 text-sm text-success" role="status">
           If an account exists for that email, a reset link is on its way. The link expires in 60 minutes.

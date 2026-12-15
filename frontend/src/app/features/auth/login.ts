@@ -12,7 +12,7 @@ import { AuthLayout } from './auth-layout';
   template: `
     <lx-auth-layout>
       <h2 class="font-serif text-3xl font-semibold text-navy">Sign in</h2>
-      <p class="mt-1 text-sm text-navy/60">Use your Lexora account.</p>
+      <p class="mt-1 text-sm text-navy/70">Use your Lexora account.</p>
 
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
 

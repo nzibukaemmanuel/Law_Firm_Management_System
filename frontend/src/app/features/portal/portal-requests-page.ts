@@ -15,7 +15,7 @@ type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm
   template: `
     <section class="mx-auto max-w-5xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Client requests</h1>
-      <p class="text-navy/60">Documents and appointment requests from the client portal. Nothing is added to a file or the calendar until you accept it.</p>
+      <p class="text-navy/70">Documents and appointment requests from the client portal. Nothing is added to a file or the calendar until you accept it.</p>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
       <div class="mt-5 flex gap-2" role="tablist" aria-label="Request types">
         <button type="button" role="tab" [attr.aria-selected]="tab() === 'uploads'" [class]="tab() === 'uploads' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open('uploads')">Documents ({{ uploads().length }})</button>
@@ -27,12 +27,12 @@ type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm
           <ul class="space-y-3">
             @for (u of uploads(); track u.id) {
               <li class="lx-card flex flex-wrap items-center justify-between gap-3">
-                <div><p class="font-medium text-navy">{{ u.filename }} <span class="text-sm font-normal text-navy/60">{{ size(u.sizeBytes) }}</span></p>
+                <div><p class="font-medium text-navy">{{ u.filename }} <span class="text-sm font-normal text-navy/70">{{ size(u.sizeBytes) }}</span></p>
                   <p class="text-sm text-navy/70">{{ u.clientName }}{{ u.matterReference ? ' - ' + u.matterReference : '' }} - {{ u.createdAt | date: 'medium' }}</p>
                   @if (u.note) { <p class="mt-1 text-sm">Note: {{ u.note }}</p> }</div>
                 <div class="flex gap-2"><button class="lx-btn-ghost" type="button" (click)="begin('reject', u)">Reject</button><button class="lx-btn-primary" type="button" (click)="begin('accept', u)">Accept</button></div>
               </li>
-            } @empty { <li class="lx-card text-center text-navy/60">No documents are waiting.</li> }
+            } @empty { <li class="lx-card text-center text-navy/70">No documents are waiting.</li> }
           </ul>
         } @else {
           <ul class="space-y-3">
@@ -43,7 +43,7 @@ type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm
                   @if (a.note) { <p class="mt-1 text-sm">{{ a.note }}</p> }</div>
                 <div class="flex gap-2"><button class="lx-btn-ghost" type="button" (click)="begin('decline', a)">Decline</button><button class="lx-btn-primary" type="button" (click)="begin('confirm', a)">Confirm</button></div>
               </li>
-            } @empty { <li class="lx-card text-center text-navy/60">No appointment requests are waiting.</li> }
+            } @empty { <li class="lx-card text-center text-navy/70">No appointment requests are waiting.</li> }
           </ul>
         }
       </div>
@@ -56,7 +56,7 @@ type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm
             @case ('accept') {
               <div><label class="lx-label" for="rq-t">Title</label><input id="rq-t" class="lx-input" formControlName="title" maxlength="250" /></div>
               <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="shared" /> Show it to the client in their portal</label>
-              <p class="text-xs text-navy/60">It is filed under {{ $any(a.item).matterReference || 'the client, with no matter' }}.</p>
+              <p class="text-xs text-navy/70">It is filed under {{ $any(a.item).matterReference || 'the client, with no matter' }}.</p>
             }
             @case ('confirm') {
               <div><label class="lx-label" for="rq-s">Date and time</label><input id="rq-s" type="datetime-local" class="lx-input" formControlName="start" /></div>

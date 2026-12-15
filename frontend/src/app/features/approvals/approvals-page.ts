@@ -24,7 +24,7 @@ const BADGE: Record<string, string> = { PENDING: 'lx-badge-warn', APPROVED: 'lx-
   template: `
     <section class="mx-auto max-w-5xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Approvals</h1>
-      <p class="text-navy/60">Credit notes, refunds and voided invoices take effect only after a different person approves them.</p>
+      <p class="text-navy/70">Credit notes, refunds and voided invoices take effect only after a different person approves them.</p>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
@@ -40,18 +40,18 @@ const BADGE: Record<string, string> = { PENDING: 'lx-badge-warn', APPROVED: 'lx-
           <tbody>
             @for (r of paging.rows(); track r.id) {
               <tr class="border-t border-navy/10">
-                <td class="p-3"><span class="font-medium">{{ label(r.action) }}</span> <span class="text-navy/60">{{ r.entityLabel }}</span>
+                <td class="p-3"><span class="font-medium">{{ label(r.action) }}</span> <span class="text-navy/70">{{ r.entityLabel }}</span>
                   <span class="block text-sm text-navy/70">{{ r.summary }}</span></td>
-                <td class="p-3">{{ r.requestedBy }}<span class="block text-xs text-navy/50">{{ r.requestedAt | date: 'medium' }}</span></td>
+                <td class="p-3">{{ r.requestedBy }}<span class="block text-xs text-navy/70">{{ r.requestedAt | date: 'medium' }}</span></td>
                 <td class="p-3"><span [class]="badge(r.status)">{{ r.status }}</span>
-                  @if (r.decidedBy) { <span class="block text-xs text-navy/50">by {{ r.decidedBy }}</span> }
-                  @if (r.decisionNote) { <span class="block text-xs text-navy/50">{{ r.decisionNote }}</span> }</td>
+                  @if (r.decidedBy) { <span class="block text-xs text-navy/70">by {{ r.decidedBy }}</span> }
+                  @if (r.decisionNote) { <span class="block text-xs text-navy/70">{{ r.decisionNote }}</span> }</td>
                 <td class="lx-actions">
                   @if (actions(r).length) { <lx-row-menu [actions]="actions(r)" [label]="'Actions for ' + label(r.action) + ' ' + (r.entityLabel ?? '')" (selected)="act(r, $event)" /> }
-                  @else if (r.status === 'PENDING') { <span class="text-xs text-navy/60">Another approver decides</span> }
+                  @else if (r.status === 'PENDING') { <span class="text-xs text-navy/70">Another approver decides</span> }
                 </td>
               </tr>
-            } @empty { <tr><td class="p-6 text-center text-navy/60" colspan="4">Nothing here.</td></tr> }
+            } @empty { <tr><td class="p-6 text-center text-navy/70" colspan="4">Nothing here.</td></tr> }
           </tbody>
         </table>
         <lx-pager [hideWhenFits]="true" [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />

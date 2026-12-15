@@ -51,8 +51,8 @@ const PROTECTED = ['USER_MANAGE', 'ROLE_MANAGE'];
               </fieldset>
             }
           </div>
-          @if (role.code === 'ADMINISTRATOR') { <p class="mt-1 text-xs text-navy/60">USER_MANAGE and ROLE_MANAGE are locked on this role so administration can never be lost.</p> }
-        } @else { <p class="text-sm text-navy/60">Select a role to view its permissions.</p> }
+          @if (role.code === 'ADMINISTRATOR') { <p class="mt-1 text-xs text-navy/70">USER_MANAGE and ROLE_MANAGE are locked on this role so administration can never be lost.</p> }
+        } @else { <p class="text-sm text-navy/70">Select a role to view its permissions.</p> }
       </div>
     </section>
 
@@ -60,7 +60,7 @@ const PROTECTED = ['USER_MANAGE', 'ROLE_MANAGE'];
       <lx-modal heading="New role" (closed)="creating.set(false)">
         <form [formGroup]="form" (ngSubmit)="create()" class="space-y-4" novalidate>
           <div><label class="lx-label" for="rc">Code</label><input id="rc" class="lx-input font-mono" formControlName="code" placeholder="e.g. PARALEGAL" />
-            <p class="mt-1 text-xs text-navy/60">3-60 upper-case letters, digits or underscores.</p></div>
+            <p class="mt-1 text-xs text-navy/70">3-60 upper-case letters, digits or underscores.</p></div>
           <div><label class="lx-label" for="rn">Name</label><input id="rn" class="lx-input" formControlName="name" /></div>
           <div><label class="lx-label" for="rd">Description</label><input id="rd" class="lx-input" formControlName="description" /></div>
           @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }

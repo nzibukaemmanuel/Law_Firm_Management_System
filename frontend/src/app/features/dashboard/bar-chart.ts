@@ -9,7 +9,7 @@ import { Count } from '../../core/legal-models';
   selector: 'lx-bar-chart',
   template: `
     @if (items().length === 0) {
-      <p class="py-6 text-center text-sm text-navy/60">No data yet.</p>
+      <p class="py-6 text-center text-sm text-navy/70">No data yet.</p>
     } @else {
       <figure>
         @if (!asTable()) {
@@ -30,11 +30,11 @@ import { Count } from '../../core/legal-models';
         } @else {
           <table class="w-full text-left text-sm">
             <caption class="sr-only">{{ label() }}</caption>
-            <thead><tr class="text-xs uppercase text-navy/60"><th class="py-1">Item</th><th class="py-1 text-right">Count</th></tr></thead>
+            <thead><tr class="text-xs uppercase text-navy/70"><th class="py-1">Item</th><th class="py-1 text-right">Count</th></tr></thead>
             <tbody>@for (i of items(); track i.key) { <tr class="border-t border-navy/5"><td class="py-1">{{ i.label }}</td><td class="py-1 text-right">{{ i.value }}</td></tr> }</tbody>
           </table>
         }
-        <button class="mt-2 text-xs text-navy/60 underline hover:text-navy" type="button" (click)="asTable.set(!asTable())">
+        <button class="mt-2 text-xs text-navy/70 underline hover:text-navy" type="button" (click)="asTable.set(!asTable())">
           {{ asTable() ? 'Show chart' : 'View as table' }}</button>
       </figure>
     }

@@ -17,7 +17,7 @@ interface Holiday { date: string; name: string }
   template: `
     <section class="mx-auto max-w-5xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Leave settings</h1>
-      <p class="text-navy/60">Set how many working days each kind of leave allows per year, and list the public holidays that are not counted as leave days.</p>
+      <p class="text-navy/70">Set how many working days each kind of leave allows per year, and list the public holidays that are not counted as leave days.</p>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
@@ -28,7 +28,7 @@ interface Holiday { date: string; name: string }
           <tbody>
             @for (t of types(); track t.code) {
               <tr class="border-t border-navy/10">
-                <td class="p-3">{{ t.name }}<span class="block text-xs text-navy/50">{{ t.paid ? 'Paid' : 'Unpaid' }}</span></td>
+                <td class="p-3">{{ t.name }}<span class="block text-xs text-navy/70">{{ t.paid ? 'Paid' : 'Unpaid' }}</span></td>
                 <td class="p-3">
                   <input class="lx-input w-28" type="number" min="0" max="366" [attr.aria-label]="'Days per year for ' + t.name" placeholder="No limit"
                          [value]="t.annualDays ?? ''" (change)="setDays(t, $any($event.target).value)" />
@@ -40,7 +40,7 @@ interface Holiday { date: string; name: string }
           </tbody>
         </table>
       </div>
-      <p class="mt-2 text-xs text-navy/60">Leave the days empty for no limit. Changes apply to new requests; leave already approved is not changed.</p>
+      <p class="mt-2 text-xs text-navy/70">Leave the days empty for no limit. Changes apply to new requests; leave already approved is not changed.</p>
 
       <div class="mt-8 flex flex-wrap items-end justify-between gap-3">
         <h2 class="text-sm font-semibold uppercase tracking-wide text-gold-dark">Public holidays</h2>
@@ -63,7 +63,7 @@ interface Holiday { date: string; name: string }
                 <td class="p-3">{{ h.date | date: 'EEE d MMM y' }}</td><td class="p-3">{{ h.name }}</td>
                 <td class="lx-actions"><lx-row-menu [actions]="holidayActions" [label]="'Actions for ' + h.name" (selected)="remove(h)" /></td>
               </tr>
-            } @empty { <tr><td class="p-6 text-center text-navy/60" colspan="3">No public holidays listed for {{ year() }}.</td></tr> }
+            } @empty { <tr><td class="p-6 text-center text-navy/70" colspan="3">No public holidays listed for {{ year() }}.</td></tr> }
           </tbody>
         </table>
         <lx-pager [hideWhenFits]="true" [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />

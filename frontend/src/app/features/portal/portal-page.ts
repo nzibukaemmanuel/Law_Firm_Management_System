@@ -17,7 +17,7 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
   template: `
     <section class="mx-auto max-w-4xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>
-      @if (me(); as m) { <p class="text-navy/60">{{ m.clientName }} - client {{ m.clientReference }}</p> }
+      @if (me(); as m) { <p class="text-navy/70">{{ m.clientName }} - client {{ m.clientReference }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Portal sections">
@@ -32,26 +32,26 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
             <ul class="space-y-3">
               @for (m of matters(); track m.id) {
                 <li class="lx-card"><p class="font-medium text-navy">{{ m.title }}</p>
-                  <p class="text-sm text-navy/60">{{ m.reference }} - {{ m.category }} - opened {{ m.openedOn | date: 'mediumDate' }}</p>
+                  <p class="text-sm text-navy/70">{{ m.reference }} - {{ m.category }} - opened {{ m.openedOn | date: 'mediumDate' }}</p>
                   <p class="mt-2 text-sm"><span class="lx-badge-neutral">{{ pretty(m.status) }}</span>
                     @if (m.leadLawyer) { <span class="ml-2 text-navy/70">Your lawyer: {{ m.leadLawyer }}</span> }</p></li>
-              } @empty { <li class="lx-card text-center text-navy/60">You have no matters yet.</li> }
+              } @empty { <li class="lx-card text-center text-navy/70">You have no matters yet.</li> }
             </ul>
           }
           @case ('documents') {
             <div class="lx-card overflow-x-auto p-0"><table class="lx-table">
               <thead><tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>@for (d of docPaging.rows(); track d.id) {
-                <tr class="border-b border-navy/5 last:border-0"><td class="px-4 py-3 font-medium">{{ d.title }}<span class="block text-xs text-navy/60">{{ d.category }}</span></td>
+                <tr class="border-b border-navy/5 last:border-0"><td class="px-4 py-3 font-medium">{{ d.title }}<span class="block text-xs text-navy/70">{{ d.category }}</span></td>
                   <td class="px-4 py-3">{{ d.matterReference || '-' }}</td><td class="px-4 py-3">{{ d.updatedAt | date: 'mediumDate' }}</td>
                   <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'download', label: 'Download', icon: 'download' }]" [label]="'Actions for ' + d.title" (selected)="download(d)" /></td></tr>
-              } @empty { <tr><td colspan="4" class="px-4 py-10 text-center text-navy/60">Your lawyer has not shared any documents yet.</td></tr> }</tbody></table>
+              } @empty { <tr><td colspan="4" class="px-4 py-10 text-center text-navy/70">Your lawyer has not shared any documents yet.</td></tr> }</tbody></table>
               <lx-pager [page]="docPaging.page()" [size]="docPaging.size()" [total]="docPaging.total()" (pageChange)="docPaging.goto($event)" (sizeChange)="docPaging.setSize($event)" /></div>
           }
           @case ('send') {
             <div class="lx-card">
               <h2 class="text-lg font-semibold">Send a document to your law firm</h2>
-              <p class="mt-1 text-sm text-navy/60">Your lawyer reviews it before it is added to your file. PDF, Word, Excel, PowerPoint, text and image files up to 25 MB.</p>
+              <p class="mt-1 text-sm text-navy/70">Your lawyer reviews it before it is added to your file. PDF, Word, Excel, PowerPoint, text and image files up to 25 MB.</p>
               <form class="mt-3 space-y-3" [formGroup]="uploadForm" (ngSubmit)="sendFile()" novalidate>
                 <div><label class="lx-label" for="up-f">File</label><input id="up-f" type="file" class="lx-input" (change)="pick($event)" /></div>
                 <div><label class="lx-label" for="up-m">Matter (optional)</label>
@@ -64,15 +64,15 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
             <ul class="mt-4 space-y-2">
               @for (u of uploads(); track u.id) {
                 <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm"><span><span class="font-medium">{{ u.filename }}</span>
-                    <span class="block text-xs text-navy/60">Sent {{ u.createdAt | date: 'medium' }}@if (u.reviewNote) { - {{ u.reviewNote }} }</span></span>
+                    <span class="block text-xs text-navy/70">Sent {{ u.createdAt | date: 'medium' }}@if (u.reviewNote) { - {{ u.reviewNote }} }</span></span>
                   <span [class]="u.status === 'ACCEPTED' ? 'lx-badge-ok' : u.status === 'REJECTED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ u.status === 'PENDING' ? 'Waiting for review' : pretty(u.status) }}</span></li>
-              } @empty { <li class="text-sm text-navy/60">You have not sent any documents.</li> }
+              } @empty { <li class="text-sm text-navy/70">You have not sent any documents.</li> }
             </ul>
           }
           @case ('appointments') {
             <div class="lx-card">
               <h2 class="text-lg font-semibold">Ask for an appointment</h2>
-              <p class="mt-1 text-sm text-navy/60">The firm will confirm a time or suggest another. Please do not put confidential details in the topic.</p>
+              <p class="mt-1 text-sm text-navy/70">The firm will confirm a time or suggest another. Please do not put confidential details in the topic.</p>
               <form class="mt-3 grid gap-3 sm:grid-cols-2" [formGroup]="apptForm" (ngSubmit)="requestAppointment()" novalidate>
                 <div><label class="lx-label" for="ap-s">Preferred date and time</label><input id="ap-s" type="datetime-local" class="lx-input" formControlName="start" /></div>
                 <div><label class="lx-label" for="ap-d">Length</label><select id="ap-d" class="lx-input" formControlName="durationMinutes">
@@ -87,37 +87,37 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
             <ul class="mt-4 space-y-2">
               @for (a of appointments(); track a.id) {
                 <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm"><span><span class="font-medium">{{ a.topic }}</span>
-                    <span class="block text-xs text-navy/60">{{ a.preferredStart | date: 'medium' }}, {{ a.durationMinutes }} minutes@if (a.responseNote) { - {{ a.responseNote }} }</span></span>
+                    <span class="block text-xs text-navy/70">{{ a.preferredStart | date: 'medium' }}, {{ a.durationMinutes }} minutes@if (a.responseNote) { - {{ a.responseNote }} }</span></span>
                   <span [class]="a.status === 'CONFIRMED' ? 'lx-badge-ok' : a.status === 'DECLINED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ a.status === 'PENDING' ? 'Waiting for the firm' : pretty(a.status) }}</span></li>
-              } @empty { <li class="text-sm text-navy/60">You have not asked for any appointments.</li> }
+              } @empty { <li class="text-sm text-navy/70">You have not asked for any appointments.</li> }
             </ul>
           }
           @case ('invoices') {
             <ul class="space-y-3">
               @for (i of invoices(); track i.id) {
-                <li class="lx-card"><div class="flex flex-wrap items-center justify-between gap-2"><p class="font-medium text-navy">{{ i.invoiceNumber }} <span class="text-sm font-normal text-navy/60">{{ i.matterReference }}</span></p>
+                <li class="lx-card"><div class="flex flex-wrap items-center justify-between gap-2"><p class="font-medium text-navy">{{ i.invoiceNumber }} <span class="text-sm font-normal text-navy/70">{{ i.matterReference }}</span></p>
                     <span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) }}</span></div>
                   <ul class="mt-2 text-sm">@for (l of i.lines; track $index) { <li class="flex justify-between"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
                   <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>Total {{ rwf(i.total) }}</span><span>Balance {{ rwf(i.balance) }}{{ i.dueDate ? ', due ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p></li>
-              } @empty { <li class="lx-card text-center text-navy/60">No invoices.</li> }
+              } @empty { <li class="lx-card text-center text-navy/70">No invoices.</li> }
             </ul>
-            <p class="mt-3 text-xs text-navy/60">To pay, use the details your law firm gave you and quote the invoice number.</p>
+            <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number.</p>
           }
           @case ('messages') {
             <div class="lx-card">
               <ul class="max-h-96 space-y-2 overflow-y-auto text-sm" aria-live="polite">
                 @for (m of messages(); track m.id) {
                   <li [class]="m.senderKind === 'CLIENT' ? 'ml-8 rounded-lg bg-navy/5 p-3' : 'mr-8 rounded-lg bg-soft p-3'">
-                    <span class="font-medium">{{ m.senderName }}</span> <span class="text-xs text-navy/50">{{ m.createdAt | date: 'medium' }} {{ m.matterReference }}</span>
+                    <span class="font-medium">{{ m.senderName }}</span> <span class="text-xs text-navy/70">{{ m.createdAt | date: 'medium' }} {{ m.matterReference }}</span>
                     <p class="mt-1 whitespace-pre-line">{{ m.body }}</p></li>
-                } @empty { <li class="text-navy/60">No messages yet.</li> }
+                } @empty { <li class="text-navy/70">No messages yet.</li> }
               </ul>
               <form [formGroup]="msgForm" (ngSubmit)="send()" class="mt-3 flex gap-2" novalidate>
                 <label class="sr-only" for="pm-b">Message to your law firm</label>
                 <input id="pm-b" class="lx-input flex-1" formControlName="body" placeholder="Write to your law firm" />
                 <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send</button>
               </form>
-              <p class="mt-2 text-xs text-navy/60">For urgent matters, please phone your lawyer. Messages are not monitored around the clock.</p>
+              <p class="mt-2 text-xs text-navy/70">For urgent matters, please phone your lawyer. Messages are not monitored around the clock.</p>
             </div>
           }
         }

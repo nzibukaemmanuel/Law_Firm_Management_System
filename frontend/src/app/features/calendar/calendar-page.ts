@@ -17,7 +17,7 @@ const TYPE_BADGE: Record<string, string> = { HEARING: 'lx-badge-bad', DEADLINE: 
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Calendar</h1>
-          <p class="text-navy/60">Appointments, hearings, deadlines and meetings you are involved in or may see through your matters.</p></div>
+          <p class="text-navy/70">Appointments, hearings, deadlines and meetings you are involved in or may see through your matters.</p></div>
         @if (canWrite()) { <button class="lx-btn-primary" type="button" (click)="openCreate()">New event</button> }
       </div>
 
@@ -44,7 +44,7 @@ const TYPE_BADGE: Record<string, string> = { HEARING: 'lx-badge-bad', DEADLINE: 
                     <time class="w-14 shrink-0 text-sm font-medium text-navy" [attr.datetime]="e.startsAt">{{ e.startsAt | date: 'HH:mm' }}</time>
                     <span class="min-w-0 flex-1">
                       <span class="block truncate font-medium" [class.line-through]="e.status === 'CANCELLED'">{{ e.title }}</span>
-                      <span class="block text-xs text-navy/60">{{ e.matterReference }} {{ e.location || e.court || '' }}</span>
+                      <span class="block text-xs text-navy/70">{{ e.matterReference }} {{ e.location || e.court || '' }}</span>
                     </span>
                     <span [class]="badge(e.eventType)">{{ pretty(e.eventType) }}</span>
                     @if (e.status !== 'SCHEDULED') { <span class="lx-badge-neutral">{{ pretty(e.status) }}</span> }
@@ -53,7 +53,7 @@ const TYPE_BADGE: Record<string, string> = { HEARING: 'lx-badge-bad', DEADLINE: 
               }
             </ul>
           </div>
-        } @empty { <p class="lx-card py-10 text-center text-navy/60">Nothing scheduled this month.</p> }
+        } @empty { <p class="lx-card py-10 text-center text-navy/70">Nothing scheduled this month.</p> }
       </div>
     </section>
 
@@ -68,7 +68,7 @@ const TYPE_BADGE: Record<string, string> = { HEARING: 'lx-badge-bad', DEADLINE: 
                 @for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
           </div>
           <div><label class="lx-label" for="ev-title">Title</label><input id="ev-title" class="lx-input" formControlName="title" />
-            <p class="mt-1 text-xs text-navy/50">Titles may be visible to attendees; avoid sensitive detail.</p></div>
+            <p class="mt-1 text-xs text-navy/70">Titles may be visible to attendees; avoid sensitive detail.</p></div>
           <div class="grid gap-3 sm:grid-cols-2">
             <div><label class="lx-label" for="ev-start">Starts</label><input id="ev-start" type="datetime-local" class="lx-input" formControlName="startsAt" /></div>
             <div><label class="lx-label" for="ev-end">Ends (optional)</label><input id="ev-end" type="datetime-local" class="lx-input" formControlName="endsAt" /></div>
@@ -96,15 +96,15 @@ const TYPE_BADGE: Record<string, string> = { HEARING: 'lx-badge-bad', DEADLINE: 
       <lx-modal [heading]="e.title" (closed)="close()">
         <p class="flex flex-wrap items-center gap-2 text-sm"><span [class]="badge(e.eventType)">{{ pretty(e.eventType) }}</span>
           <span class="lx-badge-neutral">{{ pretty(e.status) }}</span>
-          @if (e.rescheduleCount) { <span class="text-navy/60">Rescheduled {{ e.rescheduleCount }}x</span> }</p>
+          @if (e.rescheduleCount) { <span class="text-navy/70">Rescheduled {{ e.rescheduleCount }}x</span> }</p>
         <dl class="mt-3 grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
-          <dt class="text-navy/60">When</dt><dd>{{ e.startsAt | date: 'EEE d MMM y, HH:mm' }}{{ e.endsAt ? ' to ' + (e.endsAt | date: 'HH:mm') : '' }}</dd>
-          @if (e.matterReference) { <dt class="text-navy/60">Matter</dt><dd>{{ e.matterReference }}</dd> }
-          @if (e.court) { <dt class="text-navy/60">Court</dt><dd>{{ e.court }}</dd> }
-          @if (e.location) { <dt class="text-navy/60">Location</dt><dd>{{ e.location }}</dd> }
-          @if (e.description) { <dt class="text-navy/60">Notes</dt><dd>{{ e.description }}</dd> }
-          @if (e.attendees.length) { <dt class="text-navy/60">Attendees</dt><dd>{{ names(e) }}</dd> }
-          @if (e.statusReason) { <dt class="text-navy/60">Reason</dt><dd>{{ e.statusReason }}</dd> }
+          <dt class="text-navy/70">When</dt><dd>{{ e.startsAt | date: 'EEE d MMM y, HH:mm' }}{{ e.endsAt ? ' to ' + (e.endsAt | date: 'HH:mm') : '' }}</dd>
+          @if (e.matterReference) { <dt class="text-navy/70">Matter</dt><dd>{{ e.matterReference }}</dd> }
+          @if (e.court) { <dt class="text-navy/70">Court</dt><dd>{{ e.court }}</dd> }
+          @if (e.location) { <dt class="text-navy/70">Location</dt><dd>{{ e.location }}</dd> }
+          @if (e.description) { <dt class="text-navy/70">Notes</dt><dd>{{ e.description }}</dd> }
+          @if (e.attendees.length) { <dt class="text-navy/70">Attendees</dt><dd>{{ names(e) }}</dd> }
+          @if (e.statusReason) { <dt class="text-navy/70">Reason</dt><dd>{{ e.statusReason }}</dd> }
         </dl>
         @if (e.canEdit) {
           <form [formGroup]="actionForm" class="mt-5 space-y-3 border-t border-navy/10 pt-4" novalidate>

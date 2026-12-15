@@ -25,7 +25,7 @@ interface RescanResult { scanned: number; quarantined: number; failed: number }
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Quarantined files</h1>
-          <p class="text-navy/60">Files that failed a virus scan. They cannot be opened by anyone until released. Stored files are re-scanned every hour.</p></div>
+          <p class="text-navy/70">Files that failed a virus scan. They cannot be opened by anyone until released. Stored files are re-scanned every hour.</p></div>
         <button class="lx-btn-primary" type="button" (click)="scanNow()" [disabled]="busy()">Scan now</button>
       </div>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
@@ -39,14 +39,14 @@ interface RescanResult { scanned: number; quarantined: number; failed: number }
           <tbody>
             @for (f of paging.rows(); track f.versionId) {
               <tr class="border-t border-navy/10">
-                <td class="p-3">{{ f.title }} <span class="text-xs text-navy/50">v{{ f.versionNo }}</span></td>
+                <td class="p-3">{{ f.title }} <span class="text-xs text-navy/70">v{{ f.versionNo }}</span></td>
                 <td class="p-3">{{ f.filename }}</td>
                 <td class="p-3 font-mono text-xs">{{ f.signature }}</td>
                 <td class="p-3">{{ f.quarantinedAt | date: 'medium' }}</td>
                 <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'release', label: 'Release file', icon: 'check' }]" [label]="'Actions for ' + f.filename" (selected)="open(f)" /></td>
               </tr>
             } @empty {
-              <tr><td class="p-6 text-center text-navy/60" colspan="5">No quarantined files.</td></tr>
+              <tr><td class="p-6 text-center text-navy/70" colspan="5">No quarantined files.</td></tr>
             }
           </tbody>
         </table>

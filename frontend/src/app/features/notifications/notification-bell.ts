@@ -26,10 +26,10 @@ import { Inbox, NotificationItem } from '../../core/legal-models';
               <li>
                 <button type="button" class="block w-full px-4 py-3 text-left text-sm hover:bg-soft" (click)="go(n)">
                   <span [class.font-semibold]="!n.read">{{ n.title }}</span>
-                  <time class="block text-xs text-navy/50" [attr.datetime]="n.createdAt">{{ n.createdAt | date: 'medium' }}</time>
+                  <time class="block text-xs text-navy/70" [attr.datetime]="n.createdAt">{{ n.createdAt | date: 'medium' }}</time>
                 </button>
               </li>
-            } @empty { <li class="px-4 py-6 text-center text-sm text-navy/60">You are all caught up.</li> }
+            } @empty { <li class="px-4 py-6 text-center text-sm text-navy/70">You are all caught up.</li> }
           </ul>
         </div>
       }

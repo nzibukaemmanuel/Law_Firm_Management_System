@@ -8,7 +8,7 @@ import { DocumentsPanel } from './documents-panel';
   template: `
     <section class="mx-auto max-w-6xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Documents</h1>
-      <p class="mb-6 text-navy/60">Documents you are allowed to open. To add a document, open the matter and use its Documents tab.</p>
+      <p class="mb-6 text-navy/70">Documents you are allowed to open. To add a document, open the matter and use its Documents tab.</p>
       <lx-documents-panel />
     </section>
   `,

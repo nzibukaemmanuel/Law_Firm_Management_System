@@ -24,7 +24,7 @@ const STATUS_BADGE: Record<string, string> = {
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Billing</h1>
-          <p class="text-navy/60">Invoices, payments, time and expenses. Amounts are in Rwandan francs.</p></div>
+          <p class="text-navy/70">Invoices, payments, time and expenses. Amounts are in Rwandan francs.</p></div>
         <div class="flex flex-wrap gap-2">
           @if (canLogTime()) { <button class="lx-btn-ghost" type="button" (click)="openTime()">Log time</button> }
           @if (canExpense()) { <button class="lx-btn-ghost" type="button" (click)="openExpense()">Add expense</button> }
@@ -34,9 +34,9 @@ const STATUS_BADGE: Record<string, string> = {
 
       @if (summary(); as s) {
         <div class="mt-5 grid gap-4 sm:grid-cols-3">
-          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/60">Outstanding</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.outstanding) }}</p><p class="text-xs text-navy/60">{{ s.issuedCount }} open invoices</p></div>
-          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/60">Overdue</p><p class="mt-2 font-serif text-3xl font-semibold" [class.text-danger]="s.overdue > 0">{{ rwf(s.overdue) }}</p></div>
-          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/60">Collected this month</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.collectedThisMonth) }}</p></div>
+          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Outstanding</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.outstanding) }}</p><p class="text-xs text-navy/70">{{ s.issuedCount }} open invoices</p></div>
+          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Overdue</p><p class="mt-2 font-serif text-3xl font-semibold" [class.text-danger]="s.overdue > 0">{{ rwf(s.overdue) }}</p></div>
+          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Collected this month</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.collectedThisMonth) }}</p></div>
         </div>
       }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
@@ -48,21 +48,21 @@ const STATUS_BADGE: Record<string, string> = {
       </div>
       <div class="lx-card mt-3 overflow-x-auto p-0">
         <table class="lx-table">
-          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
             <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Client / matter</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3 text-right">Balance</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             @for (i of paging.rows(); track i.id) {
               <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(i.id)" (keydown.enter)="view(i.id)">
                 <td class="px-4 py-3 font-medium">{{ i.invoiceNumber || 'Draft' }}</td>
-                <td class="px-4 py-3">{{ i.clientName }}<span class="block text-xs text-navy/60">{{ i.matterReference }}</span></td>
+                <td class="px-4 py-3">{{ i.clientName }}<span class="block text-xs text-navy/70">{{ i.matterReference }}</span></td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.total) }}</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
                 <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="badge(i.status)">{{ pretty(i.status) }}</span></td>
                 <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'view', label: 'View invoice', icon: 'eye' }]" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="view(i.id)" /></td>
               </tr>
-            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No invoices.</td></tr> }
+            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No invoices.</td></tr> }
           </tbody>
         </table>
         <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
@@ -72,39 +72,39 @@ const STATUS_BADGE: Record<string, string> = {
     @if (detail(); as d) {
       <lx-modal [heading]="d.summary.invoiceNumber || 'Draft invoice'" (closed)="detail.set(null)">
         <p class="flex flex-wrap items-center gap-2 text-sm"><span [class]="badge(d.summary.status)">{{ pretty(d.summary.status) }}</span>
-          <span class="text-navy/60">{{ d.summary.clientName }} - {{ d.summary.matterReference }}</span></p>
+          <span class="text-navy/70">{{ d.summary.clientName }} - {{ d.summary.matterReference }}</span></p>
         <table class="mt-3 w-full text-sm">
-          <thead class="text-xs uppercase text-navy/60"><tr><th class="py-1 text-left">Description</th><th class="py-1 text-right">Qty</th><th class="py-1 text-right">Unit</th><th class="py-1 text-right">Amount</th></tr></thead>
+          <thead class="text-xs uppercase text-navy/70"><tr><th class="py-1 text-left">Description</th><th class="py-1 text-right">Qty</th><th class="py-1 text-right">Unit</th><th class="py-1 text-right">Amount</th></tr></thead>
           <tbody>@for (it of d.items; track it.lineNo) {
             <tr class="border-t border-navy/5"><td class="py-1.5 pr-2">{{ it.description }}</td><td class="text-right tabular-nums">{{ it.quantity }}</td><td class="text-right tabular-nums">{{ it.unitAmount }}</td><td class="text-right tabular-nums">{{ it.amount }}</td></tr>
           }</tbody>
         </table>
         <dl class="mt-3 ml-auto grid w-64 grid-cols-2 gap-y-1 text-sm">
-          <dt class="text-navy/60">Subtotal</dt><dd class="text-right tabular-nums">{{ rwf(d.subtotal) }}</dd>
-          <dt class="text-navy/60">Tax ({{ d.taxRate }}%)</dt><dd class="text-right tabular-nums">{{ rwf(d.taxAmount) }}</dd>
+          <dt class="text-navy/70">Subtotal</dt><dd class="text-right tabular-nums">{{ rwf(d.subtotal) }}</dd>
+          <dt class="text-navy/70">Tax ({{ d.taxRate }}%)</dt><dd class="text-right tabular-nums">{{ rwf(d.taxAmount) }}</dd>
           <dt class="font-semibold">Total</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(d.summary.total) }}</dd>
-          @if (d.creditedAmount) { <dt class="text-navy/60">Credit notes</dt><dd class="text-right tabular-nums">- {{ rwf(d.creditedAmount) }}</dd> }
-          <dt class="text-navy/60">Paid</dt><dd class="text-right tabular-nums">{{ rwf(d.summary.paidAmount) }}</dd>
-          @if (d.withheldAmount) { <dt class="text-navy/60">Tax withheld</dt><dd class="text-right tabular-nums">{{ rwf(d.withheldAmount) }}</dd> }
-          @if (d.refundedAmount) { <dt class="text-navy/60">Refunded</dt><dd class="text-right tabular-nums">- {{ rwf(d.refundedAmount) }}</dd> }
+          @if (d.creditedAmount) { <dt class="text-navy/70">Credit notes</dt><dd class="text-right tabular-nums">- {{ rwf(d.creditedAmount) }}</dd> }
+          <dt class="text-navy/70">Paid</dt><dd class="text-right tabular-nums">{{ rwf(d.summary.paidAmount) }}</dd>
+          @if (d.withheldAmount) { <dt class="text-navy/70">Tax withheld</dt><dd class="text-right tabular-nums">{{ rwf(d.withheldAmount) }}</dd> }
+          @if (d.refundedAmount) { <dt class="text-navy/70">Refunded</dt><dd class="text-right tabular-nums">- {{ rwf(d.refundedAmount) }}</dd> }
           <dt class="font-semibold">Balance</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(d.summary.balance) }}</dd>
         </dl>
         @if (d.voidReason) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm">Voided: {{ d.voidReason }}</p> }
-        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Payments</h3>
+        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Payments</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
-          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/50">by {{ p.recordedBy }}</span></span><span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/60">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
-          } @empty { <li class="py-1.5 text-navy/60">No payments yet.</li> }
+          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/70">by {{ p.recordedBy }}</span></span><span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
+          } @empty { <li class="py-1.5 text-navy/70">No payments yet.</li> }
         </ul>
         @if (d.creditNotes?.length) {
-          <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Credit notes</h3>
+          <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Credit notes</h3>
           <ul class="mt-1 divide-y divide-navy/5 text-sm">
-            @for (c of d.creditNotes; track c.id) { <li class="flex justify-between py-1.5"><span>{{ c.creditNumber }} - {{ c.reason }} <span class="text-navy/50">by {{ c.createdBy }}</span></span><span class="tabular-nums">- {{ rwf(c.amount) }}</span></li> }
+            @for (c of d.creditNotes; track c.id) { <li class="flex justify-between py-1.5"><span>{{ c.creditNumber }} - {{ c.reason }} <span class="text-navy/70">by {{ c.createdBy }}</span></span><span class="tabular-nums">- {{ rwf(c.amount) }}</span></li> }
           </ul>
         }
         @if (d.refunds?.length) {
-          <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Refunds</h3>
+          <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Refunds</h3>
           <ul class="mt-1 divide-y divide-navy/5 text-sm">
-            @for (f of d.refunds; track f.id) { <li class="flex justify-between py-1.5"><span>{{ f.refundedOn | date: 'mediumDate' }} - {{ pretty(f.method) }} {{ f.reference }} - {{ f.reason }} <span class="text-navy/50">by {{ f.recordedBy }}</span></span><span class="tabular-nums">- {{ rwf(f.amount) }}</span></li> }
+            @for (f of d.refunds; track f.id) { <li class="flex justify-between py-1.5"><span>{{ f.refundedOn | date: 'mediumDate' }} - {{ pretty(f.method) }} {{ f.reference }} - {{ f.reason }} <span class="text-navy/70">by {{ f.recordedBy }}</span></span><span class="tabular-nums">- {{ rwf(f.amount) }}</span></li> }
           </ul>
         }
         @if (notice()) { <p class="mt-3 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
@@ -129,7 +129,7 @@ const STATUS_BADGE: Record<string, string> = {
             <form [formGroup]="creditForm" (ngSubmit)="credit(d)" class="mt-3 grid gap-2 sm:grid-cols-3" novalidate>
               <div><label class="lx-label" for="cn-a">Credit amount (RWF)</label><input id="cn-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
               <div class="sm:col-span-2"><label class="lx-label" for="cn-r">Reason</label><input id="cn-r" class="lx-input" maxlength="500" formControlName="reason" /></div>
-              <p class="text-xs text-navy/60 sm:col-span-3">A credit note lowers what the client owes. If they have already paid, the excess can then be refunded.</p>
+              <p class="text-xs text-navy/70 sm:col-span-3">A credit note lowers what the client owes. If they have already paid, the excess can then be refunded.</p>
               <div class="sm:col-span-3 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Issue credit note</button></div>
             </form>
           }
@@ -140,7 +140,7 @@ const STATUS_BADGE: Record<string, string> = {
               <div><label class="lx-label" for="rf-r">Reference</label><input id="rf-r" class="lx-input" formControlName="reference" /></div>
               <div><label class="lx-label" for="rf-d">Refunded on</label><input id="rf-d" type="date" class="lx-input" formControlName="refundedOn" /></div>
               <div class="sm:col-span-4"><label class="lx-label" for="rf-w">Reason</label><input id="rf-w" class="lx-input" maxlength="500" formControlName="reason" /></div>
-              <p class="text-xs text-navy/60 sm:col-span-4">Up to {{ rwf(d.refundableAmount ?? 0) }} has been overpaid and can be refunded. Tax withheld is never refunded.</p>
+              <p class="text-xs text-navy/70 sm:col-span-4">Up to {{ rwf(d.refundableAmount ?? 0) }} has been overpaid and can be refunded. Tax withheld is never refunded.</p>
               <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record refund</button></div>
             </form>
           }
@@ -168,7 +168,7 @@ const STATUS_BADGE: Record<string, string> = {
                 @for (t of unbilledTime(); track t.id) { <label class="flex items-center gap-2"><input type="checkbox" [checked]="pickedTime().has(t.id)" (change)="pick(pickedTime, t.id)" /> {{ t.workDate }} {{ t.userName }} - {{ t.description }} ({{ t.hours }}h, {{ rwf(t.amount) }})</label> }
                 @for (e of unbilledExp(); track e.id) { <label class="flex items-center gap-2"><input type="checkbox" [checked]="pickedExp().has(e.id)" (change)="pick(pickedExp, e.id)" /> {{ e.incurredOn }} Expense - {{ e.description }} ({{ rwf(e.amount) }})</label> }
               </div></fieldset>
-          } @else if (invForm.controls.matterId.value) { <p class="text-sm text-navy/60">No unbilled time or expenses on this matter. You can add a manual line below.</p> }
+          } @else if (invForm.controls.matterId.value) { <p class="text-sm text-navy/70">No unbilled time or expenses on this matter. You can add a manual line below.</p> }
           <div class="grid gap-2 sm:grid-cols-3">
             <div class="sm:col-span-3"><label class="lx-label" for="iv-d">Manual line (optional)</label><input id="iv-d" class="lx-input" formControlName="itemDescription" placeholder="Description, e.g. Fixed fee" /></div>
             <div><label class="lx-label" for="iv-q">Quantity</label><input id="iv-q" type="number" min="0.01" step="0.01" class="lx-input" formControlName="itemQuantity" /></div>
@@ -176,7 +176,7 @@ const STATUS_BADGE: Record<string, string> = {
             <div><label class="lx-label" for="iv-t">Tax rate %</label><input id="iv-t" type="number" min="0" max="100" class="lx-input" formControlName="taxRate" /></div>
           </div>
           <div><label class="lx-label" for="iv-due">Due date</label><input id="iv-due" type="date" class="lx-input" formControlName="dueDate" /></div>
-          <p class="text-xs text-navy/60">Tax is entered per invoice; confirm the applicable rate with the firm's accountant.</p>
+          <p class="text-xs text-navy/70">Tax is entered per invoice; confirm the applicable rate with the firm's accountant.</p>
           @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
           <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="mode.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Create draft</button></div>
         </form>

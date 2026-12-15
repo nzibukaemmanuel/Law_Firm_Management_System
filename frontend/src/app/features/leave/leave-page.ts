@@ -23,7 +23,7 @@ interface LeaveRequest {
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Leave</h1>
-          <p class="text-navy/60">Request time off and follow its approval. Days are working days (Monday to Friday, not counting public holidays).</p></div>
+          <p class="text-navy/70">Request time off and follow its approval. Days are working days (Monday to Friday, not counting public holidays).</p></div>
         <button class="lx-btn-primary" type="button" (click)="creating.set(true)">Request leave</button>
       </div>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
@@ -33,9 +33,9 @@ interface LeaveRequest {
       <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         @for (b of balances(); track b.code) {
           <div class="lx-card">
-            <p class="text-sm text-navy/60">{{ b.name }}</p>
+            <p class="text-sm text-navy/70">{{ b.name }}</p>
             <p class="mt-1 text-2xl font-semibold">{{ b.remaining === null ? 'No limit' : b.remaining + ' left' }}</p>
-            <p class="text-xs text-navy/50">{{ b.used }} taken, {{ b.pending }} awaiting approval{{ b.entitlement === null ? '' : ' of ' + b.entitlement }}</p>
+            <p class="text-xs text-navy/70">{{ b.used }} taken, {{ b.pending }} awaiting approval{{ b.entitlement === null ? '' : ' of ' + b.entitlement }}</p>
           </div>
         }
       </div>
@@ -48,17 +48,17 @@ interface LeaveRequest {
             <tbody>
               @for (r of pendingPaging.rows(); track r.id) {
                 <tr class="border-t border-navy/10">
-                  <td class="p-3">{{ r.userName }}@if (r.reason) { <span class="block text-xs text-navy/50">{{ r.reason }}</span> }</td>
+                  <td class="p-3">{{ r.userName }}@if (r.reason) { <span class="block text-xs text-navy/70">{{ r.reason }}</span> }</td>
                   <td class="p-3">{{ r.typeName }}</td>
                   <td class="p-3">{{ r.startDate | date: 'mediumDate' }} to {{ r.endDate | date: 'mediumDate' }}</td>
                   <td class="p-3">{{ r.days }}</td>
                   <td class="lx-actions">
                     @if (r.userId !== me()?.id) {
                       <lx-row-menu [actions]="decisionActions" [label]="'Decide on request from ' + r.userName" (selected)="decide(r, $event)" />
-                    } @else { <span class="text-xs text-navy/60">Another approver decides yours</span> }
+                    } @else { <span class="text-xs text-navy/70">Another approver decides yours</span> }
                   </td>
                 </tr>
-              } @empty { <tr><td class="p-6 text-center text-navy/60" colspan="5">Nothing is waiting.</td></tr> }
+              } @empty { <tr><td class="p-6 text-center text-navy/70" colspan="5">Nothing is waiting.</td></tr> }
             </tbody>
           </table>
         <lx-pager [page]="pendingPaging.page()" [size]="pendingPaging.size()" [total]="pendingPaging.total()" (pageChange)="pendingPaging.goto($event)" (sizeChange)="pendingPaging.setSize($event)" />
@@ -76,12 +76,12 @@ interface LeaveRequest {
                 <td class="p-3">{{ r.startDate | date: 'mediumDate' }} to {{ r.endDate | date: 'mediumDate' }}</td>
                 <td class="p-3">{{ r.days }}</td>
                 <td class="p-3"><span [class]="badge(r.status)">{{ r.status }}</span>
-                  @if (r.decisionNote) { <span class="block text-xs text-navy/50">{{ r.decisionNote }}</span> }</td>
+                  @if (r.decisionNote) { <span class="block text-xs text-navy/70">{{ r.decisionNote }}</span> }</td>
                 <td class="lx-actions">
                   @if (r.status === 'PENDING' || r.status === 'APPROVED') { <lx-row-menu [actions]="ownActions" [label]="'Actions for ' + r.typeName" (selected)="cancel(r)" /> }
                 </td>
               </tr>
-            } @empty { <tr><td class="p-6 text-center text-navy/60" colspan="5">No leave requested yet.</td></tr> }
+            } @empty { <tr><td class="p-6 text-center text-navy/70" colspan="5">No leave requested yet.</td></tr> }
           </tbody>
         </table>
         <lx-pager [page]="minePaging.page()" [size]="minePaging.size()" [total]="minePaging.total()" (pageChange)="minePaging.goto($event)" (sizeChange)="minePaging.setSize($event)" />

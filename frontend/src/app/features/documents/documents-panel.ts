@@ -35,13 +35,13 @@ const MAX = 25 * 1024 * 1024;
           @for (d of paging.rows(); track d.id) {
             <tr class="border-b border-navy/5 last:border-0">
               <td class="px-4 py-3"><button type="button" class="text-left font-medium text-navy hover:text-gold-dark" (click)="open(d.id)">{{ d.title }}</button>
-                <p class="text-xs text-navy/60">{{ d.filename }} - {{ size(d.sizeBytes) }}{{ d.matterReference ? ' - ' + d.matterReference : '' }}</p></td>
+                <p class="text-xs text-navy/70">{{ d.filename }} - {{ size(d.sizeBytes) }}{{ d.matterReference ? ' - ' + d.matterReference : '' }}</p></td>
               <td class="px-4 py-3"><span [class]="d.confidentiality === 'HIGHLY_CONFIDENTIAL' ? 'lx-badge-bad' : 'lx-badge-neutral'">{{ pretty(d.confidentiality) }}</span></td>
               <td class="px-4 py-3">v{{ d.currentVersionNo }}</td>
               <td class="px-4 py-3 text-navy/70">{{ d.updatedAt | date: 'mediumDate' }}</td>
               <td class="lx-actions"><lx-row-menu [actions]="docActions" [label]="'Actions for ' + d.title" (selected)="onDocAction(d, $event)" /></td>
             </tr>
-          } @empty { <tr><td colspan="5" class="px-4 py-10 text-center text-navy/60">No documents you can access.</td></tr> }
+          } @empty { <tr><td colspan="5" class="px-4 py-10 text-center text-navy/70">No documents you can access.</td></tr> }
         </tbody>
       </table>
       <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
@@ -59,7 +59,7 @@ const MAX = 25 * 1024 * 1024;
             <div><label class="lx-label" for="up-conf">Confidentiality</label>
               <select id="up-conf" class="lx-input" formControlName="confidentiality">@for (l of levels; track l) { <option [value]="l">{{ pretty(l) }}</option> }</select></div>
           </div>
-          <p class="text-xs text-navy/60">Highly confidential documents are visible only to you, the lead lawyer and people you grant access to.</p>
+          <p class="text-xs text-navy/70">Highly confidential documents are visible only to you, the lead lawyer and people you grant access to.</p>
           @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
           <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="uploading.set(false)">Cancel</button>
             <button class="lx-btn-primary" type="submit" [disabled]="busy()">Upload</button></div>
@@ -70,12 +70,12 @@ const MAX = 25 * 1024 * 1024;
     @if (detail(); as d) {
       <lx-modal [heading]="d.title" (closed)="detail.set(null)">
         <p class="text-sm text-navy/70">{{ d.matterReference || 'Client document' }} - {{ pretty(d.confidentiality) }} - uploaded by {{ d.createdBy }}</p>
-        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Versions</h3>
+        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Versions</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
           @for (v of d.versions; track v.versionNo) {
             <li class="flex items-center justify-between gap-2 py-2">
-              <span>v{{ v.versionNo }} - {{ v.filename }} <span class="text-navy/60">({{ size(v.sizeBytes) }}, {{ v.uploadedBy }}, {{ v.uploadedAt | date: 'medium' }})</span>
-                @if (v.comment) { <span class="block text-xs text-navy/60">{{ v.comment }}</span> }</span>
+              <span>v{{ v.versionNo }} - {{ v.filename }} <span class="text-navy/70">({{ size(v.sizeBytes) }}, {{ v.uploadedBy }}, {{ v.uploadedAt | date: 'medium' }})</span>
+                @if (v.comment) { <span class="block text-xs text-navy/70">{{ v.comment }}</span> }</span>
               <lx-row-menu [actions]="versionActions(v.contentType)" [label]="'Actions for version ' + v.versionNo" (selected)="onVersion(d.id, v, $event)" />
             </li>
           }
@@ -91,8 +91,8 @@ const MAX = 25 * 1024 * 1024;
         }
         @if (d.access.canManagePermissions) {
           <div class="mt-4 border-t border-navy/10 pt-3">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-navy/60">Explicit access</h3>
-            <p class="text-xs text-navy/60">Required for highly confidential documents beyond you and the lead lawyer.</p>
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-navy/70">Explicit access</h3>
+            <p class="text-xs text-navy/70">Required for highly confidential documents beyond you and the lead lawyer.</p>
             <div class="mt-2 max-h-36 space-y-1 overflow-y-auto">
               @for (u of lawyers(); track u.id) {
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="granted().has(u.id)" (change)="toggleGrant(u.id)" />{{ u.fullName }}</label>

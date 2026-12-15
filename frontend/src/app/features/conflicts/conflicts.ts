@@ -19,14 +19,14 @@ const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', '
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Conflict checks</h1>
-          <p class="text-navy/60">Search existing clients and matter parties before taking on new work. The system only flags possible matches; a reviewer decides.</p></div>
+          <p class="text-navy/70">Search existing clients and matter parties before taking on new work. The system only flags possible matches; a reviewer decides.</p></div>
         @if (canCheck()) { <button class="lx-btn-primary" type="button" (click)="open()">New check</button> }
       </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-6 overflow-x-auto p-0">
         <table class="lx-table">
-          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/60">
+          <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
             <tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Purpose</th><th class="px-4 py-3">Requested by</th><th class="px-4 py-3">Matches</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Date</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
@@ -38,7 +38,7 @@ const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', '
                 <td class="px-4 py-3 text-navy/70">{{ c.createdAt | date: 'mediumDate' }}</td>
                 <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'view', label: 'View details', icon: 'eye' }]" [label]="'Actions for ' + c.reference" (selected)="view(c.id)" /></td>
               </tr>
-            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/60">No conflict checks yet.</td></tr> }
+            } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No conflict checks yet.</td></tr> }
           </tbody>
         </table>
         <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
@@ -73,16 +73,16 @@ const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', '
     @if (detail(); as d) {
       <lx-modal [heading]="d.reference" (closed)="detail.set(null)">
         <p class="text-sm"><span [class]="d.status === 'NO_MATCHES' ? 'lx-badge-ok' : 'lx-badge-neutral'">{{ pretty(d.decision || d.status) }}</span>
-          <span class="ml-2 text-navy/60">Requested by {{ d.requestedBy }}</span></p>
-        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Names searched</h3>
-        <ul class="mt-1 text-sm">@for (s of d.subjects; track s.id) { <li>{{ s.name }} <span class="text-navy/60">({{ pretty(s.role) }})</span></li> }</ul>
-        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/60">Possible matches</h3>
+          <span class="ml-2 text-navy/70">Requested by {{ d.requestedBy }}</span></p>
+        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Names searched</h3>
+        <ul class="mt-1 text-sm">@for (s of d.subjects; track s.id) { <li>{{ s.name }} <span class="text-navy/70">({{ pretty(s.role) }})</span></li> }</ul>
+        <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Possible matches</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
           @for (m of d.matches; track m.id) {
-            <li class="py-2"><span class="font-medium">{{ m.matchedName }}</span> <span class="text-navy/60">for "{{ m.subjectName }}"</span>
-              <span class="block text-xs text-navy/60">{{ pretty(m.entityType) }}, {{ m.matchedField === 'IDENTIFIER' ? 'same identifier' : 'similar name' }}
+            <li class="py-2"><span class="font-medium">{{ m.matchedName }}</span> <span class="text-navy/70">for "{{ m.subjectName }}"</span>
+              <span class="block text-xs text-navy/70">{{ pretty(m.entityType) }}, {{ m.matchedField === 'IDENTIFIER' ? 'same identifier' : 'similar name' }}
                 ({{ (m.score * 100).toFixed(0) }}%) {{ m.clientReference }} {{ m.matterReference }}</span></li>
-          } @empty { <li class="py-2 text-navy/60">No matches were found.</li> }
+          } @empty { <li class="py-2 text-navy/70">No matches were found.</li> }
         </ul>
         @if (d.reviewedBy) {
           <p class="mt-4 rounded-lg bg-soft p-3 text-sm">Reviewed by {{ d.reviewedBy }} - <strong>{{ pretty(d.decision) }}</strong>{{ d.reviewNotes ? ': ' + d.reviewNotes : '' }}</p>
@@ -94,7 +94,7 @@ const ROLES = ['PROSPECTIVE_CLIENT', 'OPPOSING_PARTY', 'RELATED_ORGANIZATION', '
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
             <div class="flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record decision</button></div>
           </form>
-        } @else { <p class="mt-4 text-sm text-navy/60">Waiting for a reviewer's decision.</p> }
+        } @else { <p class="mt-4 text-sm text-navy/70">Waiting for a reviewer's decision.</p> }
       </lx-modal>
     }
   `,

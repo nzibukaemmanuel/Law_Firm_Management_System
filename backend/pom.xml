@@ -31,6 +31,18 @@
 		<springdoc.version>3.2.1</springdoc.version>
 		<bouncycastle.version>1.87</bouncycastle.version>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>2.31.50</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -77,6 +89,11 @@
 			<groupId>org.apache.poi</groupId>
 			<artifactId>poi-ooxml</artifactId>
 			<version>6.0.1</version>
+		</dependency>
+		<!-- S3-compatible object storage (AWS S3, MinIO, Cloudflare R2) for documents, chosen with lexora.storage.type=s3 -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>com.github.librepdf</groupId>

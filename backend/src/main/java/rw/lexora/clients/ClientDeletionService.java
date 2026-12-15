@@ -83,7 +83,7 @@ public class ClientDeletionService {
         if (!found.isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, "CLIENT_HAS_RECORDS",
                     "This client cannot be deleted because it still has " + String.join(", ", found)
-                            + ". The firm keeps these records, so leave the client archived.");
+                            + ". Remove or delete them first (messages can be deleted from the client's chat), or leave the client archived.");
         }
         return c;
     }

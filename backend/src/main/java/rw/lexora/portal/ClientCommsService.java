@@ -160,6 +160,26 @@ public class ClientCommsService {
         return messages(clientId).stream().filter(m -> m.id().equals(id)).findFirst().orElseThrow();
     }
 
+    /**
+     * Removes one message for good. The text is gone, but the audit trail keeps who deleted it, when, why, who wrote it
+     * and when it was sent (never the text itself).
+     */
+    @Transactional
+    public void deleteMessage(UUID clientId, UUID messageId, String reason) {
+        Message m = messages(clientId).stream().filter(x -> x.id().equals(messageId)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Message"));
+        UUID sender = jdbc.queryForObject("select sender_user_id from messages where id = ?", UUID.class, messageId);
+        jdbc.update("delete from messages where id = ? and client_id = ?", messageId, clientId);
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("messageId", messageId.toString());
+        details.put("senderKind", m.senderKind());
+        details.put("senderUserId", String.valueOf(sender));
+        details.put("sentAt", m.createdAt().toString());
+        if (m.matterId() != null) details.put("matterId", m.matterId().toString());
+        details.put("reason", reason.trim());
+        audit.record("CLIENT_MESSAGE_DELETED", "CLIENT", clientId.toString(), details);
+    }
+
     /** Marks the client's messages as seen by staff (only those the staff member may see). */
     public void markRead(UUID clientId) {
         messages(clientId).stream().filter(m -> "CLIENT".equals(m.senderKind()) && !m.read()).forEach(m ->

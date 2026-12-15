@@ -16,7 +16,7 @@ interface ApprovalRequest {
 }
 
 const ACTION_LABEL: Record<string, string> = { CREDIT_NOTE: 'Credit note', REFUND: 'Refund', INVOICE_VOID: 'Void invoice',
-  TRUST_WITHDRAWAL: 'Trust withdrawal', TRUST_TRANSFER: 'Pay invoice from trust', TRUST_REVERSAL: 'Trust reversal', DOCUMENT_DISPOSAL: 'Dispose of document', CLIENT_DELETE: 'Delete client' };
+  TRUST_WITHDRAWAL: 'Trust withdrawal', TRUST_TRANSFER: 'Pay invoice from trust', TRUST_REVERSAL: 'Trust reversal', DOCUMENT_DISPOSAL: 'Dispose of document', CLIENT_DELETE: 'Delete client', PORTAL_ERASE: 'Erase portal login' };
 const BADGE: Record<string, string> = { PENDING: 'lx-badge-warn', APPROVED: 'lx-badge-ok', REJECTED: 'lx-badge-bad', CANCELLED: 'lx-badge-neutral' };
 
 /** Sensitive actions wait here for a second person. Approvers decide; requesters follow or withdraw their own. */

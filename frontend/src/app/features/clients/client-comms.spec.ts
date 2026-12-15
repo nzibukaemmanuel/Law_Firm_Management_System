@@ -123,7 +123,7 @@ describe('ClientComms', () => {
     f.detectChanges();
     open('New Person');
     f.detectChanges();
-    expect(items()).toEqual(['Resend invitation', 'Remove portal login']);
+    expect(items()).toEqual(['Resend invitation', 'Remove portal login', 'Erase login']);
 
     (Array.from(f.nativeElement.querySelectorAll('[role=menuitem]')).find((i) => (i as HTMLElement).textContent!.includes('Resend')) as HTMLElement).click();
     ctl.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/clients/c1/portal-users/u-pending/invite').flush(null);
@@ -165,5 +165,43 @@ describe('ClientComms', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Removed the portal login for new@acme.rw');
     ctl.match(() => true);
+  });
+
+  it('erases a revoked login with a reason, and only offers it with PORTAL_ERASE', async () => {
+    const run = async (perms: string[]) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+        { provide: AuthService, useValue: { hasAny: (c: string[]) => c.some((x) => perms.includes(x)) } }] });
+      const ctl = TestBed.inject(HttpTestingController);
+      const f = TestBed.createComponent(Host);
+      f.detectChanges();
+      await f.whenStable();
+      ctl.expectOne('/api/v1/clients/c1/portal-users').flush(env([{ userId: 'u-off', email: 'old@acme.rw', fullName: 'Old Person', status: 'DISABLED' }]));
+      ctl.expectOne('/api/v1/clients/c1/messages').flush(env([]));
+      ctl.expectOne('/api/v1/clients/c1/communications').flush(env([]));
+      f.detectChanges();
+      return { ctl, f };
+    };
+    const without = await run(['PORTAL_MANAGE']);
+    expect(without.f.nativeElement.querySelector('button[aria-label="Actions for Old Person"]')).toBeNull();
+
+    const { ctl, f } = await run(['PORTAL_MANAGE', 'PORTAL_ERASE']);
+    (f.nativeElement.querySelector('button[aria-label="Actions for Old Person"]') as HTMLElement).click();
+    f.detectChanges();
+    (Array.from(f.nativeElement.querySelectorAll('[role=menuitem]')).find((i) => (i as HTMLElement).textContent!.includes('Erase login')) as HTMLElement).click();
+    f.detectChanges();
+    const btn = () => Array.from(f.nativeElement.querySelectorAll('lx-modal button')).find((b) => (b as HTMLElement).textContent!.trim() === 'Erase login') as HTMLButtonElement;
+    expect(btn().disabled).toBe(true);
+    const input = f.nativeElement.querySelector('#er-reason') as HTMLInputElement;
+    input.value = 'Left the company';
+    input.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    btn().click();
+    const req = ctl.expectOne('/api/v1/clients/c1/portal-users/u-off/erase');
+    expect(req.request.body).toEqual({ reason: 'Left the company' });
+    req.flush(env({ erased: false, approval: { id: 'a1' } }), { status: 202, statusText: 'Accepted' });
+    ctl.match(() => true);
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('sent for approval');
   });
 });

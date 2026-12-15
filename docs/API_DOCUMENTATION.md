@@ -56,6 +56,7 @@ The `/users` endpoints are for staff only: for a client portal account every `/u
 | PUT | /clients/{id} | CLIENT_WRITE | Update (client type is immutable) |
 | POST | /clients/duplicate-check | CLIENT_WRITE | Check name / ID / registration / email / phone before saving |
 | POST | /clients/{id}/archive, /restore | CLIENT_ARCHIVE | Archive is refused (409) while the client has open matters |
+| POST | /clients/{id}/delete | CLIENT_DELETE | Body `{reason}`. Permanently deletes an ARCHIVED client that nothing refers to (409 `NOT_ARCHIVED`, or 409 `CLIENT_HAS_RECORDS` naming what is in the way). Needs a second person's approval (action `CLIENT_DELETE`): 202 with the approval while pending, 200 when approvals are off. The audit entry keeps the reference and reason, not the name |
 | GET | /clients/{id}/history | CLIENT_READ | Audit history |
 
 ## Matters (Phase 3)

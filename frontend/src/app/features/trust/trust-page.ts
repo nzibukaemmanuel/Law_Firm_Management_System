@@ -1,12 +1,18 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { TrustAccount, TrustEntry, TrustSummary, pretty, rwf } from '../../core/legal-models';
+import { ClientSummary, PAYMENT_METHODS, TrustAccount, TrustEntry, TrustResult, TrustSummary, pretty, rwf } from '../../core/legal-models';
+import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { LxSelect } from '../../core/ui/lx-select';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
+
+interface OpenInvoice { id: string; invoiceNumber: string; matterReference: string; balance: number }
+type Mode = 'deposit' | 'withdraw' | 'invoice' | 'reverse';
 
 const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Withdrawal', INVOICE_TRANSFER: 'Paid an invoice', REVERSAL: 'Reversal' };
 
@@ -16,7 +22,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
  */
 @Component({
   selector: 'lx-trust',
-  imports: [Pager, RowMenu, DatePipe, Modal],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -78,6 +84,46 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
         </div>
       </lx-modal>
     }
+
+    @if (mode(); as m) {
+      <lx-modal [heading]="title(m)" (closed)="close()">
+        @if (m === 'reverse') {
+          <form [formGroup]="reverseForm" (ngSubmit)="submitReverse()" class="space-y-3" novalidate>
+            <p class="text-sm">Reverse the {{ kind(reversing()?.kind ?? '').toLowerCase() }} of {{ rwf(abs(reversing()?.signedAmount ?? 0)) }}? An opposite entry is added; the original stays on the ledger.</p>
+            <div><label class="lx-label" for="tr-rs">Reason</label><input id="tr-rs" class="lx-input" maxlength="500" formControlName="reason" /></div>
+            @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+            <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="close()">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Request reversal</button></div>
+          </form>
+        } @else {
+          <form [formGroup]="form" (ngSubmit)="submit(m)" class="space-y-3" novalidate>
+            @if (!target()) {
+              <div><label class="lx-label" for="tr-c">Client</label>
+                <select id="tr-c" class="lx-input" formControlName="clientId"><option value="">Choose a client</option>@for (c of clients(); track c.id) { <option [value]="c.id">{{ c.displayName }}</option> }</select></div>
+            } @else { <p class="text-sm">Client: <strong>{{ target()!.clientName }}</strong>@if (m !== 'deposit') { - holds {{ rwf(target()!.balance) }} }</p> }
+            @if (m === 'invoice') {
+              <div><label class="lx-label" for="tr-i">Invoice</label>
+                <select id="tr-i" class="lx-input" formControlName="invoiceId" (change)="pickInvoice()"><option value="">Choose an invoice</option>
+                  @for (i of openInvoices(); track i.id) { <option [value]="i.id">{{ i.invoiceNumber }} ({{ i.matterReference }}) owes {{ rwf(i.balance) }}</option> }</select></div>
+            }
+            <div class="grid gap-2 sm:grid-cols-2">
+              <div><label class="lx-label" for="tr-a">Amount (RWF)</label><input id="tr-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
+              @if (m !== 'invoice') {
+                <div><label class="lx-label" for="tr-d">Date</label><input id="tr-d" type="date" class="lx-input" [max]="today()" formControlName="entryDate" /></div>
+                <div><label class="lx-label" for="tr-m">Method</label><select id="tr-m" class="lx-input" formControlName="method">@for (x of methods; track x) { <option [value]="x">{{ pretty(x) }}</option> }</select></div>
+                <div><label class="lx-label" for="tr-r">Reference</label><input id="tr-r" class="lx-input" maxlength="100" formControlName="reference" /></div>
+              }
+            </div>
+            @if (m !== 'invoice') {
+              <div><label class="lx-label" for="tr-x">{{ m === 'deposit' ? 'What is it for' : 'Paid to whom, and why' }}</label><input id="tr-x" class="lx-input" maxlength="500" formControlName="description" /></div>
+            }
+            @if (m !== 'deposit') { <p class="text-xs text-navy/60">This takes effect only after someone else approves it under Approvals.</p> }
+            @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+            <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="close()">Cancel</button>
+              <button class="lx-btn-primary" type="submit" [disabled]="busy()">{{ m === 'deposit' ? 'Record deposit' : 'Send for approval' }}</button></div>
+          </form>
+        }
+      </lx-modal>
+    }
   `,
 })
 export class TrustPage {
@@ -94,6 +140,21 @@ export class TrustPage {
   protected readonly paging = new ClientPaging(() => this.accounts());
   protected readonly canWrite = computed(() => this.auth.hasAny(['TRUST_WRITE']));
   protected readonly canReconcile = computed(() => this.auth.hasAny(['TRUST_RECONCILE']));
+  protected readonly methods = PAYMENT_METHODS;
+  private readonly fb = inject(FormBuilder).nonNullable;
+  protected readonly mode = signal<Mode | null>(null);
+  protected readonly target = signal<TrustAccount | null>(null);
+  protected readonly reversing = signal<TrustEntry | null>(null);
+  protected readonly clients = signal<ClientSummary[]>([]);
+  protected readonly openInvoices = signal<OpenInvoice[]>([]);
+  protected readonly busy = signal(false);
+  protected readonly formError = signal<string | null>(null);
+  protected readonly today = () => new Date().toISOString().slice(0, 10);
+  protected readonly form = this.fb.group({
+    clientId: [''], invoiceId: [''], amount: [0, [Validators.required, Validators.min(1)]], entryDate: [this.today()],
+    method: ['BANK_TRANSFER'], reference: [''], description: [''],
+  });
+  protected readonly reverseForm = this.fb.group({ reason: ['', Validators.required] });
   protected readonly entryActions: RowAction[] = [{ id: 'reverse', label: 'Reverse this entry', icon: 'refresh', danger: true }];
 
   constructor() { this.load(); }
@@ -116,10 +177,84 @@ export class TrustPage {
     this.api.get<TrustSummary>('/trust/summary').subscribe({ next: (s) => this.summary.set(s), error: () => undefined });
   }
 
-  protected act(_id: string): void { /* forms arrive with the deposit and withdrawal dialogs */ }
+  protected title(m: Mode): string {
+    return { deposit: 'Record a deposit', withdraw: 'Request a withdrawal', invoice: 'Pay an invoice from trust', reverse: 'Reverse an entry' }[m];
+  }
+
+  /** Header button: a deposit for any client, so the client has to be chosen. */
+  protected act(id: string): void {
+    if (id === 'deposit') this.open('deposit', null);
+  }
 
   protected accountAction(a: TrustAccount, id: string): void {
     if (id === 'ledger') this.openLedger(a);
+    else this.open(id === 'withdraw' ? 'withdraw' : id === 'invoice' ? 'invoice' : 'deposit', a);
+  }
+
+  private open(m: Mode, account: TrustAccount | null): void {
+    this.formError.set(null);
+    this.attemptKey = null;
+    this.target.set(account);
+    this.form.reset({ clientId: account?.clientId ?? '', invoiceId: '', amount: 0, entryDate: this.today(), method: 'BANK_TRANSFER', reference: '', description: '' });
+    if (!account && !this.clients().length) {
+      this.api.get<PageResponse<ClientSummary>>('/clients?size=100').subscribe({ next: (p) => this.clients.set(p.items), error: () => undefined });
+    }
+    if (m === 'invoice' && account) {
+      this.openInvoices.set([]);
+      this.api.get<OpenInvoice[]>(`/trust/accounts/${account.clientId}/open-invoices`).subscribe({ next: (l) => this.openInvoices.set(l), error: (e) => this.formError.set(errorMessage(e)) });
+    }
+    this.mode.set(m);
+  }
+
+  protected close(): void { this.mode.set(null); this.reversing.set(null); }
+
+  protected pickInvoice(): void {
+    const i = this.openInvoices().find((x) => x.id === this.form.controls.invoiceId.value);
+    if (i) this.form.patchValue({ amount: Math.min(i.balance, this.target()?.balance ?? i.balance) });
+  }
+
+  /** One key per attempt: sending the same form again after a timeout cannot record the entry twice. */
+  private attemptKey: string | null = null;
+
+  protected submit(m: Mode): void {
+    const v = this.form.getRawValue();
+    const clientId = this.target()?.clientId ?? v.clientId;
+    if (!clientId) { this.formError.set('Choose a client.'); return; }
+    if (v.amount < 1) { this.formError.set('Enter an amount.'); return; }
+    if (m === 'invoice' && !v.invoiceId) { this.formError.set('Choose the invoice to pay.'); return; }
+    if (m !== 'invoice' && !v.description.trim()) { this.formError.set('Say what the money is for.'); return; }
+    this.attemptKey ??= crypto.randomUUID();
+    const amount = Math.round(v.amount);
+    const common = { clientId, amount, idempotencyKey: this.attemptKey };
+    const body = m === 'invoice' ? { ...common, invoiceId: v.invoiceId }
+      : { ...common, method: v.method, reference: v.reference || null, entryDate: v.entryDate, description: v.description.trim() };
+    const path = m === 'deposit' ? '/trust/deposits' : m === 'withdraw' ? '/trust/withdrawals' : '/trust/invoice-payments';
+    this.send(path, body, m === 'deposit' ? 'Deposit recorded.' : null);
+  }
+
+  protected submitReverse(): void {
+    const e = this.reversing();
+    if (!e || this.reverseForm.invalid) { this.formError.set('Give the reason for reversing.'); return; }
+    this.send(`/trust/entries/${e.id}/reverse`, { reason: this.reverseForm.getRawValue().reason.trim() }, null);
+  }
+
+  private send(path: string, body: object, done: string | null): void {
+    this.busy.set(true);
+    this.formError.set(null);
+    this.api.post<TrustResult | object>(path, body).subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        this.attemptKey = null;
+        this.mode.set(null);
+        this.reversing.set(null);
+        const waiting = (r as TrustResult).approval;
+        this.notice.set(waiting ? 'Sent for approval. It takes effect once someone else approves it; follow it under Approvals.' : (done ?? 'Recorded.'));
+        this.load();
+        const open = this.ledger();
+        if (open) this.openLedger(open);
+      },
+      error: (e) => { this.busy.set(false); this.formError.set(errorMessage(e)); },
+    });
   }
 
   protected openLedger(a: TrustAccount): void {
@@ -128,5 +263,10 @@ export class TrustPage {
     this.api.get<TrustEntry[]>(`/trust/accounts/${a.clientId}/entries`).subscribe({ next: (e) => this.entries.set(e), error: (e) => this.error.set(errorMessage(e)) });
   }
 
-  protected entryAction(_e: TrustEntry): void { /* reversal dialog arrives with the other forms */ }
+  protected entryAction(e: TrustEntry): void {
+    this.formError.set(null);
+    this.reverseForm.reset({ reason: '' });
+    this.reversing.set(e);
+    this.mode.set('reverse');
+  }
 }

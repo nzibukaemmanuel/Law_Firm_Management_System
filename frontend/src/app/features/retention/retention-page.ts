@@ -1,12 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { RetentionDisposal, RetentionItem, RetentionSummary } from '../../core/legal-models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 
 type Scope = 'due' | 'soon' | 'hold' | 'disposed';
+type Mode = 'extend' | 'hold' | 'release' | 'dispose';
+const TITLE: Record<Mode, string> = { extend: 'Extend retention', hold: 'Place a legal hold', release: 'Release the legal hold', dispose: 'Request disposal' };
 
 /**
  * Documents past their retention date. Nothing is deleted automatically: a reviewer extends the date, places a legal
@@ -14,7 +18,7 @@ type Scope = 'due' | 'soon' | 'hold' | 'disposed';
  */
 @Component({
   selector: 'lx-retention',
-  imports: [Pager, RowMenu, DatePipe],
+  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-6xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Retention review</h1>
@@ -81,6 +85,27 @@ type Scope = 'due' | 'soon' | 'hold' | 'disposed';
         </div>
       }
     </section>
+
+    @if (mode(); as m) {
+      @if (target(); as d) {
+        <lx-modal [heading]="title(m)" (closed)="close()">
+          <form [formGroup]="form" (ngSubmit)="submit(m, d)" class="space-y-3" novalidate>
+            <p class="text-sm"><strong>{{ d.title }}</strong></p>
+            @if (m === 'extend') {
+              <div><label class="lx-label" for="rt-d">Keep until</label><input id="rt-d" type="date" class="lx-input" [min]="tomorrow()" formControlName="newDate" /></div>
+            }
+            @if (m === 'dispose') {
+              <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="note">Disposal is permanent: the document, every version and the stored files are removed. Only a record that it existed (title, dates, file fingerprints, who agreed and why) is kept. Nothing happens until someone else approves it.</p>
+            }
+            @if (m === 'hold') { <p class="text-sm text-navy/70">While a document is on legal hold it cannot be disposed of and its retention cannot be changed.</p> }
+            <div><label class="lx-label" for="rt-r">Reason</label><input id="rt-r" class="lx-input" maxlength="500" formControlName="reason" /></div>
+            @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+            <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="close()">Cancel</button>
+              <button class="lx-btn-primary" type="submit" [disabled]="busy()">{{ m === 'dispose' ? 'Send for approval' : 'Save' }}</button></div>
+          </form>
+        </lx-modal>
+      }
+    }
   `,
 })
 export class RetentionPage {
@@ -97,6 +122,13 @@ export class RetentionPage {
   protected readonly paging = new ClientPaging(() => this.items());
   protected readonly disposalPaging = new ClientPaging(() => this.disposals());
   protected readonly count = computed(() => this.items().length);
+  private readonly fb = inject(FormBuilder).nonNullable;
+  protected readonly mode = signal<Mode | null>(null);
+  protected readonly target = signal<RetentionItem | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly formError = signal<string | null>(null);
+  protected readonly form = this.fb.group({ newDate: [''], reason: ['', Validators.required] });
+  protected readonly tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
   constructor() { this.load(); }
 
@@ -118,5 +150,34 @@ export class RetentionPage {
     }
   }
 
-  protected act(_d: RetentionItem, _id: string): void { /* the extend, hold and disposal dialogs follow */ }
+  protected title(m: Mode): string { return TITLE[m]; }
+
+  protected act(d: RetentionItem, id: string): void {
+    this.formError.set(null);
+    this.form.reset({ newDate: '', reason: '' });
+    this.target.set(d);
+    this.mode.set(id as Mode);
+  }
+
+  protected close(): void { this.mode.set(null); this.target.set(null); }
+
+  protected submit(m: Mode, d: RetentionItem): void {
+    const v = this.form.getRawValue();
+    if (!v.reason.trim()) { this.formError.set('Give a reason.'); return; }
+    if (m === 'extend' && !v.newDate) { this.formError.set('Choose the new date.'); return; }
+    const body = m === 'extend' ? { newDate: v.newDate, reason: v.reason.trim() } : { reason: v.reason.trim() };
+    const path = { extend: 'extend', hold: 'hold', release: 'release-hold', dispose: 'dispose' }[m];
+    this.busy.set(true);
+    this.formError.set(null);
+    this.api.post<{ approval?: unknown }>(`/retention/documents/${d.id}/${path}`, body).subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        this.close();
+        this.notice.set(m === 'dispose' && r.approval ? 'Sent for approval. Nothing is removed until someone else approves it; follow it under Approvals.'
+          : { extend: 'Retention extended.', hold: 'Legal hold placed.', release: 'Legal hold released.', dispose: 'Document disposed of.' }[m]);
+        this.load();
+      },
+      error: (e) => { this.busy.set(false); this.formError.set(errorMessage(e)); },
+    });
+  }
 }

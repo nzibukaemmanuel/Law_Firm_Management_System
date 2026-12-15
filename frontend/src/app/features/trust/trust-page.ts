@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ClientSummary, PAYMENT_METHODS, TrustAccount, TrustEntry, TrustReconciliation, TrustResult, TrustSummary, pretty, rwf } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { LxSelect } from '../../core/ui/lx-select';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
@@ -22,7 +23,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
  */
 @Component({
   selector: 'lx-trust',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -54,6 +55,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
         }
       </div>
       @if (tab() === 'accounts') {
+      <lx-table-search [paging]="paging" />
       <div class="lx-card overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="px-4 py-3">Client</th><th class="px-4 py-3 text-right">Balance held</th><th class="px-4 py-3">Last entry</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
@@ -80,6 +82,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
             <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record reconciliation</button></div>
           </form>
         }
+        <lx-table-search [paging]="reconPaging" />
         <div class="lx-card mt-4 overflow-x-auto p-0">
           <table class="lx-table">
             <thead><tr><th class="px-4 py-3">As at</th><th class="px-4 py-3 text-right">Bank</th><th class="px-4 py-3 text-right">Ledgers</th><th class="px-4 py-3 text-right">Difference</th><th class="px-4 py-3">By</th></tr></thead>

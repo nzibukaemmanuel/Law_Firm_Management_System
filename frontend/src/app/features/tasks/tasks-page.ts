@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterSummary, TaskDetail, TaskItem, pretty } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { DateRange } from '../../core/ui/date-range';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
@@ -20,7 +21,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
 
 @Component({
   selector: 'lx-tasks',
-  imports: [LxSelect, DateRange, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [TableSearch, LxSelect, DateRange, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -44,6 +45,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
       </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
+      <lx-table-search [paging]="paging" />
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">

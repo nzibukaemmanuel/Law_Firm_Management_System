@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { RetentionDisposal, RetentionItem, RetentionSummary } from '../../core/legal-models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
@@ -18,7 +19,7 @@ const TITLE: Record<Mode, string> = { extend: 'Extend retention', hold: 'Place a
  */
 @Component({
   selector: 'lx-retention',
-  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [TableSearch, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Retention review</h1>
@@ -44,6 +45,7 @@ const TITLE: Record<Mode, string> = { extend: 'Extend retention', hold: 'Place a
       </div>
 
       @if (scope() !== 'disposed') {
+        <lx-table-search [paging]="paging" />
         <div class="lx-card overflow-x-auto p-0">
           <table class="lx-table">
             <thead><tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Retention</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
@@ -67,6 +69,7 @@ const TITLE: Record<Mode, string> = { extend: 'Extend retention', hold: 'Place a
           <lx-pager [hideWhenFits]="true" [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
         </div>
       } @else {
+        <lx-table-search [paging]="disposalPaging" />
         <div class="lx-card overflow-x-auto p-0">
           <table class="lx-table">
             <thead><tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Why</th><th class="px-4 py-3">Asked / approved by</th><th class="px-4 py-3">Disposed</th></tr></thead>

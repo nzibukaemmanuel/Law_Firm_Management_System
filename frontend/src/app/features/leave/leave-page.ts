@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
@@ -18,7 +19,7 @@ interface LeaveRequest {
 
 @Component({
   selector: 'lx-leave',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -42,6 +43,7 @@ interface LeaveRequest {
 
       @if (canApprove()) {
         <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-gold-dark">Waiting for your decision</h2>
+        <lx-table-search [paging]="pendingPaging" />
         <div class="lx-card mt-2 overflow-x-auto p-0">
           <table class="lx-table">
             <thead><tr><th class="p-3">Person</th><th class="p-3">Type</th><th class="p-3">Dates</th><th class="p-3">Days</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>
@@ -66,6 +68,7 @@ interface LeaveRequest {
       }
 
       <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-gold-dark">Your requests</h2>
+      <lx-table-search [paging]="minePaging" />
       <div class="lx-card mt-2 overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="p-3">Type</th><th class="p-3">Dates</th><th class="p-3">Days</th><th class="p-3">Status</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>

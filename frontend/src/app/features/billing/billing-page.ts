@@ -8,6 +8,7 @@ import {
 } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
@@ -27,7 +28,7 @@ const VOID_REASONS = [
 ];
 @Component({
   selector: 'lx-billing',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -55,6 +56,7 @@ const VOID_REASONS = [
         <select id="bl-st" class="lx-input w-44" [value]="status()" (change)="setStatus($any($event.target).value)">
           <option value="">All</option>@for (s of statuses; track s) { <option [value]="s">{{ pretty(s) }}</option> }</select>
       </div>
+      <lx-table-search [paging]="paging" />
       <div class="lx-card mt-3 overflow-x-auto p-0">
         <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">

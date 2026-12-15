@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
@@ -20,7 +21,7 @@ interface RescanResult { scanned: number; quarantined: number; failed: number }
 
 @Component({
   selector: 'lx-quarantine',
-  imports: [Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [TableSearch, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -31,6 +32,7 @@ interface RescanResult { scanned: number; quarantined: number; failed: number }
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
+      <lx-table-search [paging]="paging" />
       <div class="lx-card mt-6 overflow-x-auto p-0">
         <table class="lx-table">
           <thead>

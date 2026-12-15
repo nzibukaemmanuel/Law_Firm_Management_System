@@ -17,6 +17,14 @@ const STATUS_BADGE: Record<string, string> = {
   DRAFT: 'lx-badge-neutral', ISSUED: 'lx-badge-warn', PARTIALLY_PAID: 'lx-badge-warn', PAID: 'lx-badge-ok', CREDITED: 'lx-badge-neutral', VOID: 'lx-badge-bad',
 };
 
+const OTHER_REASON = 'Other (describe below)';
+/** Why an invoice that has not been paid may need cancelling. The chosen text, with any details, is saved as the reason. */
+const VOID_REASONS = [
+  { group: 'Wrong details', reasons: ['Issued to the wrong client or billing entity', 'Billed against the wrong matter', 'Wrong amount, rate or hours', 'Wrong tax rate or tax treatment', 'Wrong billing details (name, address or TIN)'] },
+  { group: 'Duplicates and mistakes', reasons: ['Duplicate invoice', 'Issued by mistake or too early', 'Includes time or expenses that should not be billed', 'Work already billed on another invoice'] },
+  { group: 'Agreement changed', reasons: ['Client disputed the invoice', 'Fee agreement changed or fee waived', 'Replaced by a corrected invoice'] },
+  { group: 'Other', reasons: [OTHER_REASON] },
+];
 @Component({
   selector: 'lx-billing',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal],
@@ -148,12 +156,23 @@ const STATUS_BADGE: Record<string, string> = {
         }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           @if (d.canIssue) { <button id="iv-issue" class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
-          @if (d.canVoid) {
-            <label class="sr-only" for="vd-r">Reason to void</label>
-            <input id="vd-r" class="lx-input w-56" placeholder="Reason to void" [value]="voidReason()" (input)="voidReason.set($any($event.target).value)" />
-            <button class="lx-btn-ghost text-danger" type="button" [disabled]="busy()" (click)="voidIt(d)">Void</button>
-          }
         </div>
+        @if (d.canVoid) {
+          <div class="mt-4 rounded-lg border border-danger/20 bg-danger/5 p-3">
+            <p class="text-sm font-semibold text-navy">Void this invoice</p>
+            <p class="text-xs text-navy/70">Cancels the invoice and frees its time and expenses to be billed again. It cannot be undone; to bill the client, create a new invoice.</p>
+            <div class="mt-2 grid gap-2 sm:grid-cols-5">
+              <div class="sm:col-span-2"><label class="lx-label" for="vd-r">Reason</label>
+                <select id="vd-r" class="lx-input" (change)="voidChoice.set($any($event.target).value)">
+                  <option value="" [selected]="!voidChoice()">Choose a reason</option>
+                  @for (g of voidGroups; track g.group) { <optgroup [label]="g.group">@for (o of g.reasons; track o) { <option [value]="o" [selected]="voidChoice() === o">{{ o }}</option> }</optgroup> }
+                </select></div>
+              <div class="sm:col-span-3"><label class="lx-label" for="vd-d">Details {{ voidChoice() === OTHER ? '' : '(optional)' }}</label>
+                <input id="vd-d" class="lx-input" maxlength="300" placeholder="e.g. reissued as LEX-2026-0012" [value]="voidReason()" (input)="voidReason.set($any($event.target).value)" /></div>
+            </div>
+            <div class="mt-3 flex justify-end"><button class="lx-btn-ghost text-danger" type="button" [disabled]="busy()" (click)="voidIt(d)">Void invoice</button></div>
+          </div>
+        }
       </lx-modal>
     }
 
@@ -242,6 +261,9 @@ export class BillingPage {
   protected readonly formError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly voidReason = signal('');
+  protected readonly voidChoice = signal('');
+  protected readonly voidGroups = VOID_REASONS;
+  protected readonly OTHER = OTHER_REASON;
   protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));
   protected readonly canExpense = computed(() => this.auth.hasAny(['EXPENSE_WRITE']));
   protected readonly canLogTime = computed(() => this.auth.hasAny(['MATTER_WRITE']));
@@ -331,6 +353,7 @@ export class BillingPage {
     this.formError.set(null);
     this.notice.set(null);
     this.voidReason.set('');
+    this.voidChoice.set('');
     this.api.get<InvoiceDetail>(`/billing/invoices/${id}`).subscribe({
       next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); if (intent) this.applyIntent(d, intent); },
       error: (e) => this.error.set(errorMessage(e)),
@@ -355,9 +378,13 @@ export class BillingPage {
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/issue`).subscribe({ next: (r) => this.after(r), error: (e) => this.fail(e) });
   }
   protected voidIt(d: InvoiceDetail): void {
-    if (!this.voidReason().trim()) { this.formError.set('Give a reason for voiding.'); return; }
+    const choice = this.voidChoice();
+    const details = this.voidReason().trim();
+    if (!choice) { this.formError.set('Choose a reason for voiding.'); return; }
+    if (choice === OTHER_REASON && !details) { this.formError.set('Describe the reason for voiding.'); return; }
+    const reason = choice === OTHER_REASON ? details : details ? `${choice}: ${details}` : choice;
     this.busy.set(true);
-    this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/void`, { reason: this.voidReason().trim() }).subscribe({ next: (r) => this.outcome(r), error: (e) => this.fail(e) });
+    this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/void`, { reason }).subscribe({ next: (r) => this.outcome(r), error: (e) => this.fail(e) });
   }
 
   /** One idempotency key per form submission attempt: a retry after a timeout cannot record twice. */

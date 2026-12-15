@@ -71,3 +71,46 @@ describe('Invoice row menu', () => {
     expect(el.textContent).toContain('This invoice cannot take a payment.');
   });
 });
+
+describe('Void reasons', () => {
+  const detail = (s: object) => ({ summary: s, taxRate: 18, subtotal: 1, taxAmount: 0, items: [], payments: [], canIssue: false, canVoid: true, canRecordPayment: false, canCredit: false, canRefund: false });
+
+  function open(ctl: HttpTestingController, f: { detectChanges(): void }, el: HTMLElement) {
+    menuLabels(f, el);
+    (Array.from(el.querySelectorAll('[role=menuitem]')).find((b) => b.textContent?.includes('Void invoice')) as HTMLElement).click();
+    ctl.expectOne('/api/v1/billing/invoices/i-ISSUED').flush(env(detail(inv('ISSUED'))));
+    f.detectChanges();
+  }
+  const pick = (el: HTMLElement, value: string) => { const s = el.querySelector('#vd-r') as HTMLSelectElement; s.value = value; s.dispatchEvent(new Event('change')); };
+  const voidNow = (el: HTMLElement) => (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Void invoice') && !b.getAttribute('role')) as HTMLElement).click();
+
+  it('offers a list of reasons and needs one before voiding', () => {
+    const { f, ctl, el } = setup([inv('ISSUED')]);
+    open(ctl, f, el);
+    const options = Array.from(el.querySelectorAll('#vd-r option')).map((o) => o.textContent?.trim());
+    expect(options).toContain('Duplicate invoice');
+    expect(options).toContain('Issued to the wrong client or billing entity');
+    expect(options.length).toBeGreaterThan(12);
+    voidNow(el);
+    f.detectChanges();
+    ctl.expectNone((r) => r.url.endsWith('/void'));
+    expect(el.textContent).toContain('Choose a reason for voiding.');
+  });
+
+  it('sends the chosen reason with its details, and needs details for Other', () => {
+    const { f, ctl, el } = setup([inv('ISSUED')]);
+    open(ctl, f, el);
+    pick(el, 'Other (describe below)');
+    f.detectChanges();
+    voidNow(el);
+    f.detectChanges();
+    expect(el.textContent).toContain('Describe the reason for voiding.');
+
+    pick(el, 'Duplicate invoice');
+    const d = el.querySelector('#vd-d') as HTMLInputElement;
+    d.value = 'same as LEX-2026-0003';
+    d.dispatchEvent(new Event('input'));
+    voidNow(el);
+    expect(ctl.expectOne((r) => r.url.endsWith('/void')).request.body).toEqual({ reason: 'Duplicate invoice: same as LEX-2026-0003' });
+  });
+});

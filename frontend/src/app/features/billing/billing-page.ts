@@ -156,24 +156,32 @@ const VOID_REASONS = [
         }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           @if (d.canIssue) { <button id="iv-issue" class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
+          @if (d.canVoid) { <button id="vd-open" class="lx-btn-ghost text-danger" type="button" (click)="openVoid()">Void invoice</button> }
         </div>
-        @if (d.canVoid) {
-          <div class="mt-4 rounded-lg border border-danger/20 bg-danger/5 p-3">
-            <p class="text-sm font-semibold text-navy">Void this invoice</p>
-            <p class="text-xs text-navy/70">Cancels the invoice and frees its time and expenses to be billed again. It cannot be undone; to bill the client, create a new invoice.</p>
-            <div class="mt-2 grid gap-2 sm:grid-cols-5">
-              <div class="sm:col-span-2"><label class="lx-label" for="vd-r">Reason</label>
-                <select id="vd-r" class="lx-input" (change)="voidChoice.set($any($event.target).value)">
-                  <option value="" [selected]="!voidChoice()">Choose a reason</option>
-                  @for (g of voidGroups; track g.group) { <optgroup [label]="g.group">@for (o of g.reasons; track o) { <option [value]="o" [selected]="voidChoice() === o">{{ o }}</option> }</optgroup> }
-                </select></div>
-              <div class="sm:col-span-3"><label class="lx-label" for="vd-d">Details {{ voidChoice() === OTHER ? '' : '(optional)' }}</label>
-                <input id="vd-d" class="lx-input" maxlength="300" placeholder="e.g. reissued as LEX-2026-0012" [value]="voidReason()" (input)="voidReason.set($any($event.target).value)" /></div>
-            </div>
-            <div class="mt-3 flex justify-end"><button class="lx-btn-ghost text-danger" type="button" [disabled]="busy()" (click)="voidIt(d)">Void invoice</button></div>
-          </div>
-        }
       </lx-modal>
+    }
+
+    @if (voidOpen()) {
+      @if (detail(); as d) {
+        <lx-modal heading="Void invoice" (closed)="voidOpen.set(false)">
+          <form (submit)="$event.preventDefault(); voidIt(d)" class="space-y-3" novalidate>
+            <p class="text-sm"><strong>{{ d.summary.invoiceNumber || 'Draft invoice' }}</strong> - {{ d.summary.clientName }}</p>
+            <p class="text-xs text-navy/70">Cancels the invoice and frees its time and expenses to be billed again. It cannot be undone; to bill the client, create a new invoice.</p>
+            <div><label class="lx-label" for="vd-r">Reason</label>
+              <select id="vd-r" class="lx-input" (change)="voidChoice.set($any($event.target).value)">
+                <option value="" [selected]="!voidChoice()">Choose a reason</option>
+                @for (g of voidGroups; track g.group) { <optgroup [label]="g.group">@for (o of g.reasons; track o) { <option [value]="o" [selected]="voidChoice() === o">{{ o }}</option> }</optgroup> }
+              </select></div>
+            <div><label class="lx-label" for="vd-d">Details {{ voidChoice() === OTHER ? '' : '(optional)' }}</label>
+              <input id="vd-d" class="lx-input" maxlength="300" placeholder="e.g. reissued as LEX-2026-0012" [value]="voidReason()" (input)="voidReason.set($any($event.target).value)" /></div>
+            @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
+            <div class="flex justify-end gap-2">
+              <button class="lx-btn-ghost" type="button" (click)="voidOpen.set(false)">Cancel</button>
+              <button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button>
+            </div>
+          </form>
+        </lx-modal>
+      }
     }
 
     @if (mode() === 'invoice') {
@@ -262,6 +270,7 @@ export class BillingPage {
   protected readonly notice = signal<string | null>(null);
   protected readonly voidReason = signal('');
   protected readonly voidChoice = signal('');
+  protected readonly voidOpen = signal(false);
   protected readonly voidGroups = VOID_REASONS;
   protected readonly OTHER = OTHER_REASON;
   protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));
@@ -344,6 +353,7 @@ export class BillingPage {
     };
     const [allowed, selector, why] = can[intent];
     if (!allowed) { this.formError.set(why); return; }
+    if (intent === 'void') this.openVoid();
     if (intent === 'credit') this.adjust.set('credit');
     if (intent === 'refund') { this.adjust.set('refund'); this.refundForm.patchValue({ amount: d.refundableAmount ?? 0 }); }
     setTimeout(() => (document.querySelector(selector) as HTMLElement | null)?.focus());
@@ -366,6 +376,7 @@ export class BillingPage {
   }
   /** Credit notes, refunds and voids may wait for approval; say so instead of pretending they happened. */
   private outcome(o: ActionOutcome): void {
+    this.voidOpen.set(false);
     if (o.invoice) { this.after(o.invoice); return; }
     this.busy.set(false);
     this.formError.set(null);
@@ -377,6 +388,8 @@ export class BillingPage {
     this.busy.set(true);
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/issue`).subscribe({ next: (r) => this.after(r), error: (e) => this.fail(e) });
   }
+  protected openVoid(): void { this.formError.set(null); this.voidChoice.set(''); this.voidReason.set(''); this.voidOpen.set(true); }
+
   protected voidIt(d: InvoiceDetail): void {
     const choice = this.voidChoice();
     const details = this.voidReason().trim();

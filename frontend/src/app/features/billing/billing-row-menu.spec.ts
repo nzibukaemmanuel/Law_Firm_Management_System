@@ -82,7 +82,7 @@ describe('Void reasons', () => {
     f.detectChanges();
   }
   const pick = (el: HTMLElement, value: string) => { const s = el.querySelector('#vd-r') as HTMLSelectElement; s.value = value; s.dispatchEvent(new Event('change')); };
-  const voidNow = (el: HTMLElement) => (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Void invoice') && !b.getAttribute('role')) as HTMLElement).click();
+  const voidNow = (el: HTMLElement) => (Array.from(el.querySelectorAll('button[type=submit]')).find((b) => b.textContent?.includes('Save')) as HTMLElement).click();
 
   it('offers a list of reasons and needs one before voiding', () => {
     const { f, ctl, el } = setup([inv('ISSUED')]);
@@ -112,5 +112,22 @@ describe('Void reasons', () => {
     d.dispatchEvent(new Event('input'));
     voidNow(el);
     expect(ctl.expectOne((r) => r.url.endsWith('/void')).request.body).toEqual({ reason: 'Duplicate invoice: same as LEX-2026-0003' });
+  });
+
+  it('opens in its own dialog from the details, and Cancel closes it without voiding', () => {
+    const { f, ctl, el } = setup([inv('ISSUED')]);
+    menuLabels(f, el);
+    (Array.from(el.querySelectorAll('[role=menuitem]')).find((b) => b.textContent?.includes('View invoice')) as HTMLElement).click();
+    ctl.expectOne('/api/v1/billing/invoices/i-ISSUED').flush(env(detail(inv('ISSUED'))));
+    f.detectChanges();
+    expect(el.querySelector('#vd-r')).toBeNull(); // nothing inline any more
+    (el.querySelector('#vd-open') as HTMLElement).click();
+    f.detectChanges();
+    expect(el.querySelectorAll('dialog').length).toBe(2);
+    expect(el.querySelector('#vd-r')).not.toBeNull();
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Cancel') as HTMLElement).click();
+    f.detectChanges();
+    expect(el.querySelector('#vd-r')).toBeNull();
+    ctl.expectNone((r) => r.url.endsWith('/void'));
   });
 });

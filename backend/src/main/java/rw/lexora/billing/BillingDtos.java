@@ -57,7 +57,7 @@ public final class BillingDtos {
 
     public record InvoiceSummary(UUID id, String invoiceNumber, UUID matterId, String matterReference, String clientName,
             String status, long total, long paidAmount, long balance, LocalDate issuedOn, LocalDate dueDate,
-            boolean overdue) {}
+            boolean overdue, UUID clientId) {}
 
     public record InvoiceDetail(InvoiceSummary summary, BigDecimal taxRate, long subtotal, long taxAmount, String notes,
             String voidReason, List<Item> items, List<Payment> payments, boolean canIssue, boolean canVoid,

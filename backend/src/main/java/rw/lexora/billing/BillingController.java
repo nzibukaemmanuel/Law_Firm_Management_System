@@ -68,6 +68,16 @@ public class BillingController {
         return ApiResponse.ok(invoices.get(id));
     }
 
+    @GetMapping("/invoices/{id}/pdf")
+    @PreAuthorize("hasAuthority('BILLING_READ')")
+    public ResponseEntity<byte[]> pdf(@PathVariable UUID id) {
+        byte[] bytes = invoices.pdf(id);
+        return ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment().filename("invoice-" + id + ".pdf").build().toString())
+                .header("X-Content-Type-Options", "nosniff").body(bytes);
+    }
+
     @PostMapping("/invoices")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('BILLING_WRITE')")

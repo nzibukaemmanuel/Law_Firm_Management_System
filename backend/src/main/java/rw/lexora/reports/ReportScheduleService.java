@@ -185,7 +185,12 @@ public class ReportScheduleService {
             // Claim the run: only one server's update matches the old next_run_at.
             int claimed = jdbc.update("update report_schedules set next_run_at = ? where id = ? and next_run_at = ?",
                     Timestamp.from(next), d[0], d[7]);
-            if (claimed == 1) generate((UUID) d[0], (String) d[1], (String) d[2], (String) d[3]);
+            if (claimed != 1) continue;
+            try {
+                generate((UUID) d[0], (String) d[1], (String) d[2], (String) d[3]);
+            } catch (ApiException e) {
+                // already logged and recorded on the schedule; carry on with the others
+            }
         }
     }
 

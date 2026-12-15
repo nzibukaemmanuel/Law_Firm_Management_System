@@ -31,6 +31,7 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
       </div>
 
       <div class="mt-5 flex flex-wrap items-end gap-x-2 gap-y-3" role="group" aria-label="Filter tasks">
+        <lx-table-search class="mb-0! w-72" [paging]="paging" />
         @for (s of scopes; track s[0]) {
           <button type="button" [class]="scope() === s[0] ? 'lx-btn-primary' : 'lx-btn-ghost'" [attr.aria-pressed]="scope() === s[0]" (click)="setScope(s[0])">{{ s[1] }}</button>
         }
@@ -45,7 +46,6 @@ const SCOPES = [['mine', 'Assigned to me'], ['created', 'Created by me'], ['all'
       </div>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
-      <lx-table-search [paging]="paging" />
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">

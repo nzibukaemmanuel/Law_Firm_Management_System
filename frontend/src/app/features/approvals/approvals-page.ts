@@ -30,14 +30,14 @@ const BADGE: Record<string, string> = { PENDING: 'lx-badge-warn', APPROVED: 'lx-
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
-      <div class="mt-5 flex items-center gap-2">
+      <div class="mt-5 flex flex-wrap items-center gap-2">
         <label class="lx-label mb-0" for="ap-st">Show</label>
         <select id="ap-st" class="lx-input w-44" [value]="status()" (change)="setStatus($any($event.target).value)">
           <option value="PENDING">Waiting</option><option value="">Everything</option><option value="APPROVED">Approved</option>
           <option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option></select>
+        <lx-table-search class="mb-0! ml-2 w-72" [paging]="paging" />
       </div>
-      <lx-table-search [paging]="paging" />
-      <div class="lx-card mt-3 overflow-x-auto p-0">
+      <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="p-3">Request</th><th class="p-3">Asked by</th><th class="p-3">Status</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>

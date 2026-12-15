@@ -105,5 +105,8 @@ describe('Tasks filters', () => {
     expect((el.querySelector('lx-table-search input') as HTMLInputElement).value).toBe('lease');
     // the filters share a row with the scope buttons
     expect(el.querySelector('#tf-p')?.closest('[role=group]')?.querySelector('button[aria-pressed]')).not.toBeNull();
+    // and so does the search box, ahead of the scope buttons
+    const group = el.querySelector('[role=group]') as HTMLElement;
+    expect(group.firstElementChild?.tagName.toLowerCase()).toBe('lx-table-search');
   });
 });

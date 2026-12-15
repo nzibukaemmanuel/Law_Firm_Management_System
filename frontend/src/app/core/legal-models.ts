@@ -96,6 +96,8 @@ export interface InvoiceItem { lineNo: number; description: string; quantity: nu
 export interface PaymentItem { id: string; amount: number; withheldAmount?: number; whtCertificate?: string; method: string; reference?: string; paidOn: string; recordedBy: string; }
 export interface CreditNoteItem { id: string; creditNumber: string; amount: number; reason: string; createdBy: string; createdAt: string; }
 export interface RefundItem { id: string; amount: number; method: string; reference?: string; refundedOn: string; reason: string; recordedBy: string; }
+/** A sensitive billing action either ran (invoice) or now waits for a second person (approval). */
+export interface ActionOutcome { invoice?: InvoiceDetail; approval?: { id: string; summary: string } }
 export interface InvoiceDetail {
   summary: InvoiceSummary; taxRate: number; subtotal: number; taxAmount: number; notes?: string; voidReason?: string;
   items: InvoiceItem[]; payments: PaymentItem[]; canIssue: boolean; canVoid: boolean; canRecordPayment: boolean;

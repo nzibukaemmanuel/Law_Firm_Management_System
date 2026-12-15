@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import rw.lexora.billing.BillingDtos.*;
@@ -82,20 +83,25 @@ public class BillingController {
 
     @PostMapping("/invoices/{id}/void")
     @PreAuthorize("hasAuthority('BILLING_WRITE')")
-    public ApiResponse<InvoiceDetail> voidIt(@PathVariable UUID id, @Valid @RequestBody VoidRequest req) {
-        return ApiResponse.ok(invoices.voidInvoice(id, req));
+    public ResponseEntity<ApiResponse<Outcome>> voidIt(@PathVariable UUID id, @Valid @RequestBody VoidRequest req) {
+        return reply(invoices.voidInvoice(id, req));
     }
 
     @PostMapping("/invoices/{id}/credit-notes")
     @PreAuthorize("hasAuthority('BILLING_WRITE')")
-    public ApiResponse<InvoiceDetail> creditNote(@PathVariable UUID id, @Valid @RequestBody CreditNoteRequest req) {
-        return ApiResponse.ok(invoices.issueCreditNote(id, req));
+    public ResponseEntity<ApiResponse<Outcome>> creditNote(@PathVariable UUID id, @Valid @RequestBody CreditNoteRequest req) {
+        return reply(invoices.issueCreditNote(id, req));
     }
 
     @PostMapping("/invoices/{id}/refunds")
     @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
-    public ApiResponse<InvoiceDetail> refund(@PathVariable UUID id, @Valid @RequestBody RefundRequest req) {
-        return ApiResponse.ok(invoices.recordRefund(id, req));
+    public ResponseEntity<ApiResponse<Outcome>> refund(@PathVariable UUID id, @Valid @RequestBody RefundRequest req) {
+        return reply(invoices.recordRefund(id, req));
+    }
+
+    /** 200 when the action ran; 202 when it now waits for a second person to approve it. */
+    private static ResponseEntity<ApiResponse<Outcome>> reply(Outcome o) {
+        return ResponseEntity.status(o.approval() == null ? HttpStatus.OK : HttpStatus.ACCEPTED).body(ApiResponse.ok(o));
     }
 
     @PostMapping("/invoices/{id}/payments")

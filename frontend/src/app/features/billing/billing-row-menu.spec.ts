@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { BillingPage } from './billing-page';
 
 const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
+const pg = (items: unknown[], total = items.length, page = 0) => ({ items, page, size: 10, totalElements: total, totalPages: Math.max(1, Math.ceil(total / 10)) });
 const inv = (status: string, extra: object = {}) => ({ id: 'i-' + status, invoiceNumber: status === 'DRAFT' ? undefined : 'LEX-2026-0001', matterId: 'm1', clientId: 'c1', matterReference: 'MT-1',
   clientName: 'Acme', status, total: 118000, paidAmount: 0, balance: 118000, overdue: false, ...extra });
 
@@ -16,7 +17,7 @@ function setup(invoices: unknown[], perms = ['BILLING_WRITE', 'PAYMENT_RECORD'])
   const f = TestBed.createComponent(BillingPage);
   const ctl = TestBed.inject(HttpTestingController);
   f.detectChanges();
-  ctl.expectOne('/api/v1/billing/invoices').flush(env(invoices));
+  ctl.expectOne('/api/v1/billing/invoices/page?page=0&size=10').flush(env(pg(invoices)));
   f.detectChanges();
   return { f, ctl, el: f.nativeElement as HTMLElement };
 }

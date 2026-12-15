@@ -4,6 +4,8 @@ import { computed, signal } from '@angular/core';
 export class ClientPaging<T> {
   readonly size = signal(10);
   private readonly requested = signal(0);
+  /** The page asked for, even while the list is still loading (so a reload can come back to it). */
+  readonly wanted = this.requested.asReadonly();
   readonly total = computed(() => this.source().length);
   /** Always inside the valid range, even after the list shrinks. */
   readonly page = computed(() => Math.min(this.requested(), Math.max(0, Math.ceil(this.total() / this.size()) - 1)));

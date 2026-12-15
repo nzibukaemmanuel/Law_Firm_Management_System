@@ -1,9 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { BillingPage } from './billing-page';
 
 const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
+const pg = (items: unknown[], total = items.length, page = 0) => ({ items, page, size: 10, totalElements: total, totalPages: Math.max(1, Math.ceil(total / 10)) });
 const summary = { id: 'i1', invoiceNumber: 'LEX-2026-0001', matterId: 'm', matterReference: 'MT-1', clientName: 'Acme', status: 'ISSUED', total: 118000, paidAmount: 0, balance: 118000, overdue: false };
 const detail = { summary, taxRate: 18, subtotal: 100000, taxAmount: 18000, items: [{ lineNo: 1, description: 'Fee', quantity: 1, unitAmount: 100000, amount: 100000 }], payments: [], canIssue: false, canVoid: false, canRecordPayment: true, canCredit: true, canRefund: false };
 
@@ -15,7 +17,7 @@ describe('BillingPage', () => {
     const ctl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(BillingPage);
     f.detectChanges();
-    ctl.expectOne('/api/v1/billing/invoices').flush(env([summary]));
+    ctl.expectOne('/api/v1/billing/invoices/page?page=0&size=10').flush(env(pg([summary])));
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('LEX-2026-0001');
     expect(f.nativeElement.textContent).toContain('RWF 118,000');
@@ -26,7 +28,7 @@ describe('BillingPage', () => {
     const ctl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(BillingPage);
     f.detectChanges();
-    ctl.expectOne('/api/v1/billing/invoices').flush(env([summary]));
+    ctl.expectOne('/api/v1/billing/invoices/page?page=0&size=10').flush(env(pg([summary])));
     f.detectChanges();
     (f.nativeElement.querySelector('tbody tr') as HTMLElement).click();
     ctl.expectOne('/api/v1/billing/invoices/i1').flush(env(detail));
@@ -68,7 +70,7 @@ describe('BillingPage', () => {
     const ctl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(BillingPage);
     f.detectChanges();
-    ctl.expectOne('/api/v1/billing/invoices').flush(env([summary]));
+    ctl.expectOne('/api/v1/billing/invoices/page?page=0&size=10').flush(env(pg([summary])));
     f.detectChanges();
     (f.nativeElement.querySelector('tbody tr') as HTMLElement).click();
     ctl.expectOne('/api/v1/billing/invoices/i1').flush(env(detail));
@@ -87,5 +89,43 @@ describe('BillingPage', () => {
     expect(second.request.body.idempotencyKey).toBe(first.request.body.idempotencyKey);
     second.flush(env({ ...detail, summary: { ...summary, status: 'PAID', paidAmount: 118000, balance: 0 }, canRecordPayment: false }));
     ctl.match(() => true);
+  });
+
+  it('asks the server for the next page, a status, and a search', () => {
+    vi.useFakeTimers();
+    try {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const ctl = TestBed.inject(HttpTestingController);
+      const f = TestBed.createComponent(BillingPage);
+      f.detectChanges();
+      ctl.expectOne('/api/v1/billing/invoices/page?page=0&size=10').flush(env(pg([summary], 42)));
+      f.detectChanges();
+      expect(f.nativeElement.textContent).toContain('1-10 of 42');
+
+      (f.nativeElement.querySelector('button[aria-label="Next page"]') as HTMLElement).click();
+      ctl.expectOne('/api/v1/billing/invoices/page?page=1&size=10').flush(env(pg([summary], 42, 1)));
+
+      const sel = f.nativeElement.querySelector('#bl-st') as HTMLSelectElement;
+      sel.value = 'ISSUED';
+      sel.dispatchEvent(new Event('change'));
+      ctl.expectOne('/api/v1/billing/invoices/page?status=ISSUED&page=0&size=10').flush(env(pg([summary], 1)));
+
+      const box = f.nativeElement.querySelector('lx-table-search input') as HTMLInputElement;
+      for (const text of ['ac', 'acme']) { box.value = text; box.dispatchEvent(new Event('input')); vi.advanceTimersByTime(100); }
+      ctl.expectNone((r) => r.urlWithParams.includes('q='));
+      vi.advanceTimersByTime(300);
+      ctl.expectOne('/api/v1/billing/invoices/page?status=ISSUED&page=0&size=10&q=acme').flush(env(pg([summary], 1)));
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('puts the search box in the filter row beside Status', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(BillingPage);
+    f.detectChanges();
+    ctl.expectOne('/api/v1/billing/invoices/page?page=0&size=10').flush(env(pg([])));
+    f.detectChanges();
+    const row = (f.nativeElement.querySelector('#bl-st') as HTMLElement).parentElement as HTMLElement;
+    expect(row.querySelector('lx-table-search')).not.toBeNull();
   });
 });

@@ -66,6 +66,53 @@ class BillingApiIntegrationTest extends ApiTestBase {
         return mvc.perform(as(get("/api/v1/billing/invoices/" + invoice), requester)).andReturn();
     }
 
+    /** A draft invoice of one fresh time entry on the matter. */
+    private void draftInvoice(String lawyer, String accountant, String matter) throws Exception {
+        String time = logTime(lawyer, matter, "1.0", 10000);
+        MvcResult inv = post(accountant, "/api/v1/billing/invoices", "{'matterId':'%s','taxRate':0,'timeEntryIds':['%s']}".formatted(matter, time));
+        Assertions.assertEquals(201, inv.getResponse().getStatus(), inv.getResponse().getContentAsString());
+    }
+
+    @Test
+    void pagedInvoiceListCountsPagesSearchesAndFilters() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String client = name();
+        String matter = createMatter(lawyer, createClient(lawyer, client, "Paged"), "Paged billing");
+        for (int i = 0; i < 3; i++) draftInvoice(lawyer, acc, matter);
+
+        mvc.perform(as(get("/api/v1/billing/invoices/page?matterId=" + matter + "&size=2&page=0"), acc)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3)).andExpect(jsonPath("$.data.totalPages").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(2));
+        mvc.perform(as(get("/api/v1/billing/invoices/page?matterId=" + matter + "&size=2&page=1"), acc))
+                .andExpect(jsonPath("$.data.items.length()").value(1)).andExpect(jsonPath("$.data.page").value(1));
+        // search by client name (any case), combined with a filter; no match gives an empty page
+        mvc.perform(as(get("/api/v1/billing/invoices/page?q=" + client.toUpperCase()), acc))
+                .andExpect(jsonPath("$.data.totalElements").value(3));
+        mvc.perform(as(get("/api/v1/billing/invoices/page?status=draft&q=" + client + " paged"), acc))
+                .andExpect(jsonPath("$.data.totalElements").value(3));
+        mvc.perform(as(get("/api/v1/billing/invoices/page?status=VOID&q=" + client), acc))
+                .andExpect(jsonPath("$.data.totalElements").value(0)).andExpect(jsonPath("$.data.items.length()").value(0));
+        mvc.perform(as(get("/api/v1/billing/invoices/page?q=%"), acc)).andExpect(jsonPath("$.data.totalElements").value(0));
+    }
+
+    @Test
+    void pagedInvoiceListKeepsVisibilityRulesAndRejectsBadPaging() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String matter = createMatter(lawyer, createClient(lawyer, name(), "Vis"), "Visible billing");
+        draftInvoice(lawyer, acc, matter);
+
+        // the lawyer is on the matter but may not see drafts; a lawyer who is not on it sees nothing either way
+        mvc.perform(as(get("/api/v1/billing/invoices/page?matterId=" + matter), lawyer)).andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(as(get("/api/v1/billing/invoices/page?matterId=" + matter), token(user("LAWYER"))))
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(as(get("/api/v1/billing/invoices/page?matterId=" + matter), acc)).andExpect(jsonPath("$.data.totalElements").value(1));
+        mvc.perform(as(get("/api/v1/billing/invoices/page?size=0"), acc)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/billing/invoices/page?size=101"), acc)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/billing/invoices/page?page=-1"), acc)).andExpect(status().isBadRequest());
+    }
+
     private String admin;
 
     private void approve(String approvalId) throws Exception {

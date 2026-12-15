@@ -223,6 +223,9 @@ public class DocumentService {
         if (req.categoryId() != null) requireCategory(req.categoryId());
         LocalDate until = d.retentionUntil();
         UUID policy = req.retentionPolicyId();
+        if (!java.util.Objects.equals(policy, d.policyId()) && Boolean.TRUE.equals(jdbc.queryForObject("select legal_hold from documents where id = ?", Boolean.class, id))) {
+            throw new ApiException(HttpStatus.CONFLICT, "LEGAL_HOLD", "This document is on legal hold; its retention cannot be changed until the hold is released");
+        }
         if (policy != null) {
             Integer years = jdbc.query("select retention_years from retention_policies where id = ? and active",
                     rs -> rs.next() ? rs.getInt(1) : null, policy);

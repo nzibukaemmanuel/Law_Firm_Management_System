@@ -31,6 +31,10 @@ public class TrustController {
     @PreAuthorize("hasAuthority('TRUST_READ')")
     public ApiResponse<List<Entry>> entries(@PathVariable UUID clientId) { return ApiResponse.ok(service.entries(clientId)); }
 
+    @GetMapping("/accounts/{clientId}/open-invoices")
+    @PreAuthorize("hasAuthority('TRUST_READ')")
+    public ApiResponse<List<OpenInvoice>> openInvoices(@PathVariable UUID clientId) { return ApiResponse.ok(service.openInvoices(clientId)); }
+
     @PostMapping("/deposits")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('TRUST_WRITE')")

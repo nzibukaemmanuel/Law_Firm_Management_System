@@ -112,6 +112,8 @@ class TrustApiIntegrationTest extends ApiTestBase {
         deposit(client, 100000);
         String invoice = issuedInvoice(client, 50000);
         String othersInvoice = issuedInvoice(other, 50000);
+        mvc.perform(as(get("/api/v1/trust/accounts/" + client + "/open-invoices"), accountant)).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].balance").value(50000));
         String k = key();
         Assertions.assertEquals("INVOICE_NOT_CLIENTS", read(post(accountant, "/api/v1/trust/invoice-payments",
                 "{'clientId':'%s','invoiceId':'%s','amount':1000,'idempotencyKey':'%s'}".formatted(client, othersInvoice, key())), "$.error.code"));

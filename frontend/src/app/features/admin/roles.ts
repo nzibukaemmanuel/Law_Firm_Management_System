@@ -11,48 +11,48 @@ const PROTECTED = ['USER_MANAGE', 'ROLE_MANAGE'];
   selector: 'lx-roles',
   imports: [ReactiveFormsModule, Modal],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-[110rem]" aria-labelledby="roles-title">
       <div class="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 class="font-serif text-3xl font-semibold text-navy">Roles & permissions</h1>
-          <p class="text-navy/60">Changes apply immediately and are recorded in the audit log.</p></div>
+        <div><h1 id="roles-title" class="font-serif text-2xl font-semibold text-navy sm:text-3xl">Roles & permissions</h1>
+          <p class="text-sm text-navy/70">Changes apply immediately and are recorded in the audit log.</p></div>
         @if (canManage()) { <button class="lx-btn-primary" type="button" (click)="openCreate()">New role</button> }
       </div>
-      @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
-      @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
+      @if (notice()) { <p class="mt-3 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
+      @if (error()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
-      <div class="mt-6 grid gap-6 lg:grid-cols-[16rem_1fr]">
-        <ul class="lx-card space-y-1 p-2" aria-label="Roles">
-          @for (r of roles(); track r.id) {
-            <li><button type="button" class="w-full rounded-lg px-3 py-2 text-left text-sm transition hover:bg-soft"
-                        [class.bg-navy]="selected()?.id === r.id" [class.text-white]="selected()?.id === r.id" (click)="select(r)">
-              <span class="block font-medium">{{ r.name }}</span>
-              <span class="block text-xs opacity-70">{{ r.permissions.length }} permissions{{ r.systemRole ? ' - system' : '' }}</span></button></li>
-          }
-        </ul>
+      <ul class="mt-4 flex flex-wrap gap-2" aria-label="Roles">
+        @for (r of roles(); track r.id) {
+          <li><button type="button" class="rounded-lg px-3 py-1.5 text-left text-sm ring-1 ring-navy/15 transition hover:bg-soft"
+                      [class.bg-navy]="selected()?.id === r.id" [class.text-white]="selected()?.id === r.id" [class.ring-navy]="selected()?.id === r.id"
+                      [attr.aria-pressed]="selected()?.id === r.id" (click)="select(r)">
+            <span class="font-medium">{{ r.name }}</span>
+            <span class="ml-1 text-xs opacity-70">{{ r.permissions.length }}{{ r.systemRole ? ' · system' : '' }}</span></button></li>
+        }
+      </ul>
 
-        <div class="lx-card">
-          @if (selected(); as role) {
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 class="text-xl font-semibold">{{ role.name }}</h2><p class="text-sm text-navy/60">{{ role.description }}</p></div>
-              @if (canManage()) { <button class="lx-btn-primary" type="button" [disabled]="!dirty() || busy()" (click)="save(role)">Save changes</button> }
-            </div>
-            <div class="mt-5 space-y-5">
-              @for (m of modules(); track m.module) {
-                <fieldset><legend class="text-xs font-semibold uppercase tracking-wide text-gold-dark">{{ m.module }}</legend>
-                  <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                    @for (p of m.items; track p.code) {
-                      <label class="flex items-start gap-2 text-sm">
-                        <input class="mt-1" type="checkbox" [checked]="draft().has(p.code)" [disabled]="!canManage() || locked(role, p.code)" (change)="toggle(p.code)" />
-                        <span><span class="font-mono text-xs">{{ p.code }}</span><span class="block text-xs text-navy/60">{{ p.description }}</span></span>
-                      </label>
-                    }
-                  </div>
-                </fieldset>
-              }
-            </div>
-            @if (role.code === 'ADMINISTRATOR') { <p class="mt-4 text-xs text-navy/50">USER_MANAGE and ROLE_MANAGE are locked on this role so administration can never be lost.</p> }
-          } @else { <p class="text-sm text-navy/60">Select a role to view its permissions.</p> }
-        </div>
+      <div class="lx-card mt-3 !p-4">
+        @if (selected(); as role) {
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 class="text-lg font-semibold">{{ role.name }}</h2><p class="text-sm text-navy/70">{{ role.description }}</p></div>
+            @if (canManage()) { <button class="lx-btn-primary" type="button" [disabled]="!dirty() || busy()" (click)="save(role)">Save changes</button> }
+          </div>
+          <!-- Every permission on one screen: modules flow into as many columns as the width allows. Hover a code for its description. -->
+          <div class="mt-3 gap-x-8 [column-fill:balance] sm:columns-2 lg:columns-3 2xl:columns-4">
+            @for (m of modules(); track m.module) {
+              <fieldset class="mb-3 break-inside-avoid"><legend class="text-[0.6875rem] font-semibold uppercase tracking-wide text-gold-dark">{{ m.module }}</legend>
+                <div class="mt-1 space-y-0.5">
+                  @for (p of m.items; track p.code) {
+                    <label class="flex items-center gap-2 rounded px-1 py-0.5 text-xs hover:bg-soft" [attr.title]="p.description">
+                      <input type="checkbox" [checked]="draft().has(p.code)" [disabled]="!canManage() || locked(role, p.code)" (change)="toggle(p.code)" />
+                      <span class="font-mono">{{ p.code }}</span><span class="sr-only">{{ p.description }}</span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+            }
+          </div>
+          @if (role.code === 'ADMINISTRATOR') { <p class="mt-1 text-xs text-navy/60">USER_MANAGE and ROLE_MANAGE are locked on this role so administration can never be lost.</p> }
+        } @else { <p class="text-sm text-navy/60">Select a role to view its permissions.</p> }
       </div>
     </section>
 

@@ -258,7 +258,7 @@ public class ReportScheduleService {
                 .stream().filter(f -> mayView(f.kind())).toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional // writes the audit entry, so not read-only
     public Download download(UUID fileId) {
         var row = jdbc.query("select report_kind, format, filename, storage_key from generated_reports where id = ?",
                 (rs, i) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)}, fileId).stream().findFirst()

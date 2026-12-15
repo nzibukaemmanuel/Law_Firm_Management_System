@@ -10,6 +10,7 @@ import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { LxSelect } from '../../core/ui/lx-select';
+import { DocumentPreview, previewable } from './document-preview';
 
 const LEVELS = ['GENERAL', 'INTERNAL', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL'];
 const MAX = 25 * 1024 * 1024;
@@ -17,7 +18,7 @@ const MAX = 25 * 1024 * 1024;
 /** Document list for one matter (or the whole firm when no matterId is given), with upload and version management. */
 @Component({
   selector: 'lx-documents-panel',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal, DocumentPreview],
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <input class="lx-input max-w-xs" type="search" placeholder="Search documents" aria-label="Search documents" (input)="search($event)" />
@@ -39,7 +40,7 @@ const MAX = 25 * 1024 * 1024;
               <td class="px-4 py-3"><span [class]="d.confidentiality === 'HIGHLY_CONFIDENTIAL' ? 'lx-badge-bad' : 'lx-badge-neutral'">{{ pretty(d.confidentiality) }}</span></td>
               <td class="px-4 py-3">v{{ d.currentVersionNo }}</td>
               <td class="px-4 py-3 text-navy/70">{{ d.updatedAt | date: 'mediumDate' }}</td>
-              <td class="lx-actions"><lx-row-menu [actions]="docActions" [label]="'Actions for ' + d.title" (selected)="onDocAction(d, $event)" /></td>
+              <td class="lx-actions"><lx-row-menu [actions]="docActionsFor(d)" [label]="'Actions for ' + d.title" (selected)="onDocAction(d, $event)" /></td>
             </tr>
           } @empty { <tr><td colspan="5" class="px-4 py-10 text-center text-navy/70">No documents you can access.</td></tr> }
         </tbody>
@@ -65,6 +66,10 @@ const MAX = 25 * 1024 * 1024;
             <button class="lx-btn-primary" type="submit" [disabled]="busy()">Upload</button></div>
         </form>
       </lx-modal>
+    }
+
+    @if (previewing(); as p) {
+      <lx-document-preview [docId]="p.id" [version]="p.version" [filename]="p.filename" [contentType]="p.contentType" (closed)="previewing.set(null)" />
     }
 
     @if (detail(); as d) {
@@ -114,24 +119,29 @@ export class DocumentsPanel {
   protected readonly pretty = pretty;
   protected readonly size = fileSize;
   protected readonly paging = new ClientPaging(() => this.docs());
-  protected readonly docActions: RowAction[] = [
-    { id: 'open', label: 'Open details', icon: 'eye' },
-    { id: 'download', label: 'Download', icon: 'download' },
-  ];
+  protected readonly previewing = signal<{ id: string; version: number; filename: string; contentType: string } | null>(null);
+
+  protected docActionsFor(d: DocSummary): RowAction[] {
+    const list: RowAction[] = [];
+    if (previewable(d.contentType)) list.push({ id: 'preview', label: 'Preview', icon: 'eye' });
+    list.push({ id: 'open', label: 'Open details', icon: 'folder' }, { id: 'download', label: 'Download', icon: 'download' });
+    return list;
+  }
 
   protected versionActions(contentType: string): RowAction[] {
     const list: RowAction[] = [];
-    if (this.previewable(contentType)) list.push({ id: 'view', label: 'View', icon: 'eye' });
+    if (previewable(contentType)) list.push({ id: 'view', label: 'Preview', icon: 'eye' });
     list.push({ id: 'download', label: 'Download', icon: 'download' });
     return list;
   }
 
-  protected onVersion(docId: string, v: { versionNo: number; filename: string }, id: string): void {
-    if (id === 'view') this.preview(docId, v.versionNo);
+  protected onVersion(docId: string, v: { versionNo: number; filename: string; contentType: string }, id: string): void {
+    if (id === 'view') this.previewing.set({ id: docId, version: v.versionNo, filename: v.filename, contentType: v.contentType });
     else this.download(docId, v.versionNo, v.filename);
   }
 
   protected onDocAction(d: DocSummary, id: string): void {
+    if (id === 'preview') this.previewing.set({ id: d.id, version: d.currentVersionNo, filename: d.filename, contentType: d.contentType });
     if (id === 'open') this.open(d.id);
     else this.download(d.id, null, d.filename);
   }
@@ -208,18 +218,9 @@ export class DocumentsPanel {
     });
   }
 
-  protected previewable(type: string): boolean { return ['application/pdf', 'image/png', 'image/jpeg'].includes(type); }
-
   protected download(id: string, version: number | null, filename: string): void {
     this.api.blob(`/documents/${id}/download${version ? '?version=' + version : ''}`).subscribe({
       next: (r) => saveBlob(r.body as Blob, filename), error: (e) => this.error.set(errorMessage(e)),
-    });
-  }
-
-  protected preview(id: string, version: number): void {
-    this.api.blob(`/documents/${id}/preview?version=${version}`).subscribe({
-      next: (r) => { const url = URL.createObjectURL(r.body as Blob); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); },
-      error: (e) => this.formError.set(errorMessage(e)),
     });
   }
 

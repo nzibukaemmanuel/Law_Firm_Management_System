@@ -92,7 +92,7 @@ Record-level rule: read = `MATTER_READ_ALL`, or `MATTER_READ` and assigned; writ
 | POST | /documents/{id}/versions (multipart: file, comment) | DOCUMENT_WRITE | New version |
 | PUT | /documents/{id} | DOCUMENT_WRITE | Metadata, confidentiality (uploader/lead only), retention policy |
 | GET | /documents/{id}/download?version= | DOCUMENT_READ + access | Attachment; access logged |
-| GET | /documents/{id}/preview?version= | DOCUMENT_READ + access | Inline for PDF/PNG/JPEG only (415 otherwise) |
+| GET | /documents/{id}/preview?version= | DOCUMENT_READ + access | Inline for PDF, PNG, JPEG, plain text and CSV (415 `PREVIEW_NOT_SUPPORTED` for Word, Excel and PowerPoint: download those). The app shows it in a pop-up viewer; text is shown as plain text, never as HTML. Logged as VIEW in the access log |
 | POST | /documents/{id}/share | DOCUMENT_SHARE | `{shared}`; HIGHLY_CONFIDENTIAL cannot be shared |
 | POST | /documents/{id}/archive | DOCUMENT_WRITE | Archive |
 | PUT | /documents/{id}/permissions | uploader or lead | Explicit grants `{userIds}` |

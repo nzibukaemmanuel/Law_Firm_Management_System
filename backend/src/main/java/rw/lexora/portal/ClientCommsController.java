@@ -39,8 +39,9 @@ public class ClientCommsController {
 
     @DeleteMapping("/portal-users/{userId}")
     @PreAuthorize("hasAuthority('PORTAL_MANAGE')")
-    public ApiResponse<Void> revoke(@PathVariable UUID clientId, @PathVariable UUID userId) {
-        service.revoke(clientId, userId);
+    public ApiResponse<Void> revoke(@PathVariable UUID clientId, @PathVariable UUID userId,
+                                    @RequestParam(defaultValue = "false") boolean permanent) {
+        if (permanent) service.remove(clientId, userId); else service.revoke(clientId, userId);
         return ApiResponse.ok(null);
     }
 

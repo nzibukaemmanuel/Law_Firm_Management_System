@@ -73,12 +73,47 @@ describe('ClientComms', () => {
     f.detectChanges();
     open('New Person');
     f.detectChanges();
-    expect(items()).toEqual(['Resend invitation', 'Revoke access']);
+    expect(items()).toEqual(['Resend invitation', 'Remove portal login']);
 
     (Array.from(f.nativeElement.querySelectorAll('[role=menuitem]')).find((i) => (i as HTMLElement).textContent!.includes('Resend')) as HTMLElement).click();
     ctl.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/clients/c1/portal-users/u-pending/invite').flush(null);
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Invitation sent again to new@acme.rw');
+    ctl.match(() => true);
+  });
+
+  it('removes a never-used portal login after confirmation, and keeps it if cancelled', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { hasAny: () => true } }] });
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    await f.whenStable();
+    ctl.expectOne('/api/v1/clients/c1/portal-users').flush(env([{ userId: 'u-pending', email: 'new@acme.rw', fullName: 'New Person', status: 'PENDING' }]));
+    ctl.expectOne('/api/v1/clients/c1/messages').flush(env([]));
+    ctl.expectOne('/api/v1/clients/c1/communications').flush(env([]));
+    f.detectChanges();
+
+    const pick = (label: string) => {
+      (f.nativeElement.querySelector('button[aria-label="Actions for New Person"]') as HTMLElement).click();
+      f.detectChanges();
+      (Array.from(f.nativeElement.querySelectorAll('[role=menuitem]')).find((i) => (i as HTMLElement).textContent!.includes(label)) as HTMLElement).click();
+      f.detectChanges();
+    };
+    const button = (text: string) => Array.from(f.nativeElement.querySelectorAll('lx-modal button')).find((b) => (b as HTMLElement).textContent!.trim() === text) as HTMLElement;
+
+    pick('Remove portal login');
+    expect(f.nativeElement.textContent).toContain('new@acme.rw');
+    button('Cancel').click();
+    f.detectChanges();
+    ctl.expectNone((r) => r.method === 'DELETE');
+
+    pick('Remove portal login');
+    button('Remove').click();
+    ctl.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/clients/c1/portal-users/u-pending?permanent=true').flush(null);
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Removed the portal login for new@acme.rw');
     ctl.match(() => true);
   });
 });

@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,11 +47,35 @@ public class ClientCommsService {
 
     public PortalUser invite(UUID clientId, InviteRequest req) {
         requireClient(clientId);
+        explainTakenEmail(clientId, req.email());
         var user = userAdmin.create(new CreateUserRequest(req.email(), req.fullName(), null, List.of("CLIENT")));
         jdbc.update("insert into client_users (user_id, client_id, created_by) values (?, ?, ?)",
                 user.id(), clientId, CurrentUser.require().id());
         audit.record("PORTAL_ACCESS_GRANTED", "CLIENT", clientId.toString(), Map.of("userId", user.id().toString()));
         return new PortalUser(user.id(), user.email(), user.fullName(), user.status());
+    }
+
+    private record Holder(UUID clientId, String clientReference, boolean portal) {}
+
+    /** An email can belong to one account only. Say who holds it, so staff know what to do instead of just "already exists". */
+    private void explainTakenEmail(UUID clientId, String email) {
+        List<Holder> holders = jdbc.query("""
+                select cu.client_id, c.reference,
+                       exists (select 1 from user_roles ur join roles r on r.id = ur.role_id
+                               where ur.user_id = u.id and r.code = 'CLIENT') as portal
+                from users u left join client_users cu on cu.user_id = u.id left join clients c on c.id = cu.client_id
+                where lower(u.email) = lower(?)
+                """, (rs, i) -> new Holder(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3)), email.trim());
+        if (holders.isEmpty()) return;
+        Holder h = holders.get(0);
+        if (!h.portal()) {
+            throw ApiException.conflict("This email already belongs to a staff account, so it cannot also be a client's portal login. Use a different email.");
+        }
+        if (clientId.equals(h.clientId())) {
+            throw ApiException.conflict("This person already has portal access for this client.");
+        }
+        throw ApiException.conflict("This email already has portal access for another client" + (h.clientReference() == null ? "" : " (" + h.clientReference() + ")")
+                + ". A portal login belongs to one client: use a different email, or remove that login from its client first if it was never activated.");
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +96,31 @@ public class ClientCommsService {
         if (!Boolean.TRUE.equals(linked)) throw ApiException.notFound("Portal user");
         userAdmin.resendInvite(userId);
         audit.record("PORTAL_INVITE_RESENT", "CLIENT", clientId.toString(), Map.of("userId", userId.toString()));
+    }
+
+    /**
+     * Permanently removes a portal login that was never activated (invited by mistake or for testing), which frees
+     * its email address. Once someone has used the account it is kept for the record: revoke it instead.
+     */
+    public void remove(UUID clientId, UUID userId) {
+        requireClient(clientId);
+        Boolean linked = jdbc.queryForObject("select exists (select 1 from client_users where user_id = ? and client_id = ?)",
+                Boolean.class, userId, clientId);
+        if (!Boolean.TRUE.equals(linked)) throw ApiException.notFound("Portal user");
+        var account = jdbc.queryForMap("select status, email from users where id = ?", userId);
+        if (!"PENDING".equals(account.get("status"))) {
+            throw new ApiException(HttpStatus.CONFLICT, "PORTAL_USER_ACTIVE",
+                    "This person has already used the account, so it cannot be removed. Revoke access instead.");
+        }
+        try {
+            jdbc.update("delete from client_users where user_id = ?", userId);
+            jdbc.update("delete from refresh_tokens where user_id = ?", userId);
+            jdbc.update("delete from users where id = ?", userId); // role links and invitation links go with it
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiException(HttpStatus.CONFLICT, "PORTAL_USER_HAS_HISTORY",
+                    "This account appears in existing records and cannot be removed. Revoke access instead.");
+        }
+        audit.record("PORTAL_ACCESS_REMOVED", "CLIENT", clientId.toString(), Map.of("email", String.valueOf(account.get("email"))));
     }
 
     public void revoke(UUID clientId, UUID userId) {

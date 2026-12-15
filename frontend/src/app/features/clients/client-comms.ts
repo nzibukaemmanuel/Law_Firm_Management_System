@@ -5,15 +5,23 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { CHANNELS, CommunicationItem, MessageItem, PortalUserItem, pretty } from '../../core/legal-models';
+import { Modal } from '../../core/ui/modal';
 import { LxSelect } from '../../core/ui/lx-select';
 
 /** Staff view of a client's portal access, secure messages and communication log. */
 @Component({
   selector: 'lx-client-comms',
-  imports: [LxSelect, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [LxSelect, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
     @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
     @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
+    @if (removing(); as r) {
+      <lx-modal heading="Remove portal login" (closed)="removing.set(null)">
+        <p class="text-sm">Remove the portal login for <strong>{{ r.fullName }}</strong> ({{ r.email }})? They have not used it yet. The email address becomes free to use again. This cannot be undone.</p>
+        <div class="mt-5 flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="removing.set(null)">Cancel</button>
+          <button class="lx-btn-primary" type="button" [disabled]="busy()" (click)="confirmRemove(r)">Remove</button></div>
+      </lx-modal>
+    }
 
     @if (canManage()) {
       <div class="lx-card mt-4">
@@ -83,6 +91,7 @@ export class ClientComms {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
+  protected readonly removing = signal<PortalUserItem | null>(null);
   protected readonly canManage = computed(() => this.auth.hasAny(['PORTAL_MANAGE']));
   protected readonly canSend = computed(() => this.auth.hasAny(['COMMUNICATION_SEND']));
   protected readonly inviteForm = this.fb.group({ fullName: ['', Validators.required], email: ['', [Validators.required, Validators.email]] });
@@ -110,14 +119,28 @@ export class ClientComms {
   /** Someone who has not activated yet can be sent the invitation again; anyone can have access revoked. */
   protected portalActionsFor(u: PortalUserItem): RowAction[] {
     const list: RowAction[] = [];
-    if (u.status === 'PENDING') list.push({ id: 'resend', label: 'Resend invitation', icon: 'mail' });
-    list.push({ id: 'revoke', label: 'Revoke access', icon: 'ban', danger: true });
+    if (u.status === 'PENDING') {
+      list.push({ id: 'resend', label: 'Resend invitation', icon: 'mail' });
+      // never used: it can be deleted, which frees the email address
+      list.push({ id: 'remove', label: 'Remove portal login', icon: 'trash', danger: true });
+    } else {
+      list.push({ id: 'revoke', label: 'Revoke access', icon: 'ban', danger: true });
+    }
     return list;
   }
 
   protected onPortalAction(u: PortalUserItem, id: string): void {
     if (id === 'revoke') this.revoke(u);
     if (id === 'resend') this.resend(u);
+    if (id === 'remove') { this.error.set(null); this.notice.set(null); this.removing.set(u); }
+  }
+
+  protected confirmRemove(u: PortalUserItem): void {
+    this.busy.set(true);
+    this.api.delete(`${this.base()}/portal-users/${u.userId}?permanent=true`).subscribe({
+      next: () => { this.busy.set(false); this.removing.set(null); this.notice.set(`Removed the portal login for ${u.email}.`); this.load(); },
+      error: (e) => { this.removing.set(null); this.fail(e); },
+    });
   }
 
   protected resend(u: PortalUserItem): void {

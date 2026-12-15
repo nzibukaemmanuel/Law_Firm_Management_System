@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { LxSelect } from '../../core/ui/lx-select';
@@ -13,7 +14,7 @@ interface Holiday { date: string; name: string }
 /** Administrators set yearly leave entitlements and the public holidays that are not counted as leave days. */
 @Component({
   selector: 'lx-leave-settings',
-  imports: [ReactiveFormsModule, DatePipe, Pager, RowMenu, LxSelect],
+  imports: [TableSearch, ReactiveFormsModule, DatePipe, Pager, RowMenu, LxSelect],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Leave settings</h1>
@@ -54,6 +55,7 @@ interface Holiday { date: string; name: string }
         <div class="min-w-56 flex-1"><label class="lx-label" for="hn">Name</label><input id="hn" class="lx-input" maxlength="100" formControlName="name" placeholder="e.g. Eid al-Fitr" /></div>
         <button class="lx-btn-primary" type="submit" [disabled]="busy()">Add holiday</button>
       </form>
+      <lx-table-search [paging]="paging" />
       <div class="lx-card mt-3 overflow-x-auto p-0">
         <table class="lx-table">
           <thead><tr><th class="p-3">Date</th><th class="p-3">Holiday</th><th class="p-3"><span class="sr-only">Actions</span></th></tr></thead>

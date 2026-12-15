@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { ImportReport, pretty } from '../../core/legal-models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Pager } from '../../core/ui/pager';
 
 @Component({
   selector: 'lx-client-import',
-  imports: [RouterLink, Pager],
+  imports: [TableSearch, RouterLink, Pager],
   template: `
     <section class="mx-auto max-w-7xl">
       <a routerLink="/clients" class="text-sm text-navy/70 hover:text-navy">&larr; All clients</a>
@@ -33,6 +34,7 @@ import { Pager } from '../../core/ui/pager';
           <h2 class="text-sm font-semibold text-navy">{{ r.dryRun ? 'Check result (nothing was saved)' : 'Import result' }}</h2>
           <p class="mt-2 text-sm">{{ r.total }} row(s): <strong>{{ r.imported }}</strong> {{ r.dryRun ? 'ready to import' : 'imported' }},
             <strong>{{ r.duplicates }}</strong> skipped as duplicates, <strong>{{ r.errors }}</strong> with errors.</p>
+          <lx-table-search [paging]="paging" />
           <div class="mt-3 overflow-x-auto">
             <table class="lx-table">
               <thead><tr><th>Row</th><th>Client</th><th>Outcome</th><th>Details</th></tr></thead>

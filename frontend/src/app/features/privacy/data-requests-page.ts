@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { DataRequestItem, pretty } from '../../core/legal-models';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
@@ -12,12 +13,13 @@ import { RowMenu } from '../../core/ui/row-menu';
 /** Queue of data-subject requests for privacy managers, with a due date and a recorded decision. */
 @Component({
   selector: 'lx-data-requests',
-  imports: [Pager, RowMenu, DatePipe, RouterLink, ReactiveFormsModule, Modal],
+  imports: [TableSearch, Pager, RowMenu, DatePipe, RouterLink, ReactiveFormsModule, Modal],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Data-subject requests</h1>
       <p class="text-navy/70">Access, correction, erasure, objection and portability requests. Carrying out the decision (for example deleting data) is a separate, supervised step.</p>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
+      <lx-table-search [paging]="paging" />
       <div class="lx-card mt-5 overflow-x-auto p-0"><table class="lx-table">
         <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70"><tr><th class="px-4 py-3">Client</th><th class="px-4 py-3">Type</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>@for (r of paging.rows(); track r.id) {

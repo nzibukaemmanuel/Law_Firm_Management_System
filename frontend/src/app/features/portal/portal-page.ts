@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { ClientPaging } from '../../core/ui/client-paging';
+import { TableSearch } from '../../core/ui/table-search';
 import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
@@ -13,7 +14,7 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 @Component({
   selector: 'lx-portal',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>
@@ -39,6 +40,7 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
             </ul>
           }
           @case ('documents') {
+            <lx-table-search [paging]="docPaging" />
             <div class="lx-card overflow-x-auto p-0"><table class="lx-table">
               <thead><tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>@for (d of docPaging.rows(); track d.id) {

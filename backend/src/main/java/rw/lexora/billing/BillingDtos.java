@@ -34,10 +34,23 @@ public final class BillingDtos {
 
     public record VoidRequest(@NotBlank @Size(max = 500) String reason) {}
 
-    public record PaymentRequest(@NotNull @Positive Long amount, @NotBlank String method, @Size(max = 100) String reference,
+    /** amount is cash received; withheldAmount is tax the client held back (needs the certificate number). Either may be zero, not both. */
+    public record PaymentRequest(@NotNull @PositiveOrZero Long amount, @PositiveOrZero Long withheldAmount,
+            @Size(max = 100) String whtCertificate, @NotBlank String method, @Size(max = 100) String reference,
             @NotNull LocalDate paidOn, @NotBlank @Size(min = 8, max = 80) String idempotencyKey) {}
 
-    public record Payment(UUID id, long amount, String method, String reference, LocalDate paidOn, String recordedBy,
+    public record CreditNoteRequest(@NotNull @Positive Long amount, @NotBlank @Size(max = 500) String reason) {}
+
+    public record RefundRequest(@NotNull @Positive Long amount, @NotBlank String method, @Size(max = 100) String reference,
+            @NotNull LocalDate refundedOn, @NotBlank @Size(max = 500) String reason,
+            @NotBlank @Size(min = 8, max = 80) String idempotencyKey) {}
+
+    public record CreditNote(UUID id, String creditNumber, long amount, String reason, String createdBy, Instant createdAt) {}
+
+    public record Refund(UUID id, long amount, String method, String reference, LocalDate refundedOn, String reason,
+            String recordedBy, Instant recordedAt) {}
+
+    public record Payment(UUID id, long amount, long withheldAmount, String whtCertificate, String method, String reference, LocalDate paidOn, String recordedBy,
             Instant recordedAt) {}
 
     public record Item(int lineNo, String description, BigDecimal quantity, long unitAmount, long amount) {}
@@ -48,7 +61,8 @@ public final class BillingDtos {
 
     public record InvoiceDetail(InvoiceSummary summary, BigDecimal taxRate, long subtotal, long taxAmount, String notes,
             String voidReason, List<Item> items, List<Payment> payments, boolean canIssue, boolean canVoid,
-            boolean canRecordPayment) {}
+            boolean canRecordPayment, long creditedAmount, long withheldAmount, long refundedAmount, long refundableAmount,
+            List<CreditNote> creditNotes, List<Refund> refunds, boolean canCredit, boolean canRefund) {}
 
     public record Summary(long outstanding, long overdue, long collectedThisMonth, long draftCount, long issuedCount) {}
 }

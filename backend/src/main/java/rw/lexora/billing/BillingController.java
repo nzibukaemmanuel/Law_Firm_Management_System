@@ -86,6 +86,18 @@ public class BillingController {
         return ApiResponse.ok(invoices.voidInvoice(id, req));
     }
 
+    @PostMapping("/invoices/{id}/credit-notes")
+    @PreAuthorize("hasAuthority('BILLING_WRITE')")
+    public ApiResponse<InvoiceDetail> creditNote(@PathVariable UUID id, @Valid @RequestBody CreditNoteRequest req) {
+        return ApiResponse.ok(invoices.issueCreditNote(id, req));
+    }
+
+    @PostMapping("/invoices/{id}/refunds")
+    @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
+    public ApiResponse<InvoiceDetail> refund(@PathVariable UUID id, @Valid @RequestBody RefundRequest req) {
+        return ApiResponse.ok(invoices.recordRefund(id, req));
+    }
+
     @PostMapping("/invoices/{id}/payments")
     @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
     public ApiResponse<InvoiceDetail> pay(@PathVariable UUID id, @Valid @RequestBody PaymentRequest req) {

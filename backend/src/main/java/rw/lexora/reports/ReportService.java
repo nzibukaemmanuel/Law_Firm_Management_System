@@ -65,11 +65,12 @@ public class ReportService {
                        (select coalesce(sum(i.total), 0) from invoices i where i.issued_on is not null and i.status <> 'VOID'
                          and date_trunc('month', i.issued_on) = s.m),
                        (select coalesce(sum(p.amount), 0) from payments p where date_trunc('month', p.paid_on) = s.m)
+                       - (select coalesce(sum(r.amount), 0) from refunds r where date_trunc('month', r.refunded_on) = s.m)
                 from generate_series(date_trunc('month', current_date) - interval '11 months', date_trunc('month', current_date),
                                      interval '1 month') s(m) order by s.m
                 """, (rs, i) -> new Point(rs.getString(1), rs.getLong(2), rs.getLong(3)));
         List<Point> aging = jdbc.query("""
-                select b.label, count(i.id), coalesce(sum(i.total - i.paid_amount), 0)
+                select b.label, count(i.id), coalesce(sum(i.balance), 0)
                 from (values (0,'Not yet due'),(1,'1-30 days overdue'),(2,'31-60 days overdue'),(3,'61-90 days overdue'),(4,'Over 90 days overdue')) b(n,label)
                 left join invoices i on i.status in ('ISSUED','PARTIALLY_PAID') and case
                     when i.due_date is null or i.due_date >= ? then 0 when ? - i.due_date <= 30 then 1
@@ -79,7 +80,7 @@ public class ReportService {
                 Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
         List<Point> clients = jdbc.query("""
                 select coalesce(c.company_name, trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,''))),
-                       count(*), sum(i.total - i.paid_amount)
+                       count(*), sum(i.balance)
                 from invoices i join clients c on c.id = i.client_id where i.status in ('ISSUED','PARTIALLY_PAID')
                 group by c.id, c.company_name, c.first_name, c.last_name order by 3 desc limit 10
                 """, (rs, i) -> new Point(rs.getString(1), rs.getLong(2), rs.getLong(3)));

@@ -42,7 +42,30 @@ public class InvoiceService {
         this.audit = audit;
     }
 
-    private record Row(UUID id, UUID matterId, String status, long total, long paid) {}
+    private record Row(UUID id, UUID matterId, String status, long total, long paid, long credited, long withheld, long refunded) {
+        /** What the client is still charged for after credit notes. */
+        long charge() { return total - credited; }
+        /** Cash kept (received less refunded) plus tax withheld on the client's behalf. */
+        long settled() { return paid - refunded + withheld; }
+        long balance() { return Math.max(0, charge() - settled()); }
+        /** Cash that can go back to the client: they have settled more than is now owed, and withholding is not cash. */
+        long refundable() { return Math.max(0, Math.min(paid - refunded, settled() - charge())); }
+    }
+
+    private static final String ROW_SQL = "select id, matter_id, status, total, paid_amount, credited_amount, withheld_amount, "
+            + "refunded_amount from invoices where id = ?";
+
+    private static Row mapRow(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
+        return new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getLong(5),
+                rs.getLong(6), rs.getLong(7), rs.getLong(8));
+    }
+
+    /** Moves a numbered, unvoided invoice to the status its amounts imply. */
+    private void refreshStatus(UUID id) {
+        Row r = row(id);
+        String status = r.charge() == 0 ? "CREDITED" : r.settled() >= r.charge() ? "PAID" : r.settled() > 0 ? "PARTIALLY_PAID" : "ISSUED";
+        jdbc.update("update invoices set status = ?, updated_at = now() where id = ?", status, id);
+    }
 
     // ---- create / issue / void --------------------------------------------------------------------------
 
@@ -111,7 +134,7 @@ public class InvoiceService {
     public InvoiceDetail voidInvoice(UUID id, VoidRequest req) {
         Row r = lock(id);
         if ("VOID".equals(r.status())) throw invalid("Already void");
-        if (r.paid() > 0) throw invalid("An invoice with payments cannot be voided");
+        if (r.paid() > 0 || r.credited() > 0 || r.withheld() > 0) throw invalid("An invoice with payments, credit notes or withholding cannot be voided");
         jdbc.update("update invoices set status = 'VOID', void_reason = ?, updated_at = now() where id = ?",
                 req.reason().trim(), id);
         jdbc.update("update time_entries set invoice_id = null where invoice_id = ?", id);
@@ -125,31 +148,78 @@ public class InvoiceService {
     public InvoiceDetail recordPayment(UUID id, PaymentRequest req) {
         String method = req.method().toUpperCase();
         if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
+        long withheld = req.withheldAmount() == null ? 0 : req.withheldAmount();
+        if (req.amount() + withheld <= 0) throw ApiException.badRequest("NOTHING_TO_RECORD", "Enter the amount received or the tax withheld");
+        if (withheld > 0 && (req.whtCertificate() == null || req.whtCertificate().isBlank())) {
+            throw ApiException.badRequest("CERTIFICATE_REQUIRED", "Enter the withholding tax certificate number");
+        }
         Row r = lock(id); // row lock serialises concurrent payments on this invoice
-        var existing = jdbc.query("select invoice_id, amount from payments where idempotency_key = ?",
-                (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2)}, req.idempotencyKey());
+        var existing = jdbc.query("select invoice_id, amount, withheld_amount from payments where idempotency_key = ?",
+                (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3)}, req.idempotencyKey());
         if (!existing.isEmpty()) {
-            if (existing.get(0)[0].equals(id) && (long) existing.get(0)[1] == req.amount()) return detail(id); // safe retry
+            if (existing.get(0)[0].equals(id) && (long) existing.get(0)[1] == req.amount() && (long) existing.get(0)[2] == withheld) return detail(id); // safe retry
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was used for a different payment");
         }
         if (!"ISSUED".equals(r.status()) && !"PARTIALLY_PAID".equals(r.status())) throw invalid("This invoice cannot take payments");
-        long balance = r.total() - r.paid();
-        if (req.amount() > balance) {
-            throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment exceeds the balance of " + balance);
+        long balance = r.balance();
+        if (req.amount() + withheld > balance) {
+            throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment and tax withheld exceed the balance of " + balance);
         }
         try {
             jdbc.update("""
-                    insert into payments (invoice_id, amount, method, reference, paid_on, idempotency_key, recorded_by)
-                    values (?, ?, ?, ?, ?, ?, ?)
-                    """, id, req.amount(), method, req.reference(), Date.valueOf(req.paidOn()), req.idempotencyKey(),
+                    insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, id, req.amount(), withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, req.reference(), Date.valueOf(req.paidOn()), req.idempotencyKey(),
                     CurrentUser.require().id());
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was already used");
         }
-        long paid = r.paid() + req.amount();
-        jdbc.update("update invoices set paid_amount = ?, status = ?, updated_at = now() where id = ?", paid,
-                paid == r.total() ? "PAID" : "PARTIALLY_PAID", id);
-        audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "method", method));
+        jdbc.update("update invoices set paid_amount = paid_amount + ?, withheld_amount = withheld_amount + ? where id = ?",
+                req.amount(), withheld, id);
+        refreshStatus(id);
+        audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "withheld", withheld, "method", method));
+        return detail(id);
+    }
+
+    /** A credit note lowers what the client owes. If they have already paid, the excess becomes refundable. */
+    public InvoiceDetail issueCreditNote(UUID id, CreditNoteRequest req) {
+        Row r = lock(id);
+        if ("DRAFT".equals(r.status()) || "VOID".equals(r.status())) throw invalid("Credit notes apply to issued invoices; edit or void a draft instead");
+        if (req.amount() > r.charge()) {
+            throw new ApiException(HttpStatus.CONFLICT, "CREDIT_TOO_LARGE", "A credit note cannot exceed the remaining " + r.charge() + " on this invoice");
+        }
+        String number = "CN-%d-%04d".formatted(LocalDate.now(MatterService.FIRM_ZONE).getYear(),
+                jdbc.queryForObject("select nextval('credit_note_seq')", Long.class));
+        jdbc.update("insert into credit_notes (credit_number, invoice_id, amount, reason, created_by) values (?, ?, ?, ?, ?)",
+                number, id, req.amount(), req.reason().trim(), CurrentUser.require().id());
+        jdbc.update("update invoices set credited_amount = credited_amount + ? where id = ?", req.amount(), id);
+        refreshStatus(id);
+        audit.record("CREDIT_NOTE_ISSUED", "INVOICE", id.toString(), Map.of("number", number, "amount", req.amount()));
+        return detail(id);
+    }
+
+    /** Cash returned to the client. Only what they have paid beyond what is now owed can be refunded. */
+    public InvoiceDetail recordRefund(UUID id, RefundRequest req) {
+        String method = req.method().toUpperCase();
+        if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
+        Row r = lock(id);
+        var existing = jdbc.query("select invoice_id, amount from refunds where idempotency_key = ?",
+                (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2)}, req.idempotencyKey());
+        if (!existing.isEmpty()) {
+            if (existing.get(0)[0].equals(id) && (long) existing.get(0)[1] == req.amount()) return detail(id); // safe retry
+            throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was used for a different refund");
+        }
+        if ("DRAFT".equals(r.status()) || "VOID".equals(r.status())) throw invalid("This invoice cannot be refunded");
+        if (req.amount() > r.refundable()) {
+            throw new ApiException(HttpStatus.CONFLICT, "REFUND_TOO_LARGE", "Only " + r.refundable() + " has been overpaid and can be refunded");
+        }
+        jdbc.update("""
+                insert into refunds (invoice_id, amount, method, reference, refunded_on, reason, idempotency_key, recorded_by)
+                values (?, ?, ?, ?, ?, ?, ?, ?)""", id, req.amount(), method, req.reference(), Date.valueOf(req.refundedOn()),
+                req.reason().trim(), req.idempotencyKey(), CurrentUser.require().id());
+        jdbc.update("update invoices set refunded_amount = refunded_amount + ? where id = ?", req.amount(), id);
+        refreshStatus(id);
+        audit.record("REFUND_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "method", method));
         return detail(id);
     }
 
@@ -177,14 +247,15 @@ public class InvoiceService {
     public Summary summary() {
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
         return jdbc.queryForObject("""
-                select coalesce(sum(total - paid_amount) filter (where status in ('ISSUED','PARTIALLY_PAID')), 0),
-                       coalesce(sum(total - paid_amount) filter (where status in ('ISSUED','PARTIALLY_PAID') and due_date < ?), 0),
-                       (select coalesce(sum(amount), 0) from payments where paid_on >= date_trunc('month', ?::date)),
+                select coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID')), 0),
+                       coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID') and due_date < ?), 0),
+                       (select coalesce(sum(amount), 0) from payments where paid_on >= date_trunc('month', ?::date))
+                         - (select coalesce(sum(amount), 0) from refunds where refunded_on >= date_trunc('month', ?::date)),
                        count(*) filter (where status = 'DRAFT'),
                        count(*) filter (where status in ('ISSUED','PARTIALLY_PAID'))
                 from invoices
                 """, (rs, i) -> new Summary(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)),
-                Date.valueOf(today), Date.valueOf(today));
+                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------
@@ -198,15 +269,12 @@ public class InvoiceService {
     }
 
     private Row row(UUID id) {
-        return jdbc.query("select id, matter_id, status, total, paid_amount from invoices where id = ?",
-                (rs, i) -> new Row(id, rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getLong(5)), id)
-                .stream().findFirst().orElseThrow(() -> ApiException.notFound("Invoice"));
+        return jdbc.query(ROW_SQL, InvoiceService::mapRow, id).stream().findFirst().orElseThrow(() -> ApiException.notFound("Invoice"));
     }
 
     private Row lock(UUID id) {
         row(id);
-        return jdbc.query("select id, matter_id, status, total, paid_amount from invoices where id = ? for update",
-                (rs, i) -> new Row(id, rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getLong(5)), id).get(0);
+        return jdbc.query(ROW_SQL + " for update", InvoiceService::mapRow, id).get(0);
     }
 
     private boolean visible(Row r) {
@@ -226,7 +294,7 @@ public class InvoiceService {
             long total = rs.getLong("total");
             long paid = rs.getLong("paid_amount");
             return new InvoiceSummary(id, rs.getString("invoice_number"), rs.getObject("matter_id", UUID.class),
-                    rs.getString("reference"), rs.getString("client_name"), st, total, paid, "VOID".equals(st) ? 0 : total - paid,
+                    rs.getString("reference"), rs.getString("client_name"), st, total, paid, "VOID".equals(st) ? 0 : rs.getLong("balance"),
                     rs.getDate("issued_on") == null ? null : rs.getDate("issued_on").toLocalDate(), due,
                     due != null && due.isBefore(today) && ("ISSUED".equals(st) || "PARTIALLY_PAID".equals(st)));
         }, id);
@@ -238,17 +306,30 @@ public class InvoiceService {
                 + "where invoice_id = ? order by line_no", (rs, i) -> new Item(rs.getInt(1), rs.getString(2),
                 rs.getBigDecimal(3), rs.getLong(4), rs.getLong(5)), id);
         List<Payment> payments = jdbc.query("""
-                select p.id, p.amount, p.method, p.reference, p.paid_on, u.full_name, p.recorded_at from payments p
+                select p.id, p.amount, p.withheld_amount, p.wht_certificate, p.method, p.reference, p.paid_on, u.full_name, p.recorded_at from payments p
                 join users u on u.id = p.recorded_by where p.invoice_id = ? order by p.recorded_at
-                """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4),
-                rs.getDate(5).toLocalDate(), rs.getString(6), rs.getTimestamp(7).toInstant()), id);
+                """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
+                rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getTimestamp(9).toInstant()), id);
+        List<CreditNote> credits = jdbc.query("""
+                select c.id, c.credit_number, c.amount, c.reason, u.full_name, c.created_at from credit_notes c
+                join users u on u.id = c.created_by where c.invoice_id = ? order by c.created_at
+                """, (rs, i) -> new CreditNote(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3), rs.getString(4),
+                rs.getString(5), rs.getTimestamp(6).toInstant()), id);
+        List<Refund> refunds = jdbc.query("""
+                select f.id, f.amount, f.method, f.reference, f.refunded_on, f.reason, u.full_name, f.recorded_at from refunds f
+                join users u on u.id = f.recorded_by where f.invoice_id = ? order by f.recorded_at
+                """, (rs, i) -> new Refund(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4),
+                rs.getDate(5).toLocalDate(), rs.getString(6), rs.getString(7), rs.getTimestamp(8).toInstant()), id);
+        Row row = row(id);
         var extra = jdbc.queryForObject("select tax_rate, subtotal, tax_amount, notes, void_reason from invoices where id = ?",
                 (rs, i) -> new Object[] {rs.getBigDecimal(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5)}, id);
         boolean write = CurrentUser.has("BILLING_WRITE");
         boolean open = "ISSUED".equals(s.status()) || "PARTIALLY_PAID".equals(s.status());
         return new InvoiceDetail(s, (BigDecimal) extra[0], (long) extra[1], (long) extra[2], (String) extra[3],
                 (String) extra[4], items, payments, write && "DRAFT".equals(s.status()),
-                write && !"VOID".equals(s.status()) && s.paidAmount() == 0,
-                CurrentUser.has("PAYMENT_RECORD") && open);
+                write && !"VOID".equals(s.status()) && s.paidAmount() == 0 && row.credited() == 0 && row.withheld() == 0,
+                CurrentUser.has("PAYMENT_RECORD") && open, row.credited(), row.withheld(), row.refunded(), row.refundable(),
+                credits, refunds, write && !"DRAFT".equals(s.status()) && !"VOID".equals(s.status()) && row.charge() > 0,
+                CurrentUser.has("PAYMENT_RECORD") && row.refundable() > 0);
     }
 }

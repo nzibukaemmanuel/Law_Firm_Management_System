@@ -52,6 +52,58 @@ class BillingApiIntegrationTest extends ApiTestBase {
                         .formatted(amount, LocalDate.now(), key));
     }
 
+    private MvcResult payWithheld(String token, String invoice, long cash, long withheld, String certificate, String key) throws Exception {
+        return post(token, "/api/v1/billing/invoices/" + invoice + "/payments",
+                "{'amount':%d,'withheldAmount':%d,'whtCertificate':%s,'method':'BANK_TRANSFER','paidOn':'%s','idempotencyKey':'%s'}"
+                        .formatted(cash, withheld, certificate == null ? "null" : "'" + certificate + "'", LocalDate.now(), key));
+    }
+
+    private MvcResult refund(String token, String invoice, long amount, String key) throws Exception {
+        return post(token, "/api/v1/billing/invoices/" + invoice + "/refunds",
+                "{'amount':%d,'method':'BANK_TRANSFER','refundedOn':'%s','reason':'Credit note after payment','idempotencyKey':'%s'}"
+                        .formatted(amount, LocalDate.now(), key));
+    }
+
+    @Test
+    void withholdingTaxCreditNotesAndRefundsKeepTheBalanceHonest() throws Exception {
+        Setup s = issued(); // 118,000
+        Assertions.assertEquals(400, payWithheld(s.accountant, s.invoice, 50000, 10000, null, "wht-nocert-01").getResponse().getStatus());
+        MvcResult first = payWithheld(s.accountant, s.invoice, 50000, 10000, "RRA-2026-001", "wht-key-00001");
+        Assertions.assertEquals(200, first.getResponse().getStatus(), first.getResponse().getContentAsString());
+        Assertions.assertEquals("PARTIALLY_PAID", read(first, "$.data.summary.status"));
+        Assertions.assertEquals(58000, (int) com.jayway.jsonpath.JsonPath.read(first.getResponse().getContentAsString(), "$.data.summary.balance"));
+
+        Assertions.assertEquals(403, post(s.lawyer, "/api/v1/billing/invoices/" + s.invoice + "/credit-notes", "{'amount':1000,'reason':'x'}").getResponse().getStatus());
+        Assertions.assertEquals("CREDIT_TOO_LARGE", read(post(s.accountant, "/api/v1/billing/invoices/" + s.invoice + "/credit-notes",
+                "{'amount':200000,'reason':'Too much'}"), "$.error.code"));
+        MvcResult credit = post(s.accountant, "/api/v1/billing/invoices/" + s.invoice + "/credit-notes", "{'amount':18000,'reason':'Fee agreed down'}");
+        Assertions.assertEquals(200, credit.getResponse().getStatus(), credit.getResponse().getContentAsString());
+        Assertions.assertEquals(40000, (int) com.jayway.jsonpath.JsonPath.read(credit.getResponse().getContentAsString(), "$.data.summary.balance"));
+        Assertions.assertTrue(((String) read(credit, "$.data.creditNotes[0].creditNumber")).matches("CN-\\d{4}-\\d{4,}"));
+
+        Assertions.assertEquals("PAID", read(pay(s.accountant, s.invoice, 40000, "wht-key-00002"), "$.data.summary.status"));
+        Assertions.assertEquals(403, refund(s.lawyer, s.invoice, 1000, "ref-lawyer-01").getResponse().getStatus());
+        Assertions.assertEquals("REFUND_TOO_LARGE", read(refund(s.accountant, s.invoice, 1000, "ref-key-00000"), "$.error.code"));
+
+        post(s.accountant, "/api/v1/billing/invoices/" + s.invoice + "/credit-notes", "{'amount':5000,'reason':'Further reduction'}");
+        Assertions.assertEquals("REFUND_TOO_LARGE", read(refund(s.accountant, s.invoice, 6000, "ref-key-00001"), "$.error.code"));
+        MvcResult ok = refund(s.accountant, s.invoice, 5000, "ref-key-00002");
+        Assertions.assertEquals(200, ok.getResponse().getStatus(), ok.getResponse().getContentAsString());
+        Assertions.assertEquals(5000, (int) com.jayway.jsonpath.JsonPath.read(ok.getResponse().getContentAsString(), "$.data.refundedAmount"));
+        Assertions.assertEquals(0, (int) com.jayway.jsonpath.JsonPath.read(ok.getResponse().getContentAsString(), "$.data.refundableAmount"));
+        MvcResult retry = refund(s.accountant, s.invoice, 5000, "ref-key-00002"); // safe retry: no second refund
+        Assertions.assertEquals(5000, (int) com.jayway.jsonpath.JsonPath.read(retry.getResponse().getContentAsString(), "$.data.refundedAmount"));
+        Assertions.assertEquals("INVALID_TRANSITION", read(post(s.accountant, "/api/v1/billing/invoices/" + s.invoice + "/void", "{'reason':'Oops'}"), "$.error.code"));
+    }
+
+    @Test
+    void anInvoiceCreditedInFullIsCredited() throws Exception {
+        Setup s = issued();
+        MvcResult r = post(s.accountant, "/api/v1/billing/invoices/" + s.invoice + "/credit-notes", "{'amount':118000,'reason':'Cancelled engagement'}");
+        Assertions.assertEquals("CREDITED", read(r, "$.data.summary.status"));
+        Assertions.assertEquals(0, (int) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.summary.balance"));
+    }
+
     @Test
     void invoiceTotalsTaxAndNumberingAreComputedByTheServer() throws Exception {
         Setup s = issued();

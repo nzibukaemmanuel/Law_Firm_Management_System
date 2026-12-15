@@ -7,7 +7,7 @@ import {
   ActionOutcome, BillingSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
 } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
-import { ClientPaging } from '../../core/ui/client-paging';
+import { PageResult, ServerPaging } from '../../core/ui/server-paging';
 import { TableSearch } from '../../core/ui/table-search';
 import { Modal } from '../../core/ui/modal';
 import { Pager } from '../../core/ui/pager';
@@ -51,13 +51,13 @@ const VOID_REASONS = [
       @if (flash()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ flash() }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
-      <div class="mt-5 flex items-center gap-2">
+      <div class="mt-5 flex flex-wrap items-center gap-2">
         <label class="lx-label mb-0" for="bl-st">Status</label>
         <select id="bl-st" class="lx-input w-44" [value]="status()" (change)="setStatus($any($event.target).value)">
           <option value="">All</option>@for (s of statuses; track s) { <option [value]="s">{{ pretty(s) }}</option> }</select>
+        <lx-table-search class="mb-0! ml-2 w-72" [paging]="paging" />
       </div>
-      <lx-table-search [paging]="paging" />
-      <div class="lx-card mt-3 overflow-x-auto p-0">
+      <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
             <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Client / matter</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3 text-right">Balance</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
@@ -76,7 +76,7 @@ const VOID_REASONS = [
             } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No invoices.</td></tr> }
           </tbody>
         </table>
-        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="paging.goto($event)" (sizeChange)="paging.setSize($event)" />
+        <lx-pager [page]="paging.page()" [size]="paging.size()" [total]="paging.total()" (pageChange)="goPage($event)" (sizeChange)="setSize($event)" />
       </div>
     </section>
 
@@ -266,7 +266,6 @@ export class BillingPage {
   protected readonly rwf = rwf;
   protected readonly statuses = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CREDITED', 'VOID'];
   protected readonly methods = PAYMENT_METHODS;
-  protected readonly invoices = signal<InvoiceSummary[]>([]);
   protected readonly summary = signal<BillingSummary | null>(null);
   protected readonly detail = signal<InvoiceDetail | null>(null);
   protected readonly matters = signal<MatterSummary[]>([]);
@@ -308,12 +307,19 @@ export class BillingPage {
   }
 
   protected badge(s: string): string { return STATUS_BADGE[s] ?? 'lx-badge-neutral'; }
-  protected setStatus(s: string): void { this.status.set(s); this.load(); }
+  protected setStatus(s: string): void { this.status.set(s); this.paging.goto(0); this.load(); }
+  protected goPage(p: number): void { this.paging.goto(p); this.load(); }
+  protected setSize(n: number): void { this.paging.setSize(n); this.load(); }
+
+  private loadTicket = 0;
 
   private load(): void {
-    this.api.get<InvoiceSummary[]>(`/billing/invoices${this.status() ? '?status=' + this.status() : ''}`).subscribe({
-      next: (l) => { this.invoices.set(l); this.error.set(null); },
-      error: (e) => this.error.set(errorMessage(e)),
+    const ticket = ++this.loadTicket;
+    const status = this.status() ? `status=${this.status()}&` : '';
+    this.api.get<PageResult<InvoiceSummary>>(`/billing/invoices/page?${status}${this.paging.params()}`).subscribe({
+      // an answer to an older request must not replace a newer one
+      next: (p) => { if (ticket === this.loadTicket) { this.paging.apply(p); this.error.set(null); } },
+      error: (e) => { if (ticket === this.loadTicket) this.error.set(errorMessage(e)); },
     });
   }
 
@@ -321,7 +327,8 @@ export class BillingPage {
     if (!this.matters().length) this.api.get<PageResponse<MatterSummary>>('/matters?size=100').subscribe({ next: (p) => this.matters.set(p.items), error: () => undefined });
   }
 
-  protected readonly paging = new ClientPaging(() => this.invoices());
+  /** The server pages and searches; typing in the search box reloads shortly after the last keystroke. */
+  protected readonly paging = new ServerPaging<InvoiceSummary>(() => this.load());
 
   /** What the row menu offers: only what the invoice's status and the user's permissions allow. */
   protected rowActions(i: InvoiceSummary): RowAction[] {

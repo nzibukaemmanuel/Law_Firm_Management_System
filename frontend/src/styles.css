@@ -89,3 +89,12 @@ button.lx-select-btn { display: flex; align-items: center; justify-content: spac
 button.lx-select-btn:hover:not(:disabled) { border-color: color-mix(in srgb, #142C43 40%, transparent); }
 button.lx-select-btn[aria-expanded='true'] { border-color: var(--color-gold); box-shadow: 0 0 0 2px color-mix(in srgb, #C3A36A 40%, transparent); }
 button.lx-select-btn:disabled { cursor: not-allowed; background-color: var(--color-soft); opacity: 0.6; }
+
+/* Date-range filter fields (see core/ui/date-range.ts): a soft grey field, text left and calendar icon right. */
+.lx-date { position: relative; display: inline-flex; width: 10.5rem; align-items: center; justify-content: space-between; gap: 0.5rem; border-radius: 0.5rem;
+  border: 1px solid rgb(20 44 67 / 0.2); background: rgb(20 44 67 / 0.06); padding: 0.5rem 0.75rem; font-size: 0.875rem; line-height: 1.25rem; color: rgb(20 44 67 / 0.75); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+.lx-date:hover { border-color: rgb(20 44 67 / 0.4); background: rgb(20 44 67 / 0.09); }
+.lx-date:focus-within { border-color: var(--color-gold); outline: 2px solid var(--color-gold); outline-offset: 2px; }
+.lx-date-set { color: var(--color-navy); font-weight: 500; }
+.lx-date input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.lx-date input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }

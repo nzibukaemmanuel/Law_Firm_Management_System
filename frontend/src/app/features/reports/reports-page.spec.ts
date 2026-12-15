@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportsPage } from './reports-page';
 
@@ -8,7 +9,7 @@ const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
 
 describe('ReportsPage', () => {
   it('offers only the reports the user may open and formats finance in francs', () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('REPORT_FINANCE') } }] });
     const ctl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(ReportsPage);
@@ -24,7 +25,7 @@ describe('ReportsPage', () => {
   });
 
   it('shows one table at a time as tabs and exports in three formats', () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('REPORT_OPERATIONS') } }] });
     const ctl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(ReportsPage);

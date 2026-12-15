@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportData, ReportSection, rwf } from '../../core/legal-models';
@@ -16,12 +17,12 @@ const KINDS: Kind[] = [
 /** Firm reports built from live data, shown as tables (accessible by default) with a CSV download. */
 @Component({
   selector: 'lx-reports',
-  imports: [Pager, RowMenu],
+  imports: [Pager, RowMenu, RouterLink],
   template: `
     <section class="mx-auto max-w-5xl" aria-labelledby="reports-title">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 id="reports-title" class="font-serif text-2xl font-semibold text-navy sm:text-3xl">Reports</h1>
-          <p class="text-sm text-navy/70">Figures are calculated from current records. Exports are recorded in the audit log.</p></div>
+          <p class="text-sm text-navy/70">Figures are calculated from current records. Exports are recorded in the audit log. <a routerLink="/reports/scheduled" class="font-medium text-slate underline">Scheduled reports</a></p></div>
         @if (report()) {
           <lx-row-menu icon="download" triggerText="Export" label="Export report" [width]="240" [actions]="exportActions" (selected)="download($event)"
                        triggerClass="lx-btn-ghost" />

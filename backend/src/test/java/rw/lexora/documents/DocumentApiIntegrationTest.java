@@ -127,12 +127,17 @@ class DocumentApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
-    void textFilesCannotBePreviewedInline() throws Exception {
+    void officeFilesCannotBePreviewedInlineButTextCan() throws Exception {
         String t = token(user("LAWYER"));
         String id = read(mvc.perform(as(multipart("/api/v1/documents")
-                .file(new MockMultipartFile("file", "n.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8)))
+                .file(new MockMultipartFile("file", "n.docx", "application/octet-stream", new byte[] {'P', 'K', 3, 4, 0, 0}))
                 .param("title", "Note").param("matterId", matter(t)), t)).andExpect(status().isCreated()).andReturn(), "$.data.id");
         mvc.perform(as(get("/api/v1/documents/" + id + "/preview"), t)).andExpect(status().isUnsupportedMediaType());
+        String text = read(mvc.perform(as(multipart("/api/v1/documents")
+                .file(new MockMultipartFile("file", "n.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8)))
+                .param("title", "Plain").param("matterId", matter(t)), t)).andExpect(status().isCreated()).andReturn(), "$.data.id");
+        mvc.perform(as(get("/api/v1/documents/" + text + "/preview"), t)).andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/plain")).andExpect(content().string("hello"));
         mvc.perform(as(get("/api/v1/documents/" + id + "/download"), t)).andExpect(status().isOk());
     }
 

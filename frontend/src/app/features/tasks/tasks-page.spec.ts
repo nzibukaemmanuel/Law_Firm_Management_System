@@ -73,5 +73,8 @@ describe('Tasks filters', () => {
     expect(titles(el)[0]).toBe('Task 10'); // page 2 of 10 per page
     // the filters share a row with the scope buttons
     expect(el.querySelector('#tf-p')?.closest('[role=group]')?.querySelector('button[aria-pressed]')).not.toBeNull();
+    // and so does the search box, ahead of the scope buttons
+    const group = el.querySelector('[role=group]') as HTMLElement;
+    expect(group.firstElementChild?.tagName.toLowerCase()).toBe('lx-table-search');
   });
 });

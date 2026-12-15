@@ -21,7 +21,7 @@ const STATUS_BADGE: Record<string, string> = {
   selector: 'lx-billing',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Billing</h1>
           <p class="text-navy/70">Invoices, payments, time and expenses. Amounts are in Rwandan francs.</p></div>

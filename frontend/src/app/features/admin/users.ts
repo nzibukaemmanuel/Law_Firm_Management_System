@@ -19,7 +19,7 @@ const STATUS_STYLE: Record<string, string> = {
   selector: 'lx-users',
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal],
   template: `
-    <section class="mx-auto max-w-6xl">
+    <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Users</h1>
           <p class="text-navy/70">Manage who can sign in and what they can do.</p></div>

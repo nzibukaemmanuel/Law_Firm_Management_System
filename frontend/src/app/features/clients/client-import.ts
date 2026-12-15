@@ -9,7 +9,7 @@ import { Pager } from '../../core/ui/pager';
   selector: 'lx-client-import',
   imports: [RouterLink, Pager],
   template: `
-    <section class="mx-auto max-w-4xl">
+    <section class="mx-auto max-w-7xl">
       <a routerLink="/clients" class="text-sm text-navy/70 hover:text-navy">&larr; All clients</a>
       <h1 class="mt-3 font-serif text-3xl font-semibold text-navy">Import clients from Excel</h1>
       <p class="text-navy/70">Always check the report first. Existing clients are never overwritten; suspected duplicates are skipped.</p>

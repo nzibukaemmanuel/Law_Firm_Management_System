@@ -47,7 +47,9 @@ public class TaskService {
     private record Row(UUID id, UUID matterId, UUID assigneeId, UUID createdBy, String status) {}
 
     @Transactional(readOnly = true)
-    public List<Task> list(String scope, String status, UUID matterId, boolean overdueOnly) {
+    public List<Task> list(String scope, String status, UUID matterId, boolean overdueOnly, String priority, LocalDate dueFrom, LocalDate dueTo) {
+        if (priority != null && !PRIORITIES.contains(priority)) throw ApiException.badRequest("INVALID_PRIORITY", "Unknown priority");
+        if (dueFrom != null && dueTo != null && dueTo.isBefore(dueFrom)) throw ApiException.badRequest("INVALID_RANGE", "The end date is before the start date");
         UUID me = CurrentUser.require().id();
         boolean all = CurrentUser.has("MATTER_READ_ALL");
         boolean matterRead = CurrentUser.has("MATTER_READ");
@@ -57,13 +59,15 @@ public class TaskService {
                 select t.id from tasks t
                 where (?::text is null or t.status = ?) and (?::uuid is null or t.matter_id = ?::uuid)
                   and (? = false or (t.due_date < ? and t.status in ('OPEN','IN_PROGRESS')))
+                  and (?::text is null or t.priority = ?) and (?::date is null or t.due_date >= ?::date) and (?::date is null or t.due_date <= ?::date)
                   and (case ? when 'mine' then t.assignee_id = ? when 'created' then t.created_by = ? else
                        (t.assignee_id = ? or t.created_by = ? or (t.matter_id is not null and
                           (? = true or (? = true and exists (select 1 from matter_assignments a
                                          where a.matter_id = t.matter_id and a.user_id = ?))))) end)
                 order by (t.status in ('DONE','CANCELLED')), t.due_date nulls last, t.created_at desc limit 300
                 """, (rs, i) -> rs.getObject(1, UUID.class), status, status, matterId, matterId, overdueOnly,
-                Date.valueOf(today), mode, me, me, me, me, all, matterRead, me);
+                Date.valueOf(today), priority, priority, dueFrom == null ? null : Date.valueOf(dueFrom), dueFrom == null ? null : Date.valueOf(dueFrom),
+                dueTo == null ? null : Date.valueOf(dueTo), dueTo == null ? null : Date.valueOf(dueTo), mode, me, me, me, me, all, matterRead, me);
         return ids.stream().map(this::load).toList();
     }
 

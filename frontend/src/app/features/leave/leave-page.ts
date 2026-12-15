@@ -23,7 +23,7 @@ interface LeaveRequest {
     <section class="mx-auto max-w-5xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Leave</h1>
-          <p class="text-navy/60">Request time off and follow its approval. Days are working days (Monday to Friday).</p></div>
+          <p class="text-navy/60">Request time off and follow its approval. Days are working days (Monday to Friday, not counting public holidays).</p></div>
         <button class="lx-btn-primary" type="button" (click)="creating.set(true)">Request leave</button>
       </div>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }

@@ -33,6 +33,7 @@ const NAV: NavItem[] = [
 const ADMIN_SETTINGS: { perms: string[]; action: RowAction }[] = [
   { perms: ['USER_READ'], action: { id: 'users', label: 'Users', icon: 'users', link: '/admin/users' } },
   { perms: ['USER_READ', 'ROLE_MANAGE'], action: { id: 'roles', label: 'Roles & permissions', icon: 'key', link: '/admin/roles' } },
+  { perms: ['SETTINGS_MANAGE'], action: { id: 'leave-settings', label: 'Leave settings', icon: 'sun', link: '/admin/leave-settings' } },
   { perms: ['SETTINGS_MANAGE'], action: { id: 'quarantine', label: 'Quarantined files', icon: 'alert', link: '/admin/quarantine' } },
   { perms: ['PRIVACY_MANAGE'], action: { id: 'privacy', label: 'Data requests', icon: 'shield', link: '/privacy' } },
 ];

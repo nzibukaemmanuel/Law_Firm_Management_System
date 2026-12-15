@@ -7,8 +7,10 @@ import jakarta.validation.constraints.Size;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,8 +22,7 @@ import rw.lexora.identity.security.CurrentUser;
 import rw.lexora.notification.NotificationService;
 
 /**
- * Staff leave: requests, balances and approval. Days are working days (Monday to Friday); public holidays are not
- * subtracted yet. A request stays inside one calendar year. Nobody approves their own request.
+ * Staff leave: requests, balances and approval. Days are working days (Monday to Friday) less public holidays. A request stays inside one calendar year. Nobody approves their own request.
  */
 @Service
 @Transactional
@@ -34,6 +35,8 @@ public class LeaveService {
 
     public record CreateRequest(@NotBlank String type, @NotNull LocalDate startDate, @NotNull LocalDate endDate,
                                 @Size(max = 500) String reason) {}
+    public record Holiday(LocalDate date, String name) {}
+    public record HolidayRequest(@NotNull LocalDate date, @NotBlank @Size(max = 100) String name) {}
     public record Decision(@Size(max = 500) String note) {}
     public record TypeUpdate(@PositiveOrZero Integer annualDays, boolean active) {}
 
@@ -48,11 +51,40 @@ public class LeaveService {
     }
 
     public static int workingDays(LocalDate from, LocalDate to) {
+        return workingDays(from, to, Set.of());
+    }
+
+    /** Monday to Friday, not counting the given public holidays. */
+    public static int workingDays(LocalDate from, LocalDate to, Set<LocalDate> holidays) {
         int n = 0;
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-            if (d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY) n++;
+            if (d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY && !holidays.contains(d)) n++;
         }
         return n;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Holiday> holidays(int year) {
+        return jdbc.query("select holiday_date, name from public_holidays where extract(year from holiday_date) = ? order by holiday_date",
+                (rs, i) -> new Holiday(rs.getDate(1).toLocalDate(), rs.getString(2)), year);
+    }
+
+    public Holiday addHoliday(HolidayRequest req) {
+        String name = req.name().trim();
+        int n = jdbc.update("insert into public_holidays (holiday_date, name) values (?, ?) on conflict do nothing", req.date(), name);
+        if (n == 0) throw new ApiException(HttpStatus.CONFLICT, "HOLIDAY_EXISTS", "That date is already a public holiday");
+        audit.record("PUBLIC_HOLIDAY_ADDED", "PUBLIC_HOLIDAY", req.date().toString(), Map.of("name", name));
+        return new Holiday(req.date(), name);
+    }
+
+    public void removeHoliday(LocalDate date) {
+        if (jdbc.update("delete from public_holidays where holiday_date = ?", date) == 0) throw ApiException.notFound("Public holiday");
+        audit.record("PUBLIC_HOLIDAY_REMOVED", "PUBLIC_HOLIDAY", date.toString(), null);
+    }
+
+    private Set<LocalDate> holidaysBetween(LocalDate from, LocalDate to) {
+        return new HashSet<>(jdbc.query("select holiday_date from public_holidays where holiday_date between ? and ?",
+                (rs, i) -> rs.getDate(1).toLocalDate(), from, to));
     }
 
     @Transactional(readOnly = true)
@@ -97,9 +129,9 @@ public class LeaveService {
         if (req.startDate().getYear() != req.endDate().getYear()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "SPANS_YEARS", "Leave across two years must be requested as two requests");
         }
-        int days = workingDays(req.startDate(), req.endDate());
+        int days = workingDays(req.startDate(), req.endDate(), holidaysBetween(req.startDate(), req.endDate()));
         if (days == 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "NO_WORKING_DAYS", "The selected dates contain no working days");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NO_WORKING_DAYS", "The selected dates are all weekends or public holidays");
         }
         Integer clash = jdbc.queryForObject("""
                 select count(*) from leave_requests where user_id = ? and status in ('PENDING','APPROVED')

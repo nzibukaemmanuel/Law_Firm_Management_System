@@ -28,6 +28,26 @@ class LeaveApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void publicHolidaysAreNotLeaveDaysAndOnlyAdministratorsManageThem() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String lawyer = token(user("LAWYER"));
+        mvc.perform(as(post("/api/v1/leave/holidays"), lawyer).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'date':'2031-05-07','name':'Test day'}"))).andExpect(status().isForbidden());
+        mvc.perform(as(post("/api/v1/leave/holidays"), admin).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'date':'2031-05-07','name':'Test day'}"))).andExpect(status().isCreated());
+        mvc.perform(as(post("/api/v1/leave/holidays"), admin).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'date':'2031-05-07','name':'Again'}"))).andExpect(status().isConflict());
+        mvc.perform(as(get("/api/v1/leave/holidays?year=2031"), lawyer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].name").value("Test day"));
+        // Mon 5 May to Fri 9 May 2031 has five weekdays; the holiday on Wednesday 7 May leaves four.
+        request(lawyer, "ANNUAL", "2031-05-05", "2031-05-09").andExpect(status().isCreated()).andExpect(jsonPath("$.data.days").value(4));
+        request(lawyer, "SICK", "2031-05-07", "2031-05-07").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("NO_WORKING_DAYS"));
+        mvc.perform(as(delete("/api/v1/leave/holidays/2031-05-07"), admin)).andExpect(status().isOk());
+        mvc.perform(as(delete("/api/v1/leave/holidays/2031-05-07"), admin)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void requestBalanceOverlapAndApproval() throws Exception {
         String lawyer = token(user("LAWYER"));
         String admin = token(user("ADMINISTRATOR"));

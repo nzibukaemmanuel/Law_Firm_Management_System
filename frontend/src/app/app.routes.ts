@@ -37,6 +37,7 @@ export const routes: Routes = [
 
       { path: 'admin/users', ...perm('USER_READ'), loadComponent: () => import('./features/admin/users').then((m) => m.Users) },
       { path: 'leave', ...perm('LEAVE_REQUEST'), loadComponent: () => import('./features/leave/leave-page').then((m) => m.LeavePage) },
+      { path: 'admin/leave-settings', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/leave-settings').then((m) => m.LeaveSettings) },
       { path: 'admin/quarantine', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/quarantine').then((m) => m.Quarantine) },
       { path: 'admin/roles', ...perm('USER_READ', 'ROLE_MANAGE'), loadComponent: () => import('./features/admin/roles').then((m) => m.Roles) },
     ],

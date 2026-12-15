@@ -11,6 +11,8 @@ const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
 class Host {}
 
 describe('ClientComms', () => {
+  beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+
   it('hides portal management without PORTAL_MANAGE and still shows messages', async () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
       { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('COMMUNICATION_SEND') } }] });
@@ -22,9 +24,57 @@ describe('ClientComms', () => {
     ctl.expectOne('/api/v1/clients/c1/messages').flush(env([{ id: 'm', senderKind: 'CLIENT', senderName: 'Client', body: 'Hello firm', createdAt: '2026-12-14T08:00:00Z', read: false }]));
     ctl.expectOne('/api/v1/clients/c1/communications').flush(env([]));
     f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('Hello firm');
+    expect(f.nativeElement.textContent).not.toContain('Hello firm'); // the thread lives in the chat pop-up
+    expect(f.nativeElement.textContent).toContain('1 message');
     expect(f.nativeElement.textContent).not.toContain('Client portal access');
+    [...f.nativeElement.querySelectorAll('button')].find((x: HTMLButtonElement) => x.textContent!.includes('Open chat'))!.click();
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Hello firm');
     ctl.verify();
+  });
+
+  it('deletes a message with a reason when the user may', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('MESSAGE_DELETE') } }] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    await f.whenStable();
+    ctl.expectOne('/api/v1/clients/c1/messages').flush(env([{ id: 'm1', senderKind: 'STAFF', senderName: 'Admin', body: 'Here is the link', createdAt: '2026-12-14T08:00:00Z', read: true }]));
+    ctl.expectOne('/api/v1/clients/c1/communications').flush(env([]));
+    const el: HTMLElement = f.nativeElement;
+    const btn = (t: string) => [...el.querySelectorAll('button')].find((x) => x.textContent!.trim() === t)!;
+    btn('Open chat').click();
+    f.detectChanges();
+    btn('Delete').click();
+    f.detectChanges();
+    expect(btn('Delete message').disabled).toBe(true); // a reason is required
+    const input = el.querySelector<HTMLInputElement>('#md-reason')!;
+    input.value = 'Sent in error';
+    input.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    btn('Delete message').click();
+    const req = ctl.expectOne('/api/v1/clients/c1/messages/m1/delete');
+    expect(req.request.body).toEqual({ reason: 'Sent in error' });
+    req.flush(env(null));
+    ctl.expectOne('/api/v1/clients/c1/messages').flush(env([]));
+    ctl.expectOne('/api/v1/clients/c1/communications').flush(env([]));
+    f.detectChanges();
+    expect(el.textContent).toContain('No messages.');
+  });
+
+  it('offers no delete without the permission', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('COMMUNICATION_SEND') } }] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    await f.whenStable();
+    ctl.expectOne('/api/v1/clients/c1/messages').flush(env([{ id: 'm1', senderKind: 'STAFF', senderName: 'Admin', body: 'Hi', createdAt: '2026-12-14T08:00:00Z', read: true }]));
+    ctl.expectOne('/api/v1/clients/c1/communications').flush(env([]));
+    [...f.nativeElement.querySelectorAll('button')].find((x: HTMLButtonElement) => x.textContent!.includes('Open chat'))!.click();
+    f.detectChanges();
+    expect([...f.nativeElement.querySelectorAll('button')].some((x: HTMLButtonElement) => x.textContent!.trim() === 'Delete')).toBe(false);
   });
 
   it('invites a portal user with the typed name and email', async () => {

@@ -173,6 +173,7 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 | DELETE | /clients/{id}/portal-users/{userId}?permanent=true | PORTAL_MANAGE | Deletes a portal login that was never activated (frees its email); 409 `PORTAL_USER_ACTIVE` once it has been used, 404 if not this client's |
 | GET | /clients/{id}/messages | CLIENT_READ | Thread; messages on matters the caller cannot read are hidden; marks client messages as seen |
 | POST | /clients/{id}/messages | COMMUNICATION_SEND | `{body, matterId?}`; the matter must belong to the client and be readable by the sender; notifies the client |
+| POST | /clients/{id}/messages/{messageId}/delete | MESSAGE_DELETE | Body `{reason}` (required). Deletes the message for good (Administrator, Managing Partner). The audit entry `CLIENT_MESSAGE_DELETED` keeps who deleted it, when, why, the message id, sender kind and user, sent time and matter, never the text. Messages no longer block deleting an archived client once removed |
 | GET / POST | /clients/{id}/communications | CLIENT_READ / COMMUNICATION_SEND | Log of calls, meetings, emails, letters, SMS, other (`channel`, `direction`, `summary`, `occurredAt`) |
 
 ## Client portal (Phase 6, client)

@@ -11,6 +11,7 @@ import { ClientDeleteDialog, DeleteOutcome } from './client-delete-dialog';
 class Host { c = { id: 'c1', reference: 'CL-2026-00007', displayName: 'Acme Ltd' }; outcome: DeleteOutcome | null = null; }
 
 function setup() {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
   const f = TestBed.createComponent(Host);
   f.detectChanges();

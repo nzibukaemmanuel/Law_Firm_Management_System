@@ -227,4 +227,41 @@ public class TrustService {
         return jdbc.query("select " + CLIENT_NAME + " from clients c where c.id = ?", (rs, i) -> rs.getString(1), clientId)
                 .stream().findFirst().orElseThrow(() -> ApiException.notFound("Client"));
     }
+
+    // ---- paying an invoice from trust (need a second person) ------------------------------------------------
+
+    public Result payInvoice(InvoiceTransferRequest req) {
+        requireFunds(req.clientId(), req.amount());
+        checkInvoice(req);
+        if (!approvals.required()) return new Result(applyInvoiceTransfer(req, CurrentUser.require().id()), null);
+        String number = jdbc.queryForObject("select coalesce(invoice_number, 'draft') from invoices where id = ?", String.class, req.invoiceId());
+        return new Result(null, approvals.submit("TRUST_TRANSFER", "TRUST_ACCOUNT", req.clientId(), clientName(req.clientId()),
+                "Pay RWF " + req.amount() + " of invoice " + number + " from " + clientName(req.clientId()) + "'s trust money",
+                Map.of("clientId", req.clientId().toString(), "invoiceId", req.invoiceId().toString(), "amount", req.amount(),
+                        "idempotencyKey", req.idempotencyKey())));
+    }
+
+    /** The invoice must be this client's, open, and the transfer no more than what is still owed on it. */
+    private void checkInvoice(InvoiceTransferRequest req) {
+        var inv = jdbc.query("select client_id, status, balance from invoices where id = ?",
+                (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3)}, req.invoiceId());
+        if (inv.isEmpty()) throw ApiException.notFound("Invoice");
+        if (!inv.get(0)[0].equals(req.clientId())) throw ApiException.badRequest("INVOICE_NOT_CLIENTS", "That invoice belongs to a different client");
+        String status = (String) inv.get(0)[1];
+        if (!status.equals("ISSUED") && !status.equals("PARTIALLY_PAID")) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVOICE_NOT_OPEN", "Only an issued invoice with a balance can be paid");
+        }
+        if (req.amount() > (long) inv.get(0)[2]) {
+            throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The transfer exceeds the invoice balance of " + inv.get(0)[2]);
+        }
+    }
+
+    Entry applyInvoiceTransfer(InvoiceTransferRequest req, UUID actor) {
+        checkInvoice(req);
+        String number = jdbc.queryForObject("select invoice_number from invoices where id = ?", String.class, req.invoiceId());
+        UUID id = post(req.clientId(), null, "INVOICE_TRANSFER", -req.amount(), null, number, "Paid invoice " + number + " from trust",
+                LocalDate.now(MatterService.FIRM_ZONE), req.invoiceId(), null, req.idempotencyKey(), actor);
+        invoices.applyTrustPayment(req.invoiceId(), req.amount(), "trust-" + id, actor);
+        return entry(id);
+    }
 }

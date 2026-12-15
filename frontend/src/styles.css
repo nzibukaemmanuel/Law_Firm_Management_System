@@ -23,6 +23,23 @@
   @media (pointer: coarse) { button, [role="button"], a.lx-btn, .lx-btn { min-height: 2.75rem; } }
   html { font-family: var(--font-sans); color: var(--color-navy); background: var(--color-soft); }
   :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+
+  /* Pointer feedback. Tailwind's reset leaves buttons with the arrow cursor, so say it explicitly:
+     anything clickable shows the hand, anything unavailable says so, and labels act as part of their field. */
+  button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"],
+  a[href], summary, select, input[type="checkbox"], input[type="radio"], input[type="file"], input[type="date"], input[type="range"],
+  label[for], label:has(input[type="checkbox"]), label:has(input[type="radio"]) { cursor: pointer; }
+  :is(button, input, select, textarea):disabled, [aria-disabled="true"] { cursor: not-allowed; }
+  [aria-busy="true"] { cursor: progress; }
+  input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="range"], [type="button"], [type="submit"]), textarea { cursor: text; }
+  /* Icons and text inside a button are part of the button: they never change the cursor or swallow the click. */
+  :is(button, [role="button"], [role="menuitem"], a[href]) :is(svg, img, span, lx-icon) { pointer-events: none; }
+  /* Hover and keyboard focus look the same, so a keyboard user sees what a mouse user sees. */
+  :is(button, [role="button"], [role="tab"], a[href], summary):not(:disabled, [aria-disabled="true"]) { transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, filter 0.15s; }
+  :is(a[href]):not(.lx-btn, .lx-btn-primary, .lx-btn-accent, .lx-btn-ghost):hover { text-decoration: underline; text-underline-offset: 3px; }
+  :is(.lx-btn-ghost, .lx-btn-primary, .lx-btn-accent):not(:disabled, [aria-disabled="true"]):active { transform: translateY(1px); }
+  /* Windows high-contrast mode: keep a visible focus ring. */
+  @media (forced-colors: active) { :focus-visible { outline: 2px solid Highlight; } }
 }
 
 /* Reusable component primitives */

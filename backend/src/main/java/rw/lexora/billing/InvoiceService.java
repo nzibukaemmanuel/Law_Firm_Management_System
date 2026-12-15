@@ -206,6 +206,26 @@ public class InvoiceService {
         return detail(id);
     }
 
+    /**
+     * Pays an invoice from the client's trust money (the trust ledger has already checked its own balance). Recorded as a
+     * payment by method TRUST, once per key, and never above the balance. Returns the client the invoice belongs to.
+     */
+    public UUID applyTrustPayment(UUID id, long amount, String key, UUID actor) {
+        Row r = lock(id);
+        if (!"ISSUED".equals(r.status()) && !"PARTIALLY_PAID".equals(r.status())) throw invalid("This invoice cannot take payments");
+        if (amount > r.balance()) {
+            throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The transfer exceeds the invoice balance of " + r.balance());
+        }
+        jdbc.update("""
+                insert into payments (invoice_id, amount, withheld_amount, method, reference, paid_on, idempotency_key, recorded_by)
+                values (?, ?, 0, 'TRUST', 'Client trust account', ?, ?, ?)
+                """, id, amount, Date.valueOf(LocalDate.now(MatterService.FIRM_ZONE)), key, actor);
+        jdbc.update("update invoices set paid_amount = paid_amount + ? where id = ?", amount, id);
+        refreshStatus(id);
+        audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", amount, "method", "TRUST"));
+        return jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, id);
+    }
+
     /** A credit note lowers what the client owes. If they have already paid, the excess becomes refundable. */
     public Outcome issueCreditNote(UUID id, CreditNoteRequest req) {
         checkCredit(lock(id), req);

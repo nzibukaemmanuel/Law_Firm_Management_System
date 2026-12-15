@@ -303,11 +303,12 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public List<InvoiceSummary> list(String status, UUID matterId) {
         UUID me = CurrentUser.require().id();
-        return jdbc.query("select i.id from invoices i where (?::text is null or i.status = ?) "
+        LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
+        return jdbc.query(SUMMARY_SELECT + " where (?::text is null or i.status = ?) "
                 + "and (?::uuid is null or i.matter_id = ?::uuid) and (? = true or exists (select 1 from matter_assignments a "
                 + "where a.matter_id = i.matter_id and a.user_id = ?)) and (i.status <> 'DRAFT' or ? = true) "
                 + "order by i.created_at desc limit 300",
-                (rs, n) -> summary(rs.getObject(1, UUID.class)), status, status, matterId, matterId,
+                (rs, n) -> mapSummary(rs, today), status, status, matterId, matterId,
                 TimeExpenseService.seesAllBilling() || CurrentUser.has("MATTER_READ_ALL"), me, CurrentUser.has("BILLING_WRITE"));
     }
 
@@ -372,22 +373,25 @@ public class InvoiceService {
         return TimeExpenseService.seesAllBilling() || matters.canRead(r.matterId());
     }
 
+    /** One statement for both the list and a single invoice, so the list needs no per-row follow-up query. */
+    private static final String SUMMARY_SELECT = """
+            select i.*, m.reference, coalesce(c.company_name, trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,''))) as client_name
+            from invoices i join matters m on m.id = i.matter_id join clients c on c.id = i.client_id""";
+
     private InvoiceSummary summary(UUID id) {
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
-        return jdbc.queryForObject("""
-                select i.*, m.reference, coalesce(c.company_name, trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,''))) as client_name
-                from invoices i join matters m on m.id = i.matter_id join clients c on c.id = i.client_id where i.id = ?
-                """, (rs, n) -> {
-            String st = rs.getString("status");
-            LocalDate due = rs.getDate("due_date") == null ? null : rs.getDate("due_date").toLocalDate();
-            long total = rs.getLong("total");
-            long paid = rs.getLong("paid_amount");
-            return new InvoiceSummary(id, rs.getString("invoice_number"), rs.getObject("matter_id", UUID.class),
-                    rs.getString("reference"), rs.getString("client_name"), st, total, paid, "VOID".equals(st) ? 0 : rs.getLong("balance"),
-                    rs.getDate("issued_on") == null ? null : rs.getDate("issued_on").toLocalDate(), due,
-                    due != null && due.isBefore(today) && ("ISSUED".equals(st) || "PARTIALLY_PAID".equals(st)),
-                    rs.getObject("client_id", UUID.class));
-        }, id);
+        return jdbc.queryForObject(SUMMARY_SELECT + " where i.id = ?", (rs, n) -> mapSummary(rs, today), id);
+    }
+
+    private static InvoiceSummary mapSummary(java.sql.ResultSet rs, LocalDate today) throws java.sql.SQLException {
+        String st = rs.getString("status");
+        LocalDate due = rs.getDate("due_date") == null ? null : rs.getDate("due_date").toLocalDate();
+        return new InvoiceSummary(rs.getObject("id", UUID.class), rs.getString("invoice_number"),
+                rs.getObject("matter_id", UUID.class), rs.getString("reference"), rs.getString("client_name"), st,
+                rs.getLong("total"), rs.getLong("paid_amount"), "VOID".equals(st) ? 0 : rs.getLong("balance"),
+                rs.getDate("issued_on") == null ? null : rs.getDate("issued_on").toLocalDate(), due,
+                due != null && due.isBefore(today) && ("ISSUED".equals(st) || "PARTIALLY_PAID".equals(st)),
+                rs.getObject("client_id", UUID.class));
     }
 
     private InvoiceDetail detail(UUID id) {

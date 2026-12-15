@@ -51,12 +51,17 @@ public class ApprovalService {
     }
 
     public Request submit(String action, UUID entityId, String label, String summary, Map<String, Object> payload) {
+        return submit(action, "INVOICE", entityId, label, summary, payload);
+    }
+
+    /** @param entityType what the request is about (INVOICE, TRUST_ACCOUNT, ...); one open request per action and record */
+    public Request submit(String action, String entityType, UUID entityId, String label, String summary, Map<String, Object> payload) {
         UUID me = CurrentUser.require().id();
         UUID id;
         try {
             id = jdbc.queryForObject("""
                     insert into approval_requests (action, entity_type, entity_id, entity_label, summary, payload, requested_by)
-                    values (?, 'INVOICE', ?, ?, ?, ?::jsonb, ?) returning id""", UUID.class, action, entityId, label, summary,
+                    values (?, ?, ?, ?, ?, ?::jsonb, ?) returning id""", UUID.class, action, entityType, entityId, label, summary,
                     json.writeValueAsString(payload), me);
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_PENDING", "A request for this is already waiting for approval");

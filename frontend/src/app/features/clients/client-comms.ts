@@ -13,6 +13,7 @@ import { LxSelect } from '../../core/ui/lx-select';
   imports: [LxSelect, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
+    @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
 
     @if (canManage()) {
       <div class="lx-card mt-4">
@@ -20,7 +21,7 @@ import { LxSelect } from '../../core/ui/lx-select';
         <ul class="mt-3 divide-y divide-navy/5 text-sm">
           @for (u of portalUsers(); track u.userId) {
             <li class="flex items-center justify-between py-2"><span>{{ u.fullName }} <span class="text-navy/70">{{ u.email }}</span> <span class="lx-badge-neutral">{{ pretty(u.status) }}</span></span>
-              @if (u.status !== 'DISABLED') { <lx-row-menu [actions]="portalActions" [label]="'Actions for ' + u.fullName" (selected)="revoke(u)" /> }</li>
+              @if (u.status !== 'DISABLED') { <lx-row-menu [actions]="portalActionsFor(u)" [label]="'Actions for ' + u.fullName" (selected)="onPortalAction(u, $event)" /> }</li>
           } @empty { <li class="py-2 text-navy/70">No portal users yet.</li> }
         </ul>
         <form [formGroup]="inviteForm" (ngSubmit)="invite()" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" novalidate>
@@ -81,6 +82,7 @@ export class ClientComms {
   protected readonly comms = signal<CommunicationItem[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
   protected readonly canManage = computed(() => this.auth.hasAny(['PORTAL_MANAGE']));
   protected readonly canSend = computed(() => this.auth.hasAny(['COMMUNICATION_SEND']));
   protected readonly inviteForm = this.fb.group({ fullName: ['', Validators.required], email: ['', [Validators.required, Validators.email]] });
@@ -105,7 +107,26 @@ export class ClientComms {
       next: () => { this.busy.set(false); this.error.set(null); this.inviteForm.reset(); this.load(); }, error: (e) => this.fail(e),
     });
   }
-  protected readonly portalActions: RowAction[] = [{ id: 'revoke', label: 'Revoke access', icon: 'ban', danger: true }];
+  /** Someone who has not activated yet can be sent the invitation again; anyone can have access revoked. */
+  protected portalActionsFor(u: PortalUserItem): RowAction[] {
+    const list: RowAction[] = [];
+    if (u.status === 'PENDING') list.push({ id: 'resend', label: 'Resend invitation', icon: 'mail' });
+    list.push({ id: 'revoke', label: 'Revoke access', icon: 'ban', danger: true });
+    return list;
+  }
+
+  protected onPortalAction(u: PortalUserItem, id: string): void {
+    if (id === 'revoke') this.revoke(u);
+    if (id === 'resend') this.resend(u);
+  }
+
+  protected resend(u: PortalUserItem): void {
+    this.error.set(null);
+    this.notice.set(null);
+    this.api.post(`${this.base()}/portal-users/${u.userId}/invite`).subscribe({
+      next: () => this.notice.set(`Invitation sent again to ${u.email}.`), error: (e) => this.fail(e),
+    });
+  }
 
   protected revoke(u: PortalUserItem): void {
     this.api.delete(`${this.base()}/portal-users/${u.userId}`).subscribe({ next: () => this.load(), error: (e) => this.fail(e) });

@@ -30,6 +30,13 @@ public class ClientCommsController {
         return ApiResponse.ok(service.invite(clientId, req));
     }
 
+    @PostMapping("/portal-users/{userId}/invite")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize("hasAuthority('PORTAL_MANAGE')")
+    public void resendInvite(@PathVariable UUID clientId, @PathVariable UUID userId) {
+        service.resendInvite(clientId, userId);
+    }
+
     @DeleteMapping("/portal-users/{userId}")
     @PreAuthorize("hasAuthority('PORTAL_MANAGE')")
     public ApiResponse<Void> revoke(@PathVariable UUID clientId, @PathVariable UUID userId) {

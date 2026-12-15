@@ -182,6 +182,26 @@ public class UserAdminService {
         audit.record("USER_INVITE_RESENT", "USER", id.toString(), null);
     }
 
+    /** Role code of client portal accounts. They belong to a client and are managed from the client's page. */
+    public static final String CLIENT_ROLE = "CLIENT";
+
+    /**
+     * For the staff Users screens: a client portal account is not found here (it has its own place under the client).
+     * The portal code itself calls the other methods directly.
+     */
+    @Transactional(readOnly = true)
+    public void requireStaff(UUID id) {
+        if (find(id).getRoles().stream().anyMatch(r -> CLIENT_ROLE.equals(r.getCode()))) throw ApiException.notFound("User");
+    }
+
+    /** The Users screens give staff roles only; portal access is granted from a client's page. */
+    public void requireStaffRoles(Collection<String> codes) {
+        if (codes != null && codes.contains(CLIENT_ROLE)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CLIENT_ROLE_NOT_ALLOWED",
+                    "Client portal accounts are created from the client's page, not here");
+        }
+    }
+
     private User find(UUID id) {
         return users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
     }

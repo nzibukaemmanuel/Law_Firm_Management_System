@@ -62,6 +62,16 @@ public class ClientCommsService {
                 clientId);
     }
 
+    /** Sends the invitation again to a portal user who has not activated the account yet. */
+    public void resendInvite(UUID clientId, UUID userId) {
+        requireClient(clientId);
+        Boolean linked = jdbc.queryForObject("select exists (select 1 from client_users where user_id = ? and client_id = ?)",
+                Boolean.class, userId, clientId);
+        if (!Boolean.TRUE.equals(linked)) throw ApiException.notFound("Portal user");
+        userAdmin.resendInvite(userId);
+        audit.record("PORTAL_INVITE_RESENT", "CLIENT", clientId.toString(), Map.of("userId", userId.toString()));
+    }
+
     public void revoke(UUID clientId, UUID userId) {
         requireClient(clientId);
         Boolean linked = jdbc.queryForObject("select exists (select 1 from client_users where user_id = ? and client_id = ?)",

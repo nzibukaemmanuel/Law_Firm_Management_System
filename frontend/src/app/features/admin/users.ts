@@ -137,7 +137,8 @@ export class Users {
 
   constructor() {
     merge(this.q.valueChanges.pipe(debounceTime(300)), this.status.valueChanges).pipe(takeUntilDestroyed()).subscribe(() => { this.page = 0; this.load(); });
-    this.api.get<RoleDto[]>('/roles').subscribe({ next: (r) => this.roles.set(r), error: () => this.roles.set([]) });
+    this.api.get<RoleDto[]>('/roles').subscribe({ // client portal access is granted from the client's page, so it is not a role to pick here
+      next: (r) => this.roles.set(r.filter((x) => x.code !== 'CLIENT')), error: () => this.roles.set([]) });
     this.load();
   }
 

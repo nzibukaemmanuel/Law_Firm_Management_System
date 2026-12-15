@@ -49,4 +49,36 @@ describe('ClientComms', () => {
     req.flush(env({}));
     ctl.match(() => true);
   });
+
+  it('offers Resend invitation only to portal users who have not activated, and sends it', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { hasAny: () => true } }] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    await f.whenStable();
+    ctl.expectOne('/api/v1/clients/c1/portal-users').flush(env([
+      { userId: 'u-pending', email: 'new@acme.rw', fullName: 'New Person', status: 'PENDING' },
+      { userId: 'u-active', email: 'old@acme.rw', fullName: 'Old Person', status: 'ACTIVE' }]));
+    ctl.expectOne('/api/v1/clients/c1/messages').flush(env([]));
+    ctl.expectOne('/api/v1/clients/c1/communications').flush(env([]));
+    f.detectChanges();
+
+    const open = (name: string) => (f.nativeElement.querySelector('button[aria-label="Actions for ' + name + '"]') as HTMLElement).click();
+    const items = () => Array.from(f.nativeElement.querySelectorAll('[role=menuitem]')).map((i) => (i as HTMLElement).textContent!.trim());
+    open('Old Person');
+    f.detectChanges();
+    expect(items()).toEqual(['Revoke access']);
+    open('Old Person'); // close it again
+    f.detectChanges();
+    open('New Person');
+    f.detectChanges();
+    expect(items()).toEqual(['Resend invitation', 'Revoke access']);
+
+    (Array.from(f.nativeElement.querySelectorAll('[role=menuitem]')).find((i) => (i as HTMLElement).textContent!.includes('Resend')) as HTMLElement).click();
+    ctl.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/clients/c1/portal-users/u-pending/invite').flush(null);
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Invitation sent again to new@acme.rw');
+    ctl.match(() => true);
+  });
 });

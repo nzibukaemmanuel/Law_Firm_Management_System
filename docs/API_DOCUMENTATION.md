@@ -31,7 +31,7 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 ## Administration
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| GET | /users?q=&status=&page=&size= | USER_READ | Search/list users |
+| GET | /users?q=&status=&page=&size= | USER_READ | Search/list **staff** users. Client portal accounts (role CLIENT) are not listed |
 | GET | /users/{id} | USER_READ | User detail |
 | POST | /users | USER_MANAGE | Create user (status PENDING) and email an invite |
 | PUT | /users/{id} | USER_MANAGE | Update name/phone |
@@ -39,6 +39,9 @@ Base path `/api/v1`. Interactive docs: Swagger UI `/api/v1/swagger-ui.html`, Ope
 | POST | /users/{id}/status | USER_MANAGE | `{status: ACTIVE|DISABLED}` |
 | POST | /users/{id}/mfa/reset | USER_MANAGE | Clear MFA (204) |
 | POST | /users/{id}/invite | USER_MANAGE | Re-send invite (202) |
+
+The `/users` endpoints are for staff only: for a client portal account every `/users/{id}...` call answers 404, and `POST /users` or `PUT /users/{id}/roles` with the `CLIENT` role answers 400 `CLIENT_ROLE_NOT_ALLOWED`. Portal accounts are managed under `/clients/{id}/portal-users`.
+
 | GET | /roles | USER_READ or ROLE_MANAGE | Roles with permission codes |
 | GET | /permissions | USER_READ or ROLE_MANAGE | Permission catalogue |
 | POST | /roles | ROLE_MANAGE | Create custom role |
@@ -164,6 +167,7 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 |---|---|---|---|
 | GET | /clients/{id}/portal-users | PORTAL_MANAGE | Portal accounts of this client |
 | POST | /clients/{id}/portal-users | PORTAL_MANAGE | `{email, fullName}`; creates a CLIENT-role user (PENDING) and sends the standard invite |
+| POST | /clients/{id}/portal-users/{userId}/invite | PORTAL_MANAGE | Re-send the invite to a portal user who has not activated yet (202); 404 if the user is not this client's, 409 if already active |
 | DELETE | /clients/{id}/portal-users/{userId} | PORTAL_MANAGE | Disables the account and revokes its sessions |
 | GET | /clients/{id}/messages | CLIENT_READ | Thread; messages on matters the caller cannot read are hidden; marks client messages as seen |
 | POST | /clients/{id}/messages | COMMUNICATION_SEND | `{body, matterId?}`; the matter must belong to the client and be readable by the sender; notifies the client |

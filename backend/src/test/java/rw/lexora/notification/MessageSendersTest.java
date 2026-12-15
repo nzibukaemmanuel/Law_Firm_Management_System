@@ -34,7 +34,7 @@ class MessageSendersTest {
     @Test
     void smtpSenderBuildsTheMessageAndSwallowsDeliveryFailure() {
         JavaMailSender mail = mock(JavaMailSender.class);
-        SmtpMessageSender sender = new SmtpMessageSender(mail, "no-reply@firm.example");
+        SmtpMessageSender sender = new SmtpMessageSender(mail, "no-reply@firm.example", "smtp.firm.example", 587);
         sender.send("a@b.rw", "Subject", "Body");
         ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mail).send(sent.capture());
@@ -48,8 +48,24 @@ class MessageSendersTest {
 
     @Test
     void smtpSenderNeedsAFromAddress() {
-        assertThatThrownBy(() -> new SmtpMessageSender(mock(JavaMailSender.class), " "))
+        assertThatThrownBy(() -> new SmtpMessageSender(mock(JavaMailSender.class), " ", "smtp.firm.example", 587))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void aFailedEmailIsExplainedInPlainWords() {
+        var rejected = new org.springframework.mail.MailAuthenticationException("Authentication failed",
+                new jakarta.mail.AuthenticationFailedException("535-5.7.8 Username and Password not accepted."));
+        String why = SmtpMessageSender.reason(rejected);
+        assertThat(why).contains("MailAuthenticationException").contains("AuthenticationFailedException")
+                .contains("Username and Password not accepted").contains("App Password");
+
+        var unreachable = new MailSendException("Mail server connection failed",
+                new java.net.ConnectException("Connection timed out"));
+        assertThat(SmtpMessageSender.reason(unreachable)).contains("could not be reached").contains("Connection timed out");
+
+        assertThat(SmtpMessageSender.reason(new MailSendException("odd"))).startsWith("MailSendException: odd");
+        assertThat(SmtpMessageSender.reason(new MailSendException("x".repeat(500)))).hasSizeLessThan(400);
     }
 
     @Test

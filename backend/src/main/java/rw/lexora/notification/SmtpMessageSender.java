@@ -22,12 +22,14 @@ public class SmtpMessageSender implements MessageSender {
     private final JavaMailSender mail;
     private final String from;
 
-    public SmtpMessageSender(JavaMailSender mail, @Value("${lexora.mail.from:}") String from) {
+    public SmtpMessageSender(JavaMailSender mail, @Value("${lexora.mail.from:}") String from,
+                             @Value("${spring.mail.host:}") String host, @Value("${spring.mail.port:25}") int port) {
         if (from == null || from.isBlank()) {
             throw new IllegalStateException("LEXORA_MAIL_FROM must be set when SPRING_MAIL_HOST is set");
         }
         this.mail = mail;
         this.from = from;
+        log.info("Email sending is on: server {}:{}, sent from {}", host, port, from);
     }
 
     @Override
@@ -40,7 +42,29 @@ public class SmtpMessageSender implements MessageSender {
         try {
             mail.send(m);
         } catch (MailException e) {
-            log.warn("Email '{}' was not delivered: {}", subject, e.getClass().getSimpleName());
+            log.warn("Email '{}' was not delivered: {}", subject, reason(e));
         }
+    }
+
+    /**
+     * What went wrong, for the log: the exception and the mail server's own reply (which never contains the
+     * password), plus a plain-words hint for the usual causes.
+     */
+    static String reason(Throwable error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        String detail = root.getMessage() == null ? "" : root.getMessage().replaceAll("\\s+", " ").trim();
+        if (detail.length() > 300) detail = detail.substring(0, 300) + "...";
+        String all = (error.getClass().getName() + " " + root.getClass().getName() + " " + detail).toLowerCase();
+        String hint = "";
+        if (all.contains("authentication") || all.contains(" 535") || all.contains("535-") || all.contains("username and password not accepted")) {
+            hint = " (the server rejected the login: check spring.mail.username and spring.mail.password; Gmail needs an App Password, not the account password)";
+        } else if (all.contains("connect") || all.contains("unknownhost") || all.contains("timed out")) {
+            hint = " (the mail server could not be reached: check spring.mail.host and port, and that outgoing connections are allowed)";
+        } else if (all.contains("starttls") || all.contains("ssl") || all.contains("tls")) {
+            hint = " (secure connection failed: for port 587 set mail.smtp.starttls.enable to true)";
+        }
+        return error.getClass().getSimpleName() + (root == error ? "" : " / " + root.getClass().getSimpleName())
+                + (detail.isEmpty() ? "" : ": " + detail) + hint;
     }
 }

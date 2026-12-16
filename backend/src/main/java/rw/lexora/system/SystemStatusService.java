@@ -100,11 +100,23 @@ public class SystemStatusService {
     private Check email() {
         MessageSender.Status s = mail.status();
         return switch (s.mode()) {
-            case "SMTP" -> new Check("email", "Email", State.OK, "Sending through the configured mail server.");
+            case "SMTP" -> smtp();
             case "OFF" -> new Check("email", "Email", State.WARN, "No email server is set up: password resets, invitations and alerts are not delivered.");
             case "DEV_LOG" -> new Check("email", "Email", State.OFF, "Development mode: emails are printed, not sent.");
             default -> new Check("email", "Email", State.OK, "Email is set up.");
         };
+    }
+
+    /** OK while the queue is clear; WARN when messages are failing or have waited more than an hour. */
+    private Check smtp() {
+        try {
+            Long[] n = jdbc.queryForObject("select count(*) filter (where status = 'FAILED'), count(*) filter (where status = 'PENDING' and attempts > 0 and created_at < now() - interval '1 hour') from email_outbox",
+                    (rs, i) -> new Long[]{rs.getLong(1), rs.getLong(2)});
+            if (n != null && (n[0] > 0 || n[1] > 0)) {
+                return new Check("email", "Email", State.WARN, n[1] + " message(s) are stuck and " + n[0] + " failed. See Administration > Email delivery.");
+            }
+        } catch (RuntimeException ignored) { /* this check must never hide the rest of the page */ }
+        return new Check("email", "Email", State.OK, "Sending through the configured mail server.");
     }
 
     /** Word, Excel and PowerPoint previews. Not critical: without it people can still download the file. */

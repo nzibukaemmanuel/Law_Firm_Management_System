@@ -14,6 +14,16 @@ public class NoopMessageSender implements MessageSender {
     private static final Logger log = LoggerFactory.getLogger(NoopMessageSender.class);
 
     @Override
+    public Status status() {
+        return new Status("OFF", "No email server is configured, so no email is sent. Set spring.mail.host and lexora.mail.from.");
+    }
+
+    @Override
+    public String sendChecked(String toEmail, String subject, String body) {
+        return "No email server is configured. Set spring.mail.host and lexora.mail.from.";
+    }
+
+    @Override
     public void send(String toEmail, String subject, String body) {
         log.warn("No email provider configured; message '{}' was not delivered", subject);
     }

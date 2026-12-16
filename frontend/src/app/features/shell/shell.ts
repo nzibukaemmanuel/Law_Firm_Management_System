@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
   { label: 'Data requests', path: '/privacy', any: ['PRIVACY_MANAGE'], icon: 'shield', group: 'Administration' },
   { label: 'Users', path: '/admin/users', any: ['USER_READ'], icon: 'user', group: 'Administration' },
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], icon: 'key', group: 'Administration' },
+  { label: 'Email delivery', path: '/admin/email', any: ['SETTINGS_MANAGE'], icon: 'mail', group: 'Administration' },
   { label: 'Quarantined files', path: '/admin/quarantine', any: ['SETTINGS_MANAGE'], icon: 'alert', group: 'Administration' },
   { label: 'My access', path: '/access', any: [], icon: 'lock', group: 'Account' },
   { label: 'Account & security', path: '/account', any: [], icon: 'user', group: 'Account' },
@@ -37,6 +38,7 @@ const ADMIN_SETTINGS: { perms: string[]; action: RowAction }[] = [
   { perms: ['USER_READ'], action: { id: 'users', label: 'Users', icon: 'users', link: '/admin/users' } },
   { perms: ['USER_READ', 'ROLE_MANAGE'], action: { id: 'roles', label: 'Roles & permissions', icon: 'key', link: '/admin/roles' } },
   { perms: ['SETTINGS_MANAGE'], action: { id: 'leave-settings', label: 'Leave settings', icon: 'sun', link: '/admin/leave-settings' } },
+  { perms: ['SETTINGS_MANAGE'], action: { id: 'email', label: 'Email delivery', icon: 'mail', link: '/admin/email' } },
   { perms: ['SETTINGS_MANAGE'], action: { id: 'quarantine', label: 'Quarantined files', icon: 'alert', link: '/admin/quarantine' } },
   { perms: ['PRIVACY_MANAGE'], action: { id: 'privacy', label: 'Data requests', icon: 'shield', link: '/privacy' } },
 ];

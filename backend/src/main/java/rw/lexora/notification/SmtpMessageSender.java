@@ -21,6 +21,7 @@ public class SmtpMessageSender implements MessageSender {
 
     private final JavaMailSender mail;
     private final String from;
+    private final String server;
 
     public SmtpMessageSender(JavaMailSender mail, @Value("${lexora.mail.from:}") String from,
                              @Value("${spring.mail.host:}") String host, @Value("${spring.mail.port:25}") int port) {
@@ -29,11 +30,18 @@ public class SmtpMessageSender implements MessageSender {
         }
         this.mail = mail;
         this.from = from;
+        this.server = host + ":" + port;
         log.info("Email sending is on: server {}:{}, sent from {}", host, port, from);
     }
 
     @Override
     public void send(String toEmail, String subject, String body) {
+        String failure = sendChecked(toEmail, subject, body);
+        if (failure != null) log.warn("Email '{}' was not delivered: {}", subject, failure);
+    }
+
+    @Override
+    public String sendChecked(String toEmail, String subject, String body) {
         SimpleMailMessage m = new SimpleMailMessage();
         m.setFrom(from);
         m.setTo(toEmail);
@@ -41,9 +49,15 @@ public class SmtpMessageSender implements MessageSender {
         m.setText(body);
         try {
             mail.send(m);
+            return null;
         } catch (MailException e) {
-            log.warn("Email '{}' was not delivered: {}", subject, reason(e));
+            return reason(e);
         }
+    }
+
+    @Override
+    public Status status() {
+        return new Status("SMTP", "Sending through " + server + " as " + from);
     }
 
     /**

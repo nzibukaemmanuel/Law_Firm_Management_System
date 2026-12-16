@@ -47,6 +47,19 @@ class MessageSendersTest {
     }
 
     @Test
+    void aCheckedSendReportsTheReasonAndStatusNamesTheServerWithoutASecret() {
+        JavaMailSender mail = mock(JavaMailSender.class);
+        SmtpMessageSender smtp = new SmtpMessageSender(mail, "no-reply@firm.example", "smtp.firm.example", 587);
+        assertThat(smtp.sendChecked("a@b.rw", "Subject", "Body")).isNull();
+        doThrow(new MailSendException("down")).when(mail).send(any(SimpleMailMessage.class));
+        assertThat(smtp.sendChecked("a@b.rw", "Subject", "Body")).contains("MailSendException");
+        assertThat(smtp.status().mode()).isEqualTo("SMTP");
+        assertThat(smtp.status().detail()).contains("smtp.firm.example:587").contains("no-reply@firm.example");
+        assertThat(new NoopMessageSender().sendChecked("a@b.rw", "S", "B")).contains("No email server");
+        assertThat(new NoopMessageSender().status().mode()).isEqualTo("OFF");
+    }
+
+    @Test
     void smtpSenderNeedsAFromAddress() {
         assertThatThrownBy(() -> new SmtpMessageSender(mock(JavaMailSender.class), " ", "smtp.firm.example", 587))
                 .isInstanceOf(IllegalStateException.class);

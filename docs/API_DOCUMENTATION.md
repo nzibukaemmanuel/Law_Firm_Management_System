@@ -182,6 +182,11 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
 | Method | Path | Notes |
 |---|---|---|
+| GET | /portal/slots | Open appointment times (at least 2 hours ahead). The lawyer is named only when they work on one of the client's matters |
+| POST | /portal/slots/{id}/book | `{topic, note?, matterId?}`. Books the time at once: a confirmed appointment on the portal and on the lawyer's calendar. 409 `SLOT_TAKEN` if someone else got it first, 429 `TOO_MANY_UPCOMING` after 5 upcoming appointments |
+| POST | /portal/appointments/{id}/cancel | The client gives a booked appointment back, at least 24 hours before (409 `TOO_LATE` otherwise); the time opens again |
+| GET / POST | /portal-requests/slots | PORTAL_MANAGE. Publish back-to-back times for one day `{date, from, to, minutes (15/30/45/60/90), location?}` (Kigali time, at most 16 at once, 409 `SLOT_OVERLAP`); list the upcoming ones (`mine=false` for everyone's) |
+| POST | /portal-requests/slots/{id}/cancel | The owner (or an administrator) takes a time away. A booked one needs `{reason}`: the visit is cancelled and the client is told |
 | GET | /portal/me | Client name and reference |
 | GET | /portal/matters | Reference, title, status, category, opened date, lead lawyer only (no notes, parties, timeline) |
 | GET | /portal/matters/{id}/progress | What the firm has told the client about their own matter: published updates plus plain status events ("Your matter is now: Active"), newest first. No internal timeline, notes or status reasons. 404 for a matter that is not theirs |

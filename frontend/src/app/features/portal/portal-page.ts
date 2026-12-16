@@ -142,6 +142,25 @@ interface PortalHome {
             </ul>
           }
           @case ('appointments') {
+            @if (slots().length) {
+              <div class="lx-card mb-4">
+                <h2 class="text-lg font-semibold">Book a time that suits you</h2>
+                <p class="mt-1 text-sm text-navy/70">Pick a time and it is booked straight away. Please do not put confidential details in the topic.</p>
+                <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  @for (s of slots(); track s.id) {
+                    <li><button type="button" [class]="slotChoice()?.id === s.id ? 'lx-btn-primary w-full' : 'lx-btn-ghost w-full'" (click)="chooseSlot(s)">
+                      {{ s.startsAt | date: 'EEE d MMM, HH:mm' }}@if (s.location) { <span class="block text-xs font-normal">{{ s.location }}</span> }@if (s.with) { <span class="block text-xs font-normal">with {{ s.with }}</span> }</button></li>
+                  }
+                </ul>
+                @if (slotChoice(); as c) {
+                  <form class="mt-3 flex flex-wrap gap-2" [formGroup]="bookForm" (ngSubmit)="book()" novalidate>
+                    <label class="sr-only" for="bk-t">What is it about</label>
+                    <input id="bk-t" class="lx-input flex-1" formControlName="topic" maxlength="200" placeholder="What is it about?" />
+                    <button class="lx-btn-primary" type="submit" [disabled]="busy()">Book {{ c.startsAt | date: 'EEE d MMM, HH:mm' }}</button>
+                  </form>
+                }
+              </div>
+            }
             <div class="lx-card">
               <h2 class="text-lg font-semibold">Ask for an appointment</h2>
               <p class="mt-1 text-sm text-navy/70">The firm will confirm a time or suggest another. Please do not put confidential details in the topic.</p>
@@ -160,7 +179,8 @@ interface PortalHome {
               @for (a of appointments(); track a.id) {
                 <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm"><span><span class="font-medium">{{ a.topic }}</span>
                     <span class="block text-xs text-navy/70">{{ a.preferredStart | date: 'medium' }}, {{ a.durationMinutes }} minutes@if (a.responseNote) { - {{ a.responseNote }} }</span></span>
-                  <span [class]="a.status === 'CONFIRMED' ? 'lx-badge-ok' : a.status === 'DECLINED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ a.status === 'PENDING' ? 'Waiting for the firm' : pretty(a.status) }}</span></li>
+                  <span class="flex items-center gap-2"><span [class]="a.status === 'CONFIRMED' ? 'lx-badge-ok' : a.status === 'DECLINED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ a.status === 'PENDING' ? 'Waiting for the firm' : pretty(a.status) }}</span>
+                    @if (a.status === 'CONFIRMED' && isFuture(a.preferredStart)) { <button type="button" class="text-xs underline" (click)="cancelAppointment(a)">Cancel</button> }</span></li>
               } @empty { <li class="text-sm text-navy/70">You have not asked for any appointments.</li> }
             </ul>
           }
@@ -238,6 +258,9 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly slots = signal<{ id: string; startsAt: string; endsAt: string; location: string | null; with: string | null }[]>([]);
+  protected readonly slotChoice = signal<{ id: string; startsAt: string } | null>(null);
+  protected readonly bookForm = this.fb.group({ topic: ['', [Validators.required, Validators.maxLength(200)]] });
   protected readonly thisYear = new Date().getFullYear();
   protected readonly statementPeriod = signal<string>('12m');
   protected readonly docRequests = signal<{ id: string; title: string; description: string | null; dueDate: string | null; status: string; overdue: boolean }[]>([]);
@@ -271,12 +294,32 @@ export class PortalPage {
     if (t === 'send' || t === 'appointments') this.api.get<PortalMatter[]>('/portal/matters').subscribe({ next: (r) => this.matters.set(r), error: fail });
     if (t === 'send') this.api.get<{ id: string; title: string; description: string | null; dueDate: string | null; status: string; overdue: boolean }[]>('/portal/document-requests').subscribe({ next: (r) => this.docRequests.set(r), error: fail });
     if (t === 'send') this.api.get<UploadItem[]>('/portal/uploads').subscribe({ next: (r) => this.uploads.set(r), error: fail });
+    if (t === 'appointments') this.api.get<{ id: string; startsAt: string; endsAt: string; location: string | null; with: string | null }[]>('/portal/slots').subscribe({ next: (r) => this.slots.set(r), error: fail });
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
     if (t === 'details') this.api.get<ContactMine>('/portal/contact').subscribe({
       next: (r) => { this.contact.set(r); this.contactForm.reset({ phone: r.current.phone ?? '', email: r.current.email ?? '', address: r.current.address ?? '', city: r.current.city ?? '' }); }, error: fail,
     });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
+  }
+
+  protected isFuture(iso: string): boolean { return new Date(iso).getTime() > Date.now(); }
+  protected chooseSlot(s: { id: string; startsAt: string }): void { this.slotChoice.set(this.slotChoice()?.id === s.id ? null : s); }
+
+  protected book(): void {
+    const c = this.slotChoice();
+    if (!c) return;
+    if (this.bookForm.invalid) { this.error.set('Say what the appointment is about.'); return; }
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.post(`/portal/slots/${c.id}/book`, { topic: this.bookForm.getRawValue().topic.trim() }).subscribe({
+      next: () => { this.busy.set(false); this.slotChoice.set(null); this.bookForm.reset({ topic: '' }); this.open('appointments'); },
+      error: (e) => { this.busy.set(false); this.slotChoice.set(null); this.error.set(errorMessage(e)); this.open('appointments'); },
+    });
+  }
+
+  protected cancelAppointment(a: AppointmentItem): void {
+    this.api.post(`/portal/appointments/${a.id}/cancel`, {}).subscribe({ next: () => this.open('appointments'), error: (e) => this.error.set(errorMessage(e)) });
   }
 
   protected downloadInvoice(i: PortalInvoice): void {

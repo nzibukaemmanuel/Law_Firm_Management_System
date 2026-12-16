@@ -375,6 +375,27 @@ public class InvoiceService {
         }
     }
 
+    /**
+     * The client's own printable invoice, for the portal. The caller passes the client taken from the signed-in
+     * portal user; an invoice of anyone else, or one that is not issued yet, is "not found". The download is audited.
+     */
+    @Transactional
+    public byte[] pdfForClient(UUID id, UUID clientId) {
+        Boolean mine = jdbc.queryForObject("""
+                select exists (select 1 from invoices where id = ? and client_id = ?
+                               and status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED'))
+                """, Boolean.class, id, clientId);
+        if (!Boolean.TRUE.equals(mine)) throw ApiException.notFound("Invoice");
+        try {
+            InvoiceDetail d = detail(id);
+            byte[] bytes = InvoicePdf.render(d);
+            audit.record("PORTAL_INVOICE_DOWNLOADED", "INVOICE", id.toString(), Map.of("number", d.summary().invoiceNumber()));
+            return bytes;
+        } catch (java.io.IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "PDF_FAILED", "The invoice could not be produced");
+        }
+    }
+
     @Transactional(readOnly = true)
     public Summary summary() {
         LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);

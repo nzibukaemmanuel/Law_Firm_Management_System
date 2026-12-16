@@ -49,4 +49,10 @@ public final class PortalDtos {
                                 long paidAmount, long balance, LocalDate issuedOn, LocalDate dueDate, List<Line> lines) {}
 
     public record Line(String description, long amount) {}
+
+    /** The client's home screen: what needs their attention, in numbers. Nothing here is detail of a case. */
+    public record NextAppointment(String topic, Instant startsAt, int durationMinutes, String location) {}
+
+    public record Home(NextAppointment nextAppointment, int unreadMessages, int unpaidInvoices, int overdueInvoices,
+                       long balanceDue, int newDocuments, int pendingUploads, int pendingAppointments, int activeMatters) {}
 }

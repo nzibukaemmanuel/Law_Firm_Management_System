@@ -98,6 +98,32 @@ public class ClientSmsService {
         }
     }
 
+    public boolean isEnabled() { return enabled; }
+
+    public java.time.LocalDate today() { return java.time.LocalDate.now(clock); }
+
+    /**
+     * Sends one reminder (HEARING, DUE_SOON, OVERDUE) if the client can have it. Returns true when it is handled
+     * (sent, failed, or the client did not choose texts for the group) and false when it should be tried again later
+     * (outside the daytime hours or over a daily cap).
+     */
+    public boolean remind(UUID userId, String group, String reminder) {
+        if (!enabled || !GROUPS.contains(group)) return true;
+        try {
+            List<String[]> prefs = jdbc.query("""
+                    select phone_e164, language from client_alert_prefs where user_id = ? and phone_confirmed_at is not null and sms_stopped_at is null
+                      and case ? when 'APPOINTMENTS' then sms_appointments else sms_invoices end
+                    """, (rs, i) -> new String[] {rs.getString(1), rs.getString(2)}, userId, group);
+            if (prefs.isEmpty()) return true;
+            if (!withinHours() || todayCount(null, "SENT") >= dailyCap || todayCount(userId, "SENT") >= clientDailyCap) return false;
+            deliver(userId, prefs.get(0)[0], Texts.reminder(reminder, prefs.get(0)[1]), reminder, true);
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("A client reminder could not be sent: {}", e.toString());
+            return false;
+        }
+    }
+
     /** Sends the alerts that came in overnight, once the morning starts. */
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT5M")
     public void releaseHeld() {
@@ -284,6 +310,18 @@ public class ClientSmsService {
 
         static String alert(String group, String lang) {
             String[] t = ALERT.get(group);
+            int i = "fr".equals(lang) ? 1 : "rw".equals(lang) ? 2 : 0;
+            String tail = i == 1 ? " Connectez-vous pour voir. Répondez STOP pour arrêter." : i == 2 ? " Injira urebe. Subiza STOP kugira ngo uhagarike." : " Sign in to see it. Reply STOP to stop texts.";
+            return "LEXORA: " + t[i] + tail;
+        }
+
+        private static final Map<String, String[]> REMINDER = Map.of(
+                "HEARING", new String[]{"you have a hearing within 24 hours.", "vous avez une audience dans les 24 heures.", "ufite iburanisha mu masaha 24."},
+                "DUE_SOON", new String[]{"an invoice is due within 3 days.", "une facture arrive à échéance dans 3 jours.", "inyemezabwishyu igomba kwishyurwa mu minsi 3."},
+                "OVERDUE", new String[]{"an invoice is overdue.", "une facture est en retard de paiement.", "inyemezabwishyu yararenze igihe cyo kwishyurwa."});
+
+        static String reminder(String kind, String lang) {
+            String[] t = REMINDER.get(kind);
             int i = "fr".equals(lang) ? 1 : "rw".equals(lang) ? 2 : 0;
             String tail = i == 1 ? " Connectez-vous pour voir. Répondez STOP pour arrêter." : i == 2 ? " Injira urebe. Subiza STOP kugira ngo uhagarike." : " Sign in to see it. Reply STOP to stop texts.";
             return "LEXORA: " + t[i] + tail;

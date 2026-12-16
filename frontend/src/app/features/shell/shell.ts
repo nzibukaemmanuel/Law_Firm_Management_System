@@ -4,6 +4,7 @@ import { filter } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { Icon, IconName } from '../../core/ui/icon';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
+import { I18n, TPipe } from '../../core/i18n/i18n';
 import { NotificationBell } from '../notifications/notification-bell';
 
 interface NavItem { label: string; path: string; any: string[]; icon: IconName; exact?: boolean; group: string; }
@@ -50,17 +51,17 @@ const DESKTOP = '(min-width: 1024px)';
 
 @Component({
   selector: 'lx-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, Icon, RowMenu],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, Icon, RowMenu, TPipe],
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
     <!-- Skip links: hidden until the first one is reached with Tab, then they show together as one bar. -->
-    <div role="group" aria-label="Skip links" (focusin)="scanPage()"
+    <div role="group" [attr.aria-label]="'Skip links' | t" (focusin)="scanPage()"
          class="sr-only z-50 focus-within:not-sr-only focus-within:fixed focus-within:left-4 focus-within:top-4 focus-within:flex focus-within:flex-wrap focus-within:gap-2 focus-within:rounded-xl focus-within:bg-white focus-within:p-2 focus-within:shadow-lg">
-      <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'main')">Skip to main content</a>
-      @if (!drawerHidden()) { <a href="#main-nav" [class]="skipClass" (click)="skipTo($event, 'nav')">Skip to navigation</a> }
-      @if (page().search) { <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'search')">Skip to search</a> }
-      @if (page().table) { <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'table')">Skip to table</a> }
-      <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'account')">Skip to account and settings</a>
+      <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'main')">{{ 'Skip to main content' | t }}</a>
+      @if (!drawerHidden()) { <a href="#main-nav" [class]="skipClass" (click)="skipTo($event, 'nav')">{{ 'Skip to navigation' | t }}</a> }
+      @if (page().search) { <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'search')">{{ 'Skip to search' | t }}</a> }
+      @if (page().table) { <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'table')">{{ 'Skip to table' | t }}</a> }
+      <a href="#main-content" [class]="skipClass" (click)="skipTo($event, 'account')">{{ 'Skip to account and settings' | t }}</a>
     </div>
 
     <div class="min-h-screen transition-[grid-template-columns] duration-200 lg:grid motion-reduce:transition-none"
@@ -78,28 +79,28 @@ const DESKTOP = '(min-width: 1024px)';
           } @else {
             <img src="brand/lexora-logo-wide.png" alt="LEXORA Law Firm Management System" class="h-11 w-auto" />
           }
-          <button type="button" class="ml-auto rounded-lg p-2 text-navy hover:bg-soft lg:hidden" aria-label="Close menu" (click)="menuOpen.set(false)">
+          <button type="button" class="ml-auto rounded-lg p-2 text-navy hover:bg-soft lg:hidden" [attr.aria-label]="'Close menu' | t" (click)="menuOpen.set(false)">
             <lx-icon name="close" />
           </button>
         </div>
 
-        <nav id="main-nav" class="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Main">
+        <nav id="main-nav" class="flex-1 overflow-y-auto px-3 pb-4 pt-2" [attr.aria-label]="'Main' | t">
           @for (g of groups(); track g.name; let first = $first) {
             @if (rail()) {
               @if (!first) { <hr class="mx-2 my-3 border-white/10" /> }
             } @else {
-              <p class="px-3 text-xs font-semibold uppercase tracking-wider text-white/60" [class]="first ? 'mt-2' : 'mt-5'">{{ g.name }}</p>
+              <p class="px-3 text-xs font-semibold uppercase tracking-wider text-white/60" [class]="first ? 'mt-2' : 'mt-5'">{{ g.name | t }}</p>
             }
             <ul class="mt-1 space-y-1">
               @for (item of g.items; track item.path) {
                 <li>
                   <a [routerLink]="item.path" routerLinkActive="bg-white/10 text-gold" #rla="routerLinkActive"
                      [routerLinkActiveOptions]="{ exact: !!item.exact }" [attr.aria-current]="rla.isActive ? 'page' : null"
-                     [attr.title]="rail() ? item.label : null" [attr.aria-label]="rail() ? item.label : null"
+                     [attr.title]="rail() ? (item.label | t) : null" [attr.aria-label]="rail() ? (item.label | t) : null"
                      class="group flex items-center gap-3 rounded-lg py-2 text-sm text-white/85 transition hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-gold"
                      [class]="rail() ? 'justify-center px-2' : 'px-3'" (click)="menuOpen.set(false)">
                     <lx-icon [name]="item.icon" />
-                    @if (!rail()) { <span class="truncate">{{ item.label }}</span> }
+                    @if (!rail()) { <span class="truncate">{{ item.label | t }}</span> }
                   </a>
                 </li>
               }
@@ -109,11 +110,11 @@ const DESKTOP = '(min-width: 1024px)';
 
         <div class="hidden shrink-0 border-t border-white/10 p-3 lg:block">
           <button type="button" (click)="toggleRail()" [attr.aria-expanded]="!collapsed()" aria-controls="sidebar"
-                  [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'" [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+                  [attr.aria-label]="(collapsed() ? 'Expand sidebar' : 'Collapse sidebar') | t" [attr.title]="(collapsed() ? 'Expand sidebar' : 'Collapse sidebar') | t"
                   class="flex w-full items-center gap-3 rounded-lg py-2 text-sm text-white/85 transition hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-gold"
                   [class]="rail() ? 'justify-center px-2' : 'px-3'">
             <lx-icon [name]="collapsed() ? 'expand' : 'collapse'" />
-            @if (!rail()) { <span>Collapse</span> }
+            @if (!rail()) { <span>{{ 'Collapse' | t }}</span> }
           </button>
         </div>
       </aside>
@@ -121,7 +122,7 @@ const DESKTOP = '(min-width: 1024px)';
       <div class="flex min-w-0 flex-col">
         <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-navy/10 bg-white px-3 sm:px-6 lg:px-8">
           <button class="lx-btn-ghost !px-2.5 lg:hidden" type="button" (click)="menuOpen.set(!menuOpen())" aria-controls="sidebar"
-                  [attr.aria-expanded]="menuOpen()" aria-label="Open menu">
+                  [attr.aria-expanded]="menuOpen()" [attr.aria-label]="'Open menu' | t">
             <lx-icon name="menu" />
           </button>
           <span class="hidden lg:block"></span>
@@ -129,9 +130,9 @@ const DESKTOP = '(min-width: 1024px)';
             <lx-notification-bell />
             <div class="hidden min-w-0 text-right leading-tight sm:block">
               <p class="truncate text-sm font-medium text-navy">{{ user()?.fullName }}</p>
-              <p class="truncate text-xs text-navy/70">{{ roleLabel() }}</p>
+              <p class="truncate text-xs text-navy/70">{{ roleLabel() | t }}</p>
             </div>
-            <lx-row-menu icon="settings" [width]="288" label="Settings" [header]="profile()" [actions]="settings()" (selected)="onSetting($event)"
+            <lx-row-menu icon="settings" [width]="288" [label]="'Settings' | t" [header]="profile()" [actions]="settings()" (selected)="onSetting($event)"
                          triggerClass="lx-btn-ghost !px-2.5" />
           </div>
         </header>
@@ -142,6 +143,7 @@ const DESKTOP = '(min-width: 1024px)';
 })
 export class Shell {
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -166,14 +168,15 @@ export class Shell {
   /** The settings menu: account, access, administration (by permission), display and sign-out. */
   protected readonly settings = computed<RowAction[]>(() => {
     this.user();
+    const t = (s: string): string => this.i18n.t(s); // reads the language signal, so the menu follows the language
     const list: RowAction[] = [
-      { id: 'account', label: 'Account & security', icon: 'user', link: '/account' },
-      { id: 'access', label: 'My access', icon: 'lock', link: '/access' },
+      { id: 'account', label: t('Account & security'), icon: 'user', link: '/account' },
+      { id: 'access', label: t('My access'), icon: 'lock', link: '/access' },
     ];
-    const admin = ADMIN_SETTINGS.filter((a) => this.auth.hasAny(a.perms)).map((a) => a.action);
+    const admin = ADMIN_SETTINGS.filter((a) => this.auth.hasAny(a.perms)).map((a) => ({ ...a.action, label: t(a.action.label) }));
     admin.forEach((a, i) => list.push(i === 0 ? { ...a, separator: true } : a));
-    list.push({ id: 'rail', label: this.collapsed() ? 'Expand sidebar' : 'Collapse sidebar', icon: this.collapsed() ? 'expand' : 'collapse', separator: true });
-    list.push({ id: 'signout', label: 'Sign out', icon: 'logout', separator: true, danger: true });
+    list.push({ id: 'rail', label: t(this.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'), icon: this.collapsed() ? 'expand' : 'collapse', separator: true });
+    list.push({ id: 'signout', label: t('Sign out'), icon: 'logout', separator: true, danger: true });
     return list;
   });
 
@@ -229,7 +232,7 @@ export class Shell {
           target?.setAttribute('tabindex', '-1');
         }
         break;
-      case 'account': target = host.querySelector<HTMLElement>('header button[aria-label="Settings"]'); break;
+      case 'account': target = host.querySelector<HTMLElement>('header lx-row-menu button'); break;
     }
     (target ?? this.main()?.nativeElement)?.focus();
   }

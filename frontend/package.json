@@ -28,6 +28,8 @@
     "@angular/build": "^22.2.0",
     "@angular/cli": "^22.2.0",
     "@angular/compiler-cli": "^22.2.0",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",

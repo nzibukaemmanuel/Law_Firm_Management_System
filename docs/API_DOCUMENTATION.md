@@ -182,6 +182,8 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
 | Method | Path | Notes |
 |---|---|---|
+| GET | /portal/help | The firm's contact card and the lead lawyer (name, email, matter) on each of the client's open matters |
+| GET / PUT | /portal-requests/contact-card | PORTAL_MANAGE. Read and edit the contact card (phone, email, address, hours, urgent note) |
 | GET | /portal/funds | Money the firm holds for the client: `{balance, entries[{date, label, amount (negative = paid out), balanceAfter, reference}]}`, newest first. Labels are the system's own wording; the description staff typed on the entry is never sent to the client |
 | GET | /portal/slots | Open appointment times (at least 2 hours ahead). The lawyer is named only when they work on one of the client's matters |
 | POST | /portal/slots/{id}/book | `{topic, note?, matterId?}`. Books the time at once: a confirmed appointment on the portal and on the lawyer's calendar. 409 `SLOT_TAKEN` if someone else got it first, 429 `TOO_MANY_UPCOMING` after 5 upcoming appointments |

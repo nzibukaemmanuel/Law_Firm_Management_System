@@ -30,6 +30,21 @@ describe('PortalPage', () => {
     f.detectChanges();
   }
 
+  it('switches the portal to French and back', () => {
+    localStorage.clear();
+    const { f } = setup();
+    const el = f.nativeElement as HTMLElement;
+    const fr = Array.from(el.querySelectorAll('lx-lang-switch button')).find((b) => b.textContent === 'Français') as HTMLButtonElement;
+    fr.click();
+    f.detectChanges();
+    expect(el.textContent).toContain('Bienvenue');
+    expect(el.textContent).toContain('Mes dossiers');
+    (Array.from(el.querySelectorAll('lx-lang-switch button')).find((b) => b.textContent === 'English') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.textContent).toContain('Welcome');
+    localStorage.clear();
+  });
+
   it('starts on a home screen that says what needs attention', () => {
     const { f } = setup();
     const text = f.nativeElement.textContent as string;

@@ -1,13 +1,15 @@
 import { Injectable, Pipe, PipeTransform, inject, signal } from '@angular/core';
 import { FR } from './fr';
 import { RW } from './rw';
+import { CLAIMS_FR } from './claims-fr';
+import { CLAIMS_RW } from './claims-rw';
 import { SHELL_FR } from './shell-fr';
 import { SHELL_RW } from './shell-rw';
 
 export type Lang = 'en' | 'rw' | 'fr';
 export const LANGS: { code: Lang; label: string }[] = [{ code: 'en', label: 'English' }, { code: 'rw', label: 'Kinyarwanda' }, { code: 'fr', label: 'Français' }];
 const KEY = 'lexora.lang';
-const DICT: Record<Lang, Record<string, string>> = { en: {}, rw: { ...SHELL_RW, ...RW }, fr: { ...SHELL_FR, ...FR } };
+const DICT: Record<Lang, Record<string, string>> = { en: {}, rw: { ...CLAIMS_RW, ...SHELL_RW, ...RW }, fr: { ...CLAIMS_FR, ...SHELL_FR, ...FR } };
 
 /**
  * Screen language. The English wording is the key, so a phrase that has no translation yet simply shows in English.

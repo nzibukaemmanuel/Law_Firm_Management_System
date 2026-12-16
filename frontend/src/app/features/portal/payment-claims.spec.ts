@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../core/i18n/i18n';
 import { PaymentClaims } from './payment-claims';
 import { PaymentClaim, PortalPay } from './portal-pay';
 
@@ -18,6 +19,23 @@ const claim = { id: 'c1', invoiceId: 'i1', invoiceNumber: 'INV-1', clientId: 'cl
 
 describe('payment claims', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }));
+  afterEach(() => TestBed.inject(I18n).set('en'));
+
+  it('shows the client and the finance screens in French and Kinyarwanda', async () => {
+    const i18n = TestBed.inject(I18n);
+    i18n.set('fr');
+    const c = TestBed.createComponent(ClientHost);
+    c.componentInstance.claim = { ...claim, status: 'WAITING', createdAt: '2026-12-16T08:00:00Z' } as unknown as PaymentClaim;
+    c.detectChanges();
+    expect((c.nativeElement as HTMLElement).textContent).toContain('Votre reçu');
+    expect((c.nativeElement as HTMLElement).textContent).toContain('payé 30000 RWF');
+    i18n.set('rw');
+    const f = TestBed.createComponent(StaffHost);
+    f.detectChanges();
+    TestBed.inject(HttpTestingController).match('/api/v1/portal-requests/payment-claims').forEach((r) => r.flush(env([claim])));
+    await f.whenStable(); f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Reba inyemezabwishyu');
+  });
 
   it('staff see the claim with a duplicate-reference warning and accept it with the amount they confirm', async () => {
     const f = TestBed.createComponent(StaffHost);

@@ -102,6 +102,23 @@ interface PortalHome {
               <lx-pager [page]="docPaging.page()" [size]="docPaging.size()" [total]="docPaging.total()" (pageChange)="docPaging.goto($event)" (sizeChange)="docPaging.setSize($event)" /></div>
           }
           @case ('send') {
+            @if (docRequests().length) {
+              <div class="lx-card mb-4">
+                <h2 class="text-lg font-semibold">Documents your law firm asked you for</h2>
+                <ul class="mt-2 divide-y divide-navy/5 text-sm">
+                  @for (r of docRequests(); track r.id) {
+                    <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span><span class="font-medium">{{ r.title }}</span>
+                        <span class="block text-xs text-navy/70">@if (r.description) { {{ r.description }} - }@if (r.dueDate) { needed by {{ r.dueDate | date: 'mediumDate' }} }@if (r.overdue) { <strong class="text-danger"> - overdue</strong> }</span></span>
+                      @if (r.status === 'OPEN') {
+                        <button type="button" [class]="requestId() === r.id ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="chooseRequest(r.id)">{{ requestId() === r.id ? 'Selected' : 'Send this' }}</button>
+                      } @else { <span class="lx-badge-warn">Sent, waiting for review</span> }
+                    </li>
+                  }
+                </ul>
+                @if (requestId()) { <p class="mt-2 text-sm text-navy/70">Pick the file below and press Send: it will be sent for the document you selected.</p> }
+              </div>
+            }
             <div class="lx-card">
               <h2 class="text-lg font-semibold">Send a document to your law firm</h2>
               <p class="mt-1 text-sm text-navy/70">Your lawyer reviews it before it is added to your file. PDF, Word, Excel, PowerPoint, text and image files up to 25 MB.</p>
@@ -200,6 +217,8 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly docRequests = signal<{ id: string; title: string; description: string | null; dueDate: string | null; status: string; overdue: boolean }[]>([]);
+  protected readonly requestId = signal<string | null>(null);
   protected readonly progressFor = signal<string | null>(null);
   protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string }[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);
@@ -225,6 +244,7 @@ export class PortalPage {
     if (t === 'matters') this.api.get<PortalMatter[]>('/portal/matters').subscribe({ next: (r) => this.matters.set(r), error: fail });
     if (t === 'documents') this.api.get<PortalDocument[]>('/portal/documents').subscribe({ next: (r) => this.documents.set(r), error: fail });
     if (t === 'send' || t === 'appointments') this.api.get<PortalMatter[]>('/portal/matters').subscribe({ next: (r) => this.matters.set(r), error: fail });
+    if (t === 'send') this.api.get<{ id: string; title: string; description: string | null; dueDate: string | null; status: string; overdue: boolean }[]>('/portal/document-requests').subscribe({ next: (r) => this.docRequests.set(r), error: fail });
     if (t === 'send') this.api.get<UploadItem[]>('/portal/uploads').subscribe({ next: (r) => this.uploads.set(r), error: fail });
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
@@ -252,6 +272,8 @@ export class PortalPage {
     return /filename="?([^";]+)"?/i.exec(header ?? '')?.[1] ?? fallback;
   }
 
+  protected chooseRequest(id: string): void { this.requestId.set(this.requestId() === id ? null : id); }
+
   protected pick(e: Event): void { this.file.set((e.target as HTMLInputElement).files?.[0] ?? null); }
 
   protected sendFile(): void {
@@ -261,11 +283,12 @@ export class PortalPage {
     const form = new FormData();
     form.append('file', f);
     if (v.matterId) form.append('matterId', v.matterId);
+    if (this.requestId()) form.append('requestId', this.requestId()!);
     if (v.note.trim()) form.append('note', v.note.trim());
     this.busy.set(true);
     this.error.set(null);
     this.api.upload<UploadItem>('/portal/uploads', form).subscribe({
-      next: () => { this.busy.set(false); this.file.set(null); this.uploadForm.reset({ matterId: '', note: '' }); this.open('send'); },
+      next: () => { this.busy.set(false); this.file.set(null); this.requestId.set(null); this.uploadForm.reset({ matterId: '', note: '' }); this.open('send'); },
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
     });
   }

@@ -26,8 +26,9 @@ public class PortalRequestsController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<UploadItem> upload(@RequestPart("file") MultipartFile file,
                                           @RequestParam(required = false) UUID matterId,
-                                          @RequestParam(required = false) String note) {
-        return ApiResponse.ok(service.upload(file, matterId, note));
+                                          @RequestParam(required = false) String note,
+                                          @RequestParam(required = false) UUID requestId) {
+        return ApiResponse.ok(service.upload(file, matterId, note, requestId));
     }
 
     @GetMapping("/uploads")

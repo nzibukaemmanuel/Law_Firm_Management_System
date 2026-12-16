@@ -45,6 +45,8 @@ public class PortalService {
         this.audit = audit;
     }
 
+    public UUID currentClientId() { return clientId(); }
+
     private UUID clientId() {
         return jdbc.query("select client_id from client_users where user_id = ?", (rs, i) -> rs.getObject(1, UUID.class),
                 CurrentUser.require().id()).stream().findFirst()

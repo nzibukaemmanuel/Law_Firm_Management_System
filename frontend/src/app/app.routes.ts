@@ -42,6 +42,7 @@ export const routes: Routes = [
       { path: 'trust', ...perm('TRUST_READ'), loadComponent: () => import('./features/trust/trust-page').then((m) => m.TrustPage) },
       { path: 'approvals', ...perm('APPROVAL_DECIDE', 'BILLING_WRITE', 'PAYMENT_RECORD'), loadComponent: () => import('./features/approvals/approvals-page').then((m) => m.ApprovalsPage) },
       { path: 'admin/leave-settings', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/leave-settings').then((m) => m.LeaveSettings) },
+      { path: 'admin/email', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/email-check').then((m) => m.EmailCheck) },
       { path: 'admin/quarantine', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/quarantine').then((m) => m.Quarantine) },
       { path: 'admin/roles', ...perm('USER_READ', 'ROLE_MANAGE'), loadComponent: () => import('./features/admin/roles').then((m) => m.Roles) },
     ],

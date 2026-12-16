@@ -56,6 +56,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/system/info").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
                         "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/sms/inbound").permitAll() // the provider's STOP reply; guarded by a secret key
                 .requestMatchers("/api/v1/docs/**", "/api/v1/swagger-ui/**", "/api/v1/swagger-ui.html").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(new RateLimitFilter(props.rateLimitPerMinute()), UsernamePasswordAuthenticationFilter.class)

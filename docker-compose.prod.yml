@@ -76,6 +76,10 @@ services:
       SMS_USERNAME: ${SMS_USERNAME:-}
       SMS_API_KEY: ${SMS_API_KEY:-}
       SMS_SENDER_ID: ${SMS_SENDER_ID:-}
+      LEXORA_SMS_CLIENTALERTSENABLED: ${SMS_CLIENT_ALERTS:-false}
+      LEXORA_SMS_CLIENTDAILYCAP: ${SMS_CLIENT_DAILY_CAP:-3}
+      LEXORA_SMS_DAILYCAP: ${SMS_DAILY_CAP:-200}
+      LEXORA_SMS_INBOUNDSECRET: ${SMS_INBOUND_SECRET:-}
     volumes: [documents:/app/data/documents]
     networks: [internal, converter-net]
   web:

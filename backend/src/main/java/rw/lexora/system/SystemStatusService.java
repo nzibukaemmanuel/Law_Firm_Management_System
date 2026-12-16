@@ -54,6 +54,7 @@ public class SystemStatusService {
         out.add(converter());
         out.add(rateLimiter());
         out.add(quarantine());
+        out.add(backup());
         return out;
     }
 
@@ -144,6 +145,21 @@ public class SystemStatusService {
         return limiter.degraded()
                 ? new Check("ratelimit", "Sign-in limits", State.WARN, "Redis is not answering, so sign-in limits are counted in this server's memory only.")
                 : new Check("ratelimit", "Sign-in limits", State.OK, "Counted in Redis, shared by every server.");
+    }
+
+    @Value("${lexora.backup.monitor:false}")
+    private boolean backupMonitored;
+
+    /** Backups are made by scripts/backup.sh, which records each success. Warns when they stop. Only watched in production. */
+    public Check backup() {
+        if (!backupMonitored) return new Check("backup", "Backups", State.OFF, "Backups are not watched here (development).");
+        java.sql.Timestamp last = jdbc.queryForObject("select max(taken_at) from backup_log", java.sql.Timestamp.class);
+        if (last == null) return new Check("backup", "Backups", State.WARN, "No backup has been recorded yet. Run scripts/backup.sh and schedule it every night.");
+        long hours = java.time.Duration.between(last.toInstant(), java.time.Instant.now()).toHours();
+        String when = hours < 1 ? "less than an hour ago" : hours + " hour(s) ago";
+        if (hours >= 72) return new Check("backup", "Backups", State.DOWN, "The last backup was " + when + ". Take one now and check the nightly schedule.");
+        if (hours >= 36) return new Check("backup", "Backups", State.WARN, "The last backup was " + when + ". A nightly backup should be under 26 hours old.");
+        return new Check("backup", "Backups", State.OK, "The last backup was " + when + ".");
     }
 
     private Check quarantine() {

@@ -224,11 +224,12 @@ class AuthFlowIntegrationTest {
         String token = accessToken(u);
         MvcResult setup = mvc.perform(bearer(post("/api/v1/auth/mfa/setup"), token)).andExpect(status().isOk()).andReturn();
         String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.data.secret");
+        Instant t0 = Instant.now(); // one instant for the whole test, so a 30-second step change in the middle cannot flip the result
 
         mvc.perform(bearer(post("/api/v1/auth/mfa/enable"), token).contentType(MediaType.APPLICATION_JSON)
                 .content(json("{'code':'000000'}"))).andExpect(status().isBadRequest());
         mvc.perform(bearer(post("/api/v1/auth/mfa/enable"), token).contentType(MediaType.APPLICATION_JSON)
-                .content(json("{'code':'" + totp.codeAt(secret, Instant.now()) + "'}"))).andExpect(status().isOk())
+                .content(json("{'code':'" + totp.codeAt(secret, t0) + "'}"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.recoveryCodes.length()").value(8));
 
         MvcResult noCode = login(u.getEmail(), PW, null);
@@ -236,8 +237,8 @@ class AuthFlowIntegrationTest {
         assertThat((String) JsonPath.read(noCode.getResponse().getContentAsString(), "$.error.code")).isEqualTo("MFA_REQUIRED");
         assertThat(login(u.getEmail(), PW, "000000").getResponse().getStatus()).isEqualTo(401);
         // the enrolment code already used this time step, so it cannot sign in; the next step's code can
-        assertThat(login(u.getEmail(), PW, totp.codeAt(secret, Instant.now())).getResponse().getStatus()).isEqualTo(401);
-        String next = totp.codeAt(secret, Instant.now().plusSeconds(30));
+        assertThat(login(u.getEmail(), PW, totp.codeAt(secret, t0)).getResponse().getStatus()).isEqualTo(401);
+        String next = totp.codeAt(secret, t0.plusSeconds(30));
         assertThat(login(u.getEmail(), PW, next).getResponse().getStatus()).isEqualTo(200);
         // replaying the accepted code is refused, as is the earlier one
         assertThat(login(u.getEmail(), PW, next).getResponse().getStatus()).isEqualTo(401);

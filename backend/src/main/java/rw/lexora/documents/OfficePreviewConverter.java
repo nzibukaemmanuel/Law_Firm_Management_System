@@ -51,6 +51,21 @@ public class OfficePreviewConverter {
         return !url.isEmpty();
     }
 
+    /** Asks the converter's health address. Never throws: a converter that cannot be reached is simply not reachable. */
+    public boolean reachable() {
+        if (!enabled()) return false;
+        try {
+            HttpResponse<Void> r = http.send(HttpRequest.newBuilder(URI.create(url + "/health")).timeout(Duration.ofSeconds(5)).GET().build(),
+                    HttpResponse.BodyHandlers.discarding());
+            return r.statusCode() == 200;
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     public long maxBytes() {
         return maxBytes;
     }

@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import rw.lexora.documents.OfficePreviewConverter;
 import rw.lexora.documents.VirusScanner;
 import rw.lexora.notification.MessageSender;
 
@@ -22,15 +23,18 @@ public class SystemStatusService {
     private final JdbcTemplate jdbc;
     private final VirusScanner scanner;
     private final MessageSender mail;
+    private final OfficePreviewConverter converter;
     private final String storageType;
     private final String storagePath;
 
     public SystemStatusService(JdbcTemplate jdbc, VirusScanner scanner, MessageSender mail,
+                               OfficePreviewConverter converter,
                                @Value("${lexora.storage.type:local}") String storageType,
                                @Value("${lexora.storage.local-path:./data/documents}") String storagePath) {
         this.jdbc = jdbc;
         this.scanner = scanner;
         this.mail = mail;
+        this.converter = converter;
         this.storageType = storageType;
         this.storagePath = storagePath;
     }
@@ -41,6 +45,7 @@ public class SystemStatusService {
         out.add(virusScanner());
         out.add(disk());
         out.add(email());
+        out.add(converter());
         out.add(quarantine());
         return out;
     }
@@ -100,6 +105,16 @@ public class SystemStatusService {
             case "DEV_LOG" -> new Check("email", "Email", State.OFF, "Development mode: emails are printed, not sent.");
             default -> new Check("email", "Email", State.OK, "Email is set up.");
         };
+    }
+
+    /** Word, Excel and PowerPoint previews. Not critical: without it people can still download the file. */
+    private Check converter() {
+        if (!converter.enabled()) {
+            return new Check("converter", "Office preview", State.OFF, "No preview converter is set up. Word, Excel and PowerPoint files can be downloaded but not previewed.");
+        }
+        return converter.reachable()
+                ? new Check("converter", "Office preview", State.OK, "The preview converter answers. Word, Excel and PowerPoint files can be previewed.")
+                : new Check("converter", "Office preview", State.WARN, "The preview converter does not answer. Office files can still be downloaded, but not previewed, until it is back.");
     }
 
     private Check quarantine() {

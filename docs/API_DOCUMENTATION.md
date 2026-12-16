@@ -182,6 +182,8 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
 | Method | Path | Notes |
 |---|---|---|
+| GET | /portal/help | The firm's contact card and the lead lawyer (name, email, matter) on each of the client's open matters |
+| GET / PUT | /portal-requests/contact-card | PORTAL_MANAGE. Read and edit the contact card (phone, email, address, hours, urgent note) |
 | GET | /portal/signature-requests | Documents the firm asked the client to accept online (newest pending first) |
 | GET | /portal/signature-requests/{id}/document | The exact version that was sent, whatever the document says today |
 | POST | /portal/signature-requests/{id}/sign | `{typedName (3+ chars), confirm: true}`. Records name, time, IP, user agent and the version checksum; 409 `DOCUMENT_CHANGED` if the stored version no longer matches. A simple online acceptance, not a qualified electronic signature |
@@ -259,7 +261,7 @@ Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff wh
 |---|---|---|
 | GET | /document-quarantine | Quarantined versions: versionId, documentId, title, versionNo, filename, signature, quarantinedAt |
 | POST | /document-quarantine/rescan | Scan the next batch now -> `{scanned,quarantined,failed}` |
-| GET | /admin/status | SETTINGS_MANAGE | `{overall, checks[{key, name, state, detail}]}`. State is OK, WARN, DOWN or OFF (not in use). Checks: database, virus scanner, document disk space, email, quarantined files. No client data |
+| GET | /admin/status | SETTINGS_MANAGE | `{overall, checks[{key, name, state, detail}]}`. State is OK, WARN, DOWN or OFF (not in use). Checks: database, virus scanner, document disk space, email, Office preview converter (OFF when not set up, WARN when it does not answer), quarantined files. No client data |
 | GET | /admin/email | SETTINGS_MANAGE | How email is set up: `{mode: SMTP|DEV_LOG|OFF, detail}`. Names the server and sender, never the password |
 | POST | /admin/email/test | SETTINGS_MANAGE | `{to}`. Sends one test message now -> `{delivered, detail}`; on failure `detail` is the mail server's reason with a hint (for example a Gmail App Password is needed). Audited as `EMAIL_TEST_SENT` without the address |
 | POST | /document-quarantine/{versionId}/release | Body `{reason}` (required) |

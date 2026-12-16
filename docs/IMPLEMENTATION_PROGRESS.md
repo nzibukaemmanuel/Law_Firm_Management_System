@@ -1,5 +1,10 @@
 # Implementation Progress
 
+## Status on 2026-12-16 (database migrations up to V29)
+Built since Phase 15: permanent deletion of archived clients with a second person's approval (V26); a chat pop-up for client messages with audited message deletion (V27); erasing a portal login (V28); a document preview pop-up for PDFs, images and text; Managing Partners may manage portal logins (V29); an Email delivery page with a test message for administrators. Backend about 206 tests and web about 115 tests, all passing at that point. Not yet clicked through in a browser by a person.
+
+Still open: a Redis-backed login rate limiter (it is in memory today); the production email provider and document storage choices (the S3-compatible storage and SMTP code exist and are switched on by settings); Word, Excel and PowerPoint preview; monitoring and alerts; push notifications; online payment by the client; e-signature; Mobile Money and EBM tax integration; TLS and domain; scheduled off-site backups. See `docs/DEPLOYMENT_GUIDE.md` for the go-live steps.
+
 ## Phase 8 - Hardening, deployment and end-to-end checks - COMPLETE for what can be verified here (branch `phase-8-hardening-deployment`)
 
 **Completed**
@@ -50,9 +55,10 @@
 **Tests executed**: backend `./mvnw test` **95/95 pass** (89 + 6 portal). Frontend `ng test` **34/34 pass**, `ng build` succeeds. Not walked through in a browser by a person.
 
 **Not built yet**
-- **Mobile app (Ionic/Capacitor)** - a separate project against this same API; not started.
+- **Mobile app (Ionic/Capacitor)** - a separate project against this same API; not started. *(Update 2026-12-16: the staff app was built in Phase 11.)*
 - Email delivery of messages (no provider), SMS, push notifications, online payment by the client, e-signature, client-side document upload, appointment booking by clients, client MFA enforcement.
 - Document folders API and virus scanning (carried over).
+- *(Update 2026-12-16: this list is from the end of Phase 6. Since then SMTP email and Africa's Talking SMS (Phase 9), client document upload and appointment requests (Phase 9), MFA enforcement and QR codes (Phases 9 and 12) and virus scanning with hourly re-scan (Phases 10 and 13) have been built. Still not built: push notifications, online payment by the client, e-signature.)*
 
 **Decisions required**: email/SMS provider; whether clients may upload documents or book appointments; should portal accounts require MFA; mobile scope (staff app, client app, or both) and distribution (store or private); data-residency of messages.
 
@@ -166,7 +172,7 @@
 | Reports respect permissions | Pending (Phase 7) |
 | Backup restore verified | Verified on the production stack in Phase 8 (back up, change data, restore). Re-checked 2026-12-16 on a throwaway PostgreSQL 17 with all 28 migrations: `pg_dump --format=custom`, drop the database, `pg_restore --no-owner`, 58 tables and role, permission and audit data identical. Repeat on the real stack before go-live and every quarter |
 
-**Known limitations**: no email provider yet (dev logs messages); MFA not yet enforced by policy for privileged roles; no QR image for MFA; rate limiter is in-memory; access-token revocation relies on the 10-minute lifetime plus per-request user status/permission lookup.
+**Known limitations** *(as of Phase 2; update 2026-12-16: email through SMTP is now in place, MFA is enforced for administrators and managing partners, and the MFA set-up screen shows a QR code, so only the in-memory rate limiter below is still true)*: no email provider yet (dev logs messages); MFA not yet enforced by policy for privileged roles; no QR image for MFA; rate limiter is in-memory; access-token revocation relies on the 10-minute lifetime plus per-request user status/permission lookup.
 
 **Decisions required**
 1. Enforce MFA for Managing Partner and Administrator (and which other roles)?
@@ -194,7 +200,7 @@ Decisions are in `DECISIONS.md`.
 Email through SMTP and SMS through Africa's Talking are in place, switched on by configuration. Staff with a phone number get a generic SMS with reminders. Tested against a local stand-in server, not against the real providers.
 MFA is enforced for administrators and managing partners, with one-time recovery codes (migration V12); portal users can enable it from their account page as before.
 Clients can send documents (held until staff accept them) and request appointments (confirmed onto the calendar by staff); migration V13.
-**Not yet done**: staff mobile app.
+**Not yet done**: staff mobile app. *(Built in Phase 11.)*
 
 ---
 

@@ -37,7 +37,7 @@ class AdminBootstrapTest {
     }
 
     AdminBootstrap boot(boolean sync) {
-        return new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", sync, "jdbc:test");
+        return new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", sync, "jdbc:test", false);
     }
 
     User damaged() {
@@ -82,8 +82,23 @@ class AdminBootstrapTest {
     }
 
     @Test
+    void soleAdministratorRemovesTheRoleFromEveryoneElse() throws Exception {
+        User boss = damaged();
+        User other = new User();
+        other.setId(java.util.UUID.randomUUID());
+        other.setEmail("other@firm.example");
+        other.setRoles(new java.util.HashSet<>(Set.of(admin)));
+        admin.setCode("ADMINISTRATOR");
+        when(users.findByEmailIgnoreCase("boss@firm.example")).thenReturn(Optional.of(boss));
+        when(users.findAll()).thenReturn(java.util.List.of(boss, other));
+        new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", false, "jdbc:test", true).run(null);
+        assertThat(other.getRoles()).isEmpty();
+        assertThat(boss.getRoles()).containsExactly(admin);
+    }
+
+    @Test
     void doesNothingWithoutConfiguration() throws Exception {
-        new AdminBootstrap(users, roles, encoder, audit, "", "", "x", false, "").run(null);
+        new AdminBootstrap(users, roles, encoder, audit, "", "", "x", false, "", false).run(null);
         verify(users, never()).save(any());
     }
 }

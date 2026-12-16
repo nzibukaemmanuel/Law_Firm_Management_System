@@ -125,3 +125,7 @@ Staff can schedule the Operations, Finance or Staff report (Reports > Scheduled 
 ## Sign-in recovery
 
 While `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` are set, every start makes sure that account exists, is Active, is unlocked and holds the Administrator role. A password the person chose is kept. If it was forgotten, set `BOOTSTRAP_ADMIN_SYNC_PASSWORD=true`, restart once, sign in, then set it back to `false`. The log line "Accounts are read from the database ..." on start shows which database the backend uses; if sign-in fails for a known account, check that line first.
+
+## One owner account
+
+Set `BOOTSTRAP_SOLE_ADMINISTRATOR=true` (with `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`) to make that account the only Administrator. On every start the Administrator role is removed from any other account (the removal is written to the audit log), and the Users screen refuses to give the role to anyone else. The owner still creates users and gives them any other role (Managing Partner, Lawyer, Receptionist, Accountant, and so on).

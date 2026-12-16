@@ -92,6 +92,7 @@ lexora:
     admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
     admin-name: ${BOOTSTRAP_ADMIN_NAME:System Administrator}
+    sole-administrator: ${BOOTSTRAP_SOLE_ADMINISTRATOR:false}
 springdoc:
   api-docs:
     path: /api/v1/docs

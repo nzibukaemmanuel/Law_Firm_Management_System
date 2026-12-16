@@ -34,6 +34,8 @@ public class UserAdminService {
     private final rw.lexora.identity.auth.MfaRecoveryService recovery;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final org.springframework.transaction.PlatformTransactionManager txManager;
+    @org.springframework.beans.factory.annotation.Value("${lexora.bootstrap.sole-administrator:false}") private boolean soleAdmin;
+    @org.springframework.beans.factory.annotation.Value("${lexora.bootstrap.admin-email:}") private String ownerEmail;
 
     public UserAdminService(UserRepository users, RoleRepository roles, RefreshTokenRepository refreshTokens,
                             PasswordTokenService passwordTokens, PasswordEncoder encoder, AuditService audit,
@@ -82,7 +84,7 @@ public class UserAdminService {
         byte[] junk = new byte[32];
         new SecureRandom().nextBytes(junk);
         u.setPasswordHash(encoder.encode(Base64.getEncoder().encodeToString(junk))); // unusable until the invite is accepted
-        u.setRoles(resolveRoles(req.roleCodes()));
+        u.setRoles(resolveRoles(req.roleCodes(), email));
         users.save(u);
         passwordTokens.sendInvite(u);
         audit.record("USER_CREATED", "USER", u.getId().toString(),
@@ -100,7 +102,7 @@ public class UserAdminService {
 
     public UserDto setRoles(UUID id, List<String> codes) {
         User u = find(id);
-        Set<Role> newRoles = resolveRoles(codes);
+        Set<Role> newRoles = resolveRoles(codes, u.getEmail());
         boolean hadAdmin = u.getRoles().stream().anyMatch(r -> "ADMINISTRATOR".equals(r.getCode()));
         boolean keepsAdmin = newRoles.stream().anyMatch(r -> "ADMINISTRATOR".equals(r.getCode()));
         if (id.equals(CurrentUser.require().id()) && hadAdmin && !keepsAdmin) {
@@ -206,8 +208,11 @@ public class UserAdminService {
         return users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
     }
 
-    private Set<Role> resolveRoles(Collection<String> codes) {
+    private Set<Role> resolveRoles(Collection<String> codes, String targetEmail) {
         Set<String> wanted = new HashSet<>(codes);
+        if (soleAdmin && !ownerEmail.isBlank() && wanted.contains("ADMINISTRATOR") && !ownerEmail.trim().equalsIgnoreCase(targetEmail)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ADMIN_RESERVED", "Only the system owner holds the Administrator role");
+        }
         List<Role> found = roles.findByCodeIn(wanted);
         if (found.size() != wanted.size()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_ROLE", "One or more roles do not exist");

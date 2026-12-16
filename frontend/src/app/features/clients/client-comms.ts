@@ -7,11 +7,12 @@ import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { CHANNELS, CommunicationItem, MessageItem, PortalUserItem, pretty } from '../../core/legal-models';
 import { Modal } from '../../core/ui/modal';
 import { LxSelect } from '../../core/ui/lx-select';
+import { DocumentRequests } from './document-requests';
 
 /** Staff view of a client's portal access, secure messages and communication log. */
 @Component({
   selector: 'lx-client-comms',
-  imports: [LxSelect, RowMenu, ReactiveFormsModule, DatePipe, Modal],
+  imports: [LxSelect, RowMenu, ReactiveFormsModule, DatePipe, Modal, DocumentRequests],
   template: `
     @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
     @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
@@ -93,6 +94,8 @@ import { LxSelect } from '../../core/ui/lx-select';
         <div class="mt-4 flex justify-end"><button class="lx-btn-ghost" type="button" (click)="closeChat()">Close</button></div>
       </lx-modal>
     }
+
+    @if (canManage()) { <lx-document-requests [clientId]="clientId()" /> }
 
     <div class="lx-card mt-4">
       <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Communication log</h2>

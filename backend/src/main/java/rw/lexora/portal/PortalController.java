@@ -19,12 +19,14 @@ public class PortalController {
     private final PortalService service;
     private final rw.lexora.billing.InvoiceService invoices;
     private final rw.lexora.billing.StatementService statements;
+    private final DocumentRequestService docRequests;
 
     public PortalController(PortalService service, rw.lexora.billing.InvoiceService invoices,
-                            rw.lexora.billing.StatementService statements) {
+                            rw.lexora.billing.StatementService statements, DocumentRequestService docRequests) {
         this.service = service;
         this.invoices = invoices;
         this.statements = statements;
+        this.docRequests = docRequests;
     }
 
     @GetMapping("/invoices/{id}/pdf")
@@ -44,6 +46,12 @@ public class PortalController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store").header("X-Content-Type-Options", "nosniff")
                 .contentLength(bytes.length).body(bytes);
+    }
+
+    /** Documents the firm has asked this client for. */
+    @GetMapping("/document-requests")
+    public ApiResponse<List<DocumentRequestService.Item>> documentRequests() {
+        return ApiResponse.ok(docRequests.openFor(service.currentClientId()));
     }
 
     @GetMapping("/me")

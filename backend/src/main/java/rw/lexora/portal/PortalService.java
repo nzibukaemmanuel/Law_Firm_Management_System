@@ -30,15 +30,22 @@ import rw.lexora.portal.PortalDtos.*;
 public class PortalService {
     private final JdbcTemplate jdbc;
     private final DocumentStorage storage;
+    private final MessageAttachmentService attachments;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final ClientUpdateService updates;
 
-    public PortalService(JdbcTemplate jdbc, DocumentStorage storage, NotificationService notifications, AuditService audit) {
+    public PortalService(JdbcTemplate jdbc, DocumentStorage storage, NotificationService notifications, AuditService audit,
+                         ClientUpdateService updates, MessageAttachmentService attachments) {
+        this.updates = updates;
+        this.attachments = attachments;
         this.jdbc = jdbc;
         this.storage = storage;
         this.notifications = notifications;
         this.audit = audit;
     }
+
+    public UUID currentClientId() { return clientId(); }
 
     private UUID clientId() {
         return jdbc.query("select client_id from client_users where user_id = ?", (rs, i) -> rs.getObject(1, UUID.class),
@@ -54,6 +61,68 @@ public class PortalService {
                 """, (rs, i) -> new Me(rs.getString(1), rs.getString(2), CurrentUser.require().fullName()), clientId());
     }
 
+    /**
+     * What the firm holds for this client, newest first, with the balance after each line. Only system wording is shown:
+     * the description staff type on an entry can hold internal remarks, so it is not sent to the client.
+     */
+    @Transactional(readOnly = true)
+    public Funds funds() {
+        UUID c = clientId();
+        record Raw(LocalDate date, String kind, long amount, String method, String reference, String invoice) {}
+        List<Raw> rows = jdbc.query("""
+                select e.entry_date, e.kind, e.signed_amount, e.method, e.reference, i.invoice_number
+                from trust_entries e left join invoices i on i.id = e.invoice_id
+                where e.client_id = ? order by e.entry_date, e.created_at, e.id
+                """, (rs, n) -> new Raw(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getLong(3), rs.getString(4),
+                rs.getString(5), rs.getString(6)), c);
+        long running = 0;
+        List<FundsEntry> out = new java.util.ArrayList<>();
+        for (Raw r : rows) {
+            running += r.amount();
+            String label = switch (r.kind()) {
+                case "DEPOSIT" -> "Money received from you";
+                case "WITHDRAWAL" -> "Money paid out";
+                case "INVOICE_TRANSFER" -> "Paid towards invoice " + r.invoice();
+                default -> "Correction";
+            };
+            out.add(new FundsEntry(r.date(), label, r.amount(), running, r.reference()));
+        }
+        java.util.Collections.reverse(out);
+        Long held = jdbc.query("select balance from trust_accounts where client_id = ?", rs -> rs.next() ? rs.getLong(1) : 0L, c);
+        return new Funds(held == null ? 0 : held, out);
+    }
+
+    @Transactional(readOnly = true)
+    public Home home() {
+        UUID c = clientId();
+        NextAppointment next = jdbc.query("""
+                select a.topic, a.preferred_start, a.duration_minutes, e.location from appointment_requests a
+                left join calendar_events e on e.id = a.event_id
+                where a.client_id = ? and a.status = 'CONFIRMED' and a.preferred_start >= now()
+                  and (e.id is null or e.status = 'SCHEDULED')
+                order by a.preferred_start limit 1
+                """, rs -> rs.next() ? new NextAppointment(rs.getString(1), rs.getTimestamp(2).toInstant(), rs.getInt(3),
+                rs.getString(4)) : null, c);
+        return new Home(next,
+                count("select count(*) from messages where client_id = ? and sender_kind = 'STAFF' and read_at is null", c),
+                count("select count(*) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID') and balance > 0", c),
+                count("select count(*) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID') and balance > 0 and due_date < current_date", c),
+                jdbc.queryForObject("select coalesce(sum(balance), 0) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID')", Long.class, c),
+                jdbc.queryForObject("""
+                        select count(*) from documents d where d.shared_with_client and d.status = 'ACTIVE'
+                          and d.confidentiality <> 'HIGHLY_CONFIDENTIAL' and d.updated_at > now() - interval '14 days'
+                          and (d.client_id = ? or d.matter_id in (select id from matters where client_id = ?))
+                        """, Integer.class, c, c),
+                count("select count(*) from portal_uploads where client_id = ? and status = 'PENDING'", c),
+                count("select count(*) from appointment_requests where client_id = ? and status = 'PENDING'", c),
+                count("select count(*) from matters where client_id = ? and status not in ('CLOSED','ARCHIVED')", c));
+    }
+
+    private int count(String sql, UUID clientId) {
+        Integer n = jdbc.queryForObject(sql, Integer.class, clientId);
+        return n == null ? 0 : n;
+    }
+
     @Transactional(readOnly = true)
     public List<PortalMatter> matters() {
         return jdbc.query("""
@@ -66,6 +135,16 @@ public class PortalService {
                 rs.getString(5), rs.getDate(6).toLocalDate(), rs.getString(7)), clientId());
     }
 
+
+    /** What the firm has told the client about one of their own matters. Someone else's matter is "not found". */
+    @Transactional(readOnly = true)
+    public List<ClientUpdateService.ProgressItem> progress(UUID matterId) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from matters where id = ? and client_id = ?)",
+                Boolean.class, matterId, clientId()))) {
+            throw ApiException.notFound("Matter");
+        }
+        return updates.progressFor(matterId);
+    }
 
     @Transactional(readOnly = true)
     public List<PortalDocument> documents() {
@@ -123,13 +202,21 @@ public class PortalService {
 
     @Transactional(readOnly = true)
     public List<Message> messages() {
-        return jdbc.query("""
+        return attachments.enrich(jdbc.query("""
                 select m.id, m.matter_id, x.reference, m.sender_kind, u.full_name, m.body, m.created_at, m.read_at is not null
                 from messages m join users u on u.id = m.sender_user_id left join matters x on x.id = m.matter_id
                 where m.client_id = ? order by m.created_at
                 """, (rs, i) -> new Message(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                 rs.getString(4), "STAFF".equals(rs.getString(4)) ? rs.getString(5) : "You", rs.getString(6),
-                rs.getTimestamp(7).toInstant(), rs.getBoolean(8)), clientId());
+                rs.getTimestamp(7).toInstant(), rs.getBoolean(8)), clientId()));
+    }
+
+    public rw.lexora.portal.PortalDtos.Attachment attach(UUID messageId, org.springframework.web.multipart.MultipartFile file) {
+        return attachments.attach(clientId(), messageId, "CLIENT", file);
+    }
+
+    public FileContent attachment(UUID attachmentId) {
+        return attachments.open(clientId(), attachmentId, m -> true);
     }
 
     /** Marks staff messages as read by the client. */

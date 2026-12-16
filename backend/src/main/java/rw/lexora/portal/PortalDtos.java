@@ -16,8 +16,19 @@ public final class PortalDtos {
     public record DeleteMessageRequest(@NotBlank @Size(max = 500) String reason) {}
     public record MessageRequest(@NotBlank @Size(max = 4000) String body, UUID matterId) {}
 
+    public record Attachment(UUID id, String filename, long sizeBytes) {}
+
     public record Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
-                          Instant createdAt, boolean read) {}
+                          Instant createdAt, boolean read, java.util.List<Attachment> attachments) {
+        public Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
+                       Instant createdAt, boolean read) {
+            this(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, java.util.List.of());
+        }
+
+        public Message withAttachments(java.util.List<Attachment> files) {
+            return new Message(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, files);
+        }
+    }
 
     public record CommunicationRequest(@NotBlank String channel, @NotBlank String direction,
                                        @NotBlank @Size(max = 2000) String summary, UUID matterId, Instant occurredAt) {}
@@ -38,4 +49,15 @@ public final class PortalDtos {
                                 long paidAmount, long balance, LocalDate issuedOn, LocalDate dueDate, List<Line> lines) {}
 
     public record Line(String description, long amount) {}
+
+    /** Money the firm holds for the client. The wording of each line is fixed by the system, never the staff's own notes. */
+    public record FundsEntry(LocalDate date, String label, long amount, long balanceAfter, String reference) {}
+
+    public record Funds(long balance, List<FundsEntry> entries) {}
+
+    /** The client's home screen: what needs their attention, in numbers. Nothing here is detail of a case. */
+    public record NextAppointment(String topic, Instant startsAt, int durationMinutes, String location) {}
+
+    public record Home(NextAppointment nextAppointment, int unreadMessages, int unpaidInvoices, int overdueInvoices,
+                       long balanceDue, int newDocuments, int pendingUploads, int pendingAppointments, int activeMatters) {}
 }

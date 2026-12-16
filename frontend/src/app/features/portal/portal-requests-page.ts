@@ -4,22 +4,30 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AppointmentItem, UploadItem } from '../../core/legal-models';
 import { Modal } from '../../core/ui/modal';
+import { FeedbackSummary } from './feedback-summary';
+import { ContactCard } from './contact-card';
+import { PaymentClaims } from './payment-claims';
+import { ContactChanges } from './contact-changes';
 
-type Tab = 'uploads' | 'appointments';
+type Tab = 'uploads' | 'appointments' | 'payments' | 'card' | 'feedback' | 'contact';
 type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm' | 'decline'; item: AppointmentItem };
 
 /** What clients have sent: documents waiting to be accepted into the file, and appointment requests. */
 @Component({
   selector: 'lx-portal-requests',
-  imports: [DatePipe, ReactiveFormsModule, Modal],
+  imports: [DatePipe, ReactiveFormsModule, Modal, PaymentClaims, ContactCard, FeedbackSummary, ContactChanges],
   template: `
     <section class="mx-auto max-w-5xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Client requests</h1>
       <p class="text-navy/70">Documents and appointment requests from the client portal. Nothing is added to a file or the calendar until you accept it.</p>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
-      <div class="mt-5 flex gap-2" role="tablist" aria-label="Request types">
+      <div class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Request types">
         <button type="button" role="tab" [attr.aria-selected]="tab() === 'uploads'" [class]="tab() === 'uploads' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open('uploads')">Documents ({{ uploads().length }})</button>
         <button type="button" role="tab" [attr.aria-selected]="tab() === 'appointments'" [class]="tab() === 'appointments' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open('appointments')">Appointments ({{ appointments().length }})</button>
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'payments'" [class]="tab() === 'payments' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="tab.set('payments')">Payments</button>
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'card'" [class]="tab() === 'card' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="tab.set('card')">Contact card</button>
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'feedback'" [class]="tab() === 'feedback' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="tab.set('feedback')">Client feedback</button>
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'contact'" [class]="tab() === 'contact' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="tab.set('contact')">Contact details</button>
       </div>
 
       <div class="mt-4" role="tabpanel">
@@ -34,6 +42,14 @@ type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm
               </li>
             } @empty { <li class="lx-card text-center text-navy/70">No documents are waiting.</li> }
           </ul>
+        } @else if (tab() === 'payments') {
+          <lx-payment-claims />
+        } @else if (tab() === 'card') {
+          <lx-contact-card />
+        } @else if (tab() === 'contact') {
+          <lx-contact-changes />
+        } @else if (tab() === 'feedback') {
+          <lx-feedback-summary />
         } @else {
           <ul class="space-y-3">
             @for (a of appointments(); track a.id) {

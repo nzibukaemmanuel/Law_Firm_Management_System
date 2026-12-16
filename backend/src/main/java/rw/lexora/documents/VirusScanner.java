@@ -13,6 +13,9 @@ public interface VirusScanner {
     /** False for the stand-in used when no scanner is configured. */
     default boolean active() { return true; }
 
+    /** Whether the scanner answers right now (used by the status checks); true for scanners that need no service. */
+    default boolean reachable() { return true; }
+
     /** @throws IOException when the scanner could not be reached or gave no usable answer */
     ScanResult scan(byte[] content) throws IOException;
 }

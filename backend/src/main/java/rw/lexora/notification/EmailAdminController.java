@@ -19,16 +19,32 @@ public class EmailAdminController {
     public record TestResult(boolean delivered, String detail) {}
 
     private final MessageSender sender;
+    private final EmailOutbox outbox;
     private final AuditService audit;
 
-    public EmailAdminController(MessageSender sender, AuditService audit) {
+    public EmailAdminController(MessageSender sender, EmailOutbox outbox, AuditService audit) {
         this.sender = sender;
+        this.outbox = outbox;
         this.audit = audit;
     }
 
     @GetMapping
     public ApiResponse<MessageSender.Status> status() {
         return ApiResponse.ok(sender.status());
+    }
+
+    /** Messages that were not delivered at the first try: recipient and subject only, never the text. */
+    @GetMapping("/outbox")
+    public ApiResponse<java.util.List<EmailOutbox.Item>> outbox() {
+        return ApiResponse.ok(outbox.problems());
+    }
+
+    /** Removes a failed message from the list once the administrator has dealt with it. */
+    @DeleteMapping("/outbox/{id}")
+    public ApiResponse<Void> dismiss(@PathVariable java.util.UUID id) {
+        if (!outbox.dismiss(id)) throw rw.lexora.common.api.ApiException.notFound("Only a failed message can be removed");
+        audit.record("EMAIL_FAILURE_DISMISSED", "SETTINGS", null, Map.of());
+        return ApiResponse.ok(null);
     }
 
     /** Sends one short message now and says whether the mail server accepted it. The address is not stored. */

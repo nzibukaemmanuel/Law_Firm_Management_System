@@ -92,7 +92,8 @@ Record-level rule: read = `MATTER_READ_ALL`, or `MATTER_READ` and assigned; writ
 | POST | /documents/{id}/versions (multipart: file, comment) | DOCUMENT_WRITE | New version |
 | PUT | /documents/{id} | DOCUMENT_WRITE | Metadata, confidentiality (uploader/lead only), retention policy |
 | GET | /documents/{id}/download?version= | DOCUMENT_READ + access | Attachment; access logged |
-| GET | /documents/{id}/preview?version= | DOCUMENT_READ + access | Inline for PDF, PNG, JPEG, plain text and CSV (415 `PREVIEW_NOT_SUPPORTED` for Word, Excel and PowerPoint: download those). The app shows it in a pop-up viewer; text is shown as plain text, never as HTML. Logged as VIEW in the access log |
+| GET | /documents/preview-options | DOCUMENT_READ | `{officeConversion}`: whether Word, Excel and PowerPoint files can be previewed |
+| GET | /documents/{id}/preview?version= | DOCUMENT_READ + access | Inline for PDF, PNG, JPEG, plain text and CSV. Word, Excel and PowerPoint are converted to a PDF on request by the converter service (nothing is stored); 415 `PREVIEW_NOT_SUPPORTED` when no converter is set up, 413 `PREVIEW_TOO_LARGE` over 20 MB, 502 `PREVIEW_FAILED` when the converter cannot read the file. The app shows it in a pop-up viewer; text is shown as plain text, never as HTML. Logged as VIEW in the access log |
 | POST | /documents/{id}/share | DOCUMENT_SHARE | `{shared}`; HIGHLY_CONFIDENTIAL cannot be shared |
 | POST | /documents/{id}/archive | DOCUMENT_WRITE | Archive |
 | PUT | /documents/{id}/permissions | uploader or lead | Explicit grants `{userIds}` |
@@ -181,15 +182,48 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
 | Method | Path | Notes |
 |---|---|---|
+| GET | /portal/help | The firm's contact card and the lead lawyer (name, email, matter) on each of the client's open matters |
+| GET / PUT | /portal-requests/contact-card | PORTAL_MANAGE. Read and edit the contact card (phone, email, address, hours, urgent note) |
+| GET | /portal/signature-requests | Documents the firm asked the client to accept online (newest pending first) |
+| GET | /portal/signature-requests/{id}/document | The exact version that was sent, whatever the document says today |
+| POST | /portal/signature-requests/{id}/sign | `{typedName (3+ chars), confirm: true}`. Records name, time, IP, user agent and the version checksum; 409 `DOCUMENT_CHANGED` if the stored version no longer matches. A simple online acceptance, not a qualified electronic signature |
+| POST | /portal/signature-requests/{id}/decline | `{reason}` |
+| GET / POST | /clients/{clientId}/signature-requests | Staff: list (CLIENT_READ) and ask (PORTAL_MANAGE; the document must already be shared with the client and the matter writable). 409 if one is pending for that document |
+| GET | /clients/{clientId}/signature-requests/candidates | Documents that can be sent for acceptance |
+| POST | /clients/{clientId}/signature-requests/{id}/cancel | Withdraw a pending request |
+| GET | /portal/feedback/pending | Closed matters the client has not yet answered the survey for |
+| POST | /portal/matters/{id}/feedback, /portal/matters/{id}/feedback/skip | `{rating 1-5, comment?}` or skip; once per matter (409 afterwards); only the client's own closed matters |
+| GET | /portal-requests/feedback | PORTAL_MANAGE. Average rating, answered/skipped counts and recent comments, limited to matters the caller may read |
+| GET | /portal/funds | Money the firm holds for the client: `{balance, entries[{date, label, amount (negative = paid out), balanceAfter, reference}]}`, newest first. Labels are the system's own wording; the description staff typed on the entry is never sent to the client |
+| GET | /portal/slots | Open appointment times (at least 2 hours ahead). The lawyer is named only when they work on one of the client's matters |
+| POST | /portal/slots/{id}/book | `{topic, note?, matterId?}`. Books the time at once: a confirmed appointment on the portal and on the lawyer's calendar. 409 `SLOT_TAKEN` if someone else got it first, 429 `TOO_MANY_UPCOMING` after 5 upcoming appointments |
+| POST | /portal/appointments/{id}/cancel | The client gives a booked appointment back, at least 24 hours before (409 `TOO_LATE` otherwise); the time opens again |
+| GET / POST | /portal-requests/slots | PORTAL_MANAGE. Publish back-to-back times for one day `{date, from, to, minutes (15/30/45/60/90), location?}` (Kigali time, at most 16 at once, 409 `SLOT_OVERLAP`); list the upcoming ones (`mine=false` for everyone's) |
+| POST | /portal-requests/slots/{id}/cancel | The owner (or an administrator) takes a time away. A booked one needs `{reason}`: the visit is cancelled and the client is told |
 | GET | /portal/me | Client name and reference |
 | GET | /portal/matters | Reference, title, status, category, opened date, lead lawyer only (no notes, parties, timeline) |
+| GET | /portal/matters/{id}/progress | What the firm has told the client about their own matter: published updates plus plain status events ("Your matter is now: Active"), newest first. No internal timeline, notes or status reasons. 404 for a matter that is not theirs |
+| GET / POST | /matters/{id}/client-updates | Staff (MATTER_READ / MATTER_WRITE with access to the matter). `{title, body?}` is what the client will read |
+| POST | /matters/{id}/client-updates/{updateId}/retract | Takes an update out of the client's view; the row is kept. Audited as CLIENT_UPDATE_PUBLISHED / CLIENT_UPDATE_RETRACTED without the text |
 | GET | /portal/documents | Only `shared_with_client`, ACTIVE, not HIGHLY_CONFIDENTIAL, belonging to the client or the client's matters |
 | GET | /portal/documents/{id}/download | Same filter, else 404; logged in the document access log |
+| GET | /portal/invoices/{id}/pdf | The client's own issued invoice as a PDF (404 for a draft or anyone else's). Audited as PORTAL_INVOICE_DOWNLOADED |
+| GET | /portal/statement.pdf?from=&to= | Account statement PDF: invoices issued in the period (default last 12 months, at most 10 years), what was paid and what is owed. Audited as PORTAL_STATEMENT_DOWNLOADED |
 | GET | /portal/invoices | ISSUED, PARTIALLY_PAID and PAID invoices only, with lines and balance (no drafts, no void) |
 | POST | /portal/uploads | Multipart `file`, optional `matterId` (must be the client's), optional `note`. Same file checks as staff uploads. Held for review, not yet a document. At most 20 pending (429 `TOO_MANY_PENDING`) |
+| GET | /portal/document-requests | Documents the firm asked this client for that are still open or waiting for review. Send a file for one with `requestId` on POST /portal/uploads (404 for someone else's request, 409 `NOT_OPEN` if a file is already waiting) |
+| GET / POST | /clients/{id}/document-requests | PORTAL_MANAGE. `{title, description?, dueDate?, matterId?}`. Status OPEN, then SUBMITTED when the client uploads, FULFILLED when staff accept the file, back to OPEN if staff reject it |
+| POST | /clients/{id}/document-requests/{requestId}/cancel | Closes a request that is open or submitted (409 `NOT_OPEN` otherwise) |
 | GET | /portal/uploads | The client's own uploads with status PENDING, ACCEPTED or REJECTED and the reviewer's reason |
 | POST / GET | /portal/appointments | `{preferredStart (future), durationMinutes 15-240, topic, note?, matterId?}`; lists the client's own requests. At most 10 pending |
+| GET / POST | /portal/contact | The client's current details and pending change; POST sends new phone, email, address or city for review (one pending at a time, 409 otherwise) |
+| POST | /portal/contact/withdraw | Withdraws the pending change |
+| GET | /portal-requests/contact-changes | Staff queue of pending changes (PORTAL_MANAGE) |
+| POST | /portal-requests/contact-changes/{id}/accept, /reject | Accept updates the client record; reject needs a reason the client sees. Audit stores field names only |
 | GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
+| POST | /portal/messages/{id}/attachments | Multipart `file` on a message the client wrote (max 5 per message; same type, size and virus checks as any upload) |
+| GET | /portal/messages/attachments/{id} | Downloads a file on a message in the client's own thread |
+| POST / GET | /clients/{clientId}/messages/{id}/attachments, /clients/{clientId}/messages/attachments/{id} | Staff side: attach to a message you wrote (COMMUNICATION_SEND, matter writable); download (CLIENT_READ, matter readable). Message lists include `attachments` |
 
 Other change: malformed JSON, missing parameters/parts and wrongly typed values now return 400 `BAD_REQUEST` instead of 500.
 
@@ -227,6 +261,7 @@ Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff wh
 |---|---|---|
 | GET | /document-quarantine | Quarantined versions: versionId, documentId, title, versionNo, filename, signature, quarantinedAt |
 | POST | /document-quarantine/rescan | Scan the next batch now -> `{scanned,quarantined,failed}` |
+| GET | /admin/status | SETTINGS_MANAGE | `{overall, checks[{key, name, state, detail}]}`. State is OK, WARN, DOWN or OFF (not in use). Checks: database, virus scanner, document disk space, email, Office preview converter (OFF when not set up, WARN when it does not answer), quarantined files. No client data |
 | GET | /admin/email | SETTINGS_MANAGE | How email is set up: `{mode: SMTP|DEV_LOG|OFF, detail}`. Names the server and sender, never the password |
 | POST | /admin/email/test | SETTINGS_MANAGE | `{to}`. Sends one test message now -> `{delivered, detail}`; on failure `detail` is the mail server's reason with a hint (for example a Gmail App Password is needed). Audited as `EMAIL_TEST_SENT` without the address |
 | POST | /document-quarantine/{versionId}/release | Body `{reason}` (required) |

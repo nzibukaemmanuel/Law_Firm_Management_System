@@ -184,6 +184,13 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 |---|---|---|
 | GET | /portal/help | The firm's contact card and the lead lawyer (name, email, matter) on each of the client's open matters |
 | GET / PUT | /portal-requests/contact-card | PORTAL_MANAGE. Read and edit the contact card (phone, email, address, hours, urgent note) |
+| GET | /portal/signature-requests | Documents the firm asked the client to accept online (newest pending first) |
+| GET | /portal/signature-requests/{id}/document | The exact version that was sent, whatever the document says today |
+| POST | /portal/signature-requests/{id}/sign | `{typedName (3+ chars), confirm: true}`. Records name, time, IP, user agent and the version checksum; 409 `DOCUMENT_CHANGED` if the stored version no longer matches. A simple online acceptance, not a qualified electronic signature |
+| POST | /portal/signature-requests/{id}/decline | `{reason}` |
+| GET / POST | /clients/{clientId}/signature-requests | Staff: list (CLIENT_READ) and ask (PORTAL_MANAGE; the document must already be shared with the client and the matter writable). 409 if one is pending for that document |
+| GET | /clients/{clientId}/signature-requests/candidates | Documents that can be sent for acceptance |
+| POST | /clients/{clientId}/signature-requests/{id}/cancel | Withdraw a pending request |
 | GET | /portal/funds | Money the firm holds for the client: `{balance, entries[{date, label, amount (negative = paid out), balanceAfter, reference}]}`, newest first. Labels are the system's own wording; the description staff typed on the entry is never sent to the client |
 | GET | /portal/slots | Open appointment times (at least 2 hours ahead). The lawyer is named only when they work on one of the client's matters |
 | POST | /portal/slots/{id}/book | `{topic, note?, matterId?}`. Books the time at once: a confirmed appointment on the portal and on the lawyer's calendar. 409 `SLOT_TAKEN` if someone else got it first, 429 `TOO_MANY_UPCOMING` after 5 upcoming appointments |

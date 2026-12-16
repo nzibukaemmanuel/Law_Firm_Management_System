@@ -12,7 +12,7 @@ import { LxSelect } from '../../core/ui/lx-select';
 interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
 interface ContactMine { current: ContactDetails; pending: { id: string; createdAt: string } | null }
 
-type Tab = 'home' | 'details' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+type Tab = 'home' | 'details' | 'funds' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 interface PortalHome {
@@ -201,6 +201,7 @@ interface PortalHome {
               } @empty { <li class="lx-card text-center text-navy/70">No money is held for you.</li> }
             </ul>
             <p class="mt-3 text-xs text-navy/70">If something here looks wrong, please contact your lawyer.</p>
+          }
           @case ('details') {
             <div class="lx-card max-w-xl">
               <h2 class="text-lg font-semibold">Your contact details</h2>
@@ -245,8 +246,7 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['funds', 'Money held for you'], ['messages', 'Messages']];
-  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages'], ['details', 'My details']];
+  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['funds', 'Money held for you'], ['messages', 'Messages'], ['details', 'My details']];
   protected readonly tab = signal<Tab>('home');
   protected readonly home = signal<PortalHome | null>(null);
   protected readonly me = signal<PortalMe | null>(null);

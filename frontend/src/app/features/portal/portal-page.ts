@@ -201,6 +201,8 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly thisYear = new Date().getFullYear();
+  protected readonly statementPeriod = signal<string>('12m');
   protected readonly progressFor = signal<string | null>(null);
   protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string }[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);
@@ -230,6 +232,20 @@ export class PortalPage {
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
+  }
+
+  protected downloadInvoice(i: PortalInvoice): void {
+    this.api.blob(`/portal/invoices/${i.id}/pdf`).subscribe({ next: (r) => saveBlob(r.body as Blob, `invoice-${i.invoiceNumber}.pdf`), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
+  protected downloadStatement(): void {
+    const p = this.statementPeriod();
+    const query = p === '12m' ? '' : `?from=${p}-01-01&to=${p}-12-31`;
+    this.busy.set(true);
+    this.api.blob(`/portal/statement.pdf${query}`).subscribe({
+      next: (r) => { this.busy.set(false); saveBlob(r.body as Blob, p === '12m' ? 'account-statement.pdf' : `account-statement-${p}.pdf`); },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
   }
 
   protected toggleProgress(id: string): void {

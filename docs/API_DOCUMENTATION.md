@@ -184,6 +184,9 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 |---|---|---|
 | GET | /portal/me | Client name and reference |
 | GET | /portal/matters | Reference, title, status, category, opened date, lead lawyer only (no notes, parties, timeline) |
+| GET | /portal/matters/{id}/progress | What the firm has told the client about their own matter: published updates plus plain status events ("Your matter is now: Active"), newest first. No internal timeline, notes or status reasons. 404 for a matter that is not theirs |
+| GET / POST | /matters/{id}/client-updates | Staff (MATTER_READ / MATTER_WRITE with access to the matter). `{title, body?}` is what the client will read |
+| POST | /matters/{id}/client-updates/{updateId}/retract | Takes an update out of the client's view; the row is kept. Audited as CLIENT_UPDATE_PUBLISHED / CLIENT_UPDATE_RETRACTED without the text |
 | GET | /portal/documents | Only `shared_with_client`, ACTIVE, not HIGHLY_CONFIDENTIAL, belonging to the client or the client's matters |
 | GET | /portal/documents/{id}/download | Same filter, else 404; logged in the document access log |
 | GET | /portal/invoices/{id}/pdf | The client's own issued invoice as a PDF (404 for a draft or anyone else's). Audited as PORTAL_INVOICE_DOWNLOADED |

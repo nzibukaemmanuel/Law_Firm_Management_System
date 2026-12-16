@@ -4,14 +4,15 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AppointmentItem, UploadItem } from '../../core/legal-models';
 import { Modal } from '../../core/ui/modal';
+import { AppointmentSlots } from './appointment-slots';
 
-type Tab = 'uploads' | 'appointments';
+type Tab = 'uploads' | 'appointments' | 'slots';
 type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm' | 'decline'; item: AppointmentItem };
 
 /** What clients have sent: documents waiting to be accepted into the file, and appointment requests. */
 @Component({
   selector: 'lx-portal-requests',
-  imports: [DatePipe, ReactiveFormsModule, Modal],
+  imports: [DatePipe, ReactiveFormsModule, Modal, AppointmentSlots],
   template: `
     <section class="mx-auto max-w-5xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Client requests</h1>
@@ -20,6 +21,7 @@ type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm
       <div class="mt-5 flex gap-2" role="tablist" aria-label="Request types">
         <button type="button" role="tab" [attr.aria-selected]="tab() === 'uploads'" [class]="tab() === 'uploads' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open('uploads')">Documents ({{ uploads().length }})</button>
         <button type="button" role="tab" [attr.aria-selected]="tab() === 'appointments'" [class]="tab() === 'appointments' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open('appointments')">Appointments ({{ appointments().length }})</button>
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'slots'" [class]="tab() === 'slots' ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open('slots')">Open times</button>
       </div>
 
       <div class="mt-4" role="tabpanel">
@@ -34,6 +36,8 @@ type Action = { kind: 'accept' | 'reject'; item: UploadItem } | { kind: 'confirm
               </li>
             } @empty { <li class="lx-card text-center text-navy/70">No documents are waiting.</li> }
           </ul>
+        } @else if (tab() === 'slots') {
+          <lx-appointment-slots />
         } @else {
           <ul class="space-y-3">
             @for (a of appointments(); track a.id) {

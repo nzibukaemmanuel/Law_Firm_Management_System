@@ -25,6 +25,23 @@ describe('PortalPage', () => {
     expect(text).toContain('Jane Doe');
   });
 
+  it('books an open time with a topic', () => {
+    const { f, ctl } = setup();
+    ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes('Appointments')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/matters').flush(env([]));
+    ctl.expectOne('/api/v1/portal/slots').flush(env([{ id: 's1', startsAt: '2027-01-05T07:00:00Z', endsAt: '2027-01-05T07:30:00Z', location: 'Kigali office', with: null }]));
+    ctl.expectOne('/api/v1/portal/appointments').flush(env([]));
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Book a time that suits you');
+    ([...f.nativeElement.querySelectorAll('button')].find((b) => b.textContent?.includes('Kigali office')) as HTMLButtonElement).click();
+    f.detectChanges();
+    const topic = f.nativeElement.querySelector('#bk-t') as HTMLInputElement;
+    topic.value = 'Lease review'; topic.dispatchEvent(new Event('input'));
+    (topic.closest('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const post = ctl.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/portal/slots/s1/book');
+    expect(post.request.body).toEqual({ topic: 'Lease review' });
+  });
+
   it('loads messages when the tab opens and posts a reply', () => {
     const { f, ctl } = setup();
     const tab = [...f.nativeElement.querySelectorAll('[role=tab]')].find((b: HTMLElement) => b.textContent?.includes('Messages')) as HTMLButtonElement;

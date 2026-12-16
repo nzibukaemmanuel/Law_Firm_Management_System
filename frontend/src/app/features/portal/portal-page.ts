@@ -9,11 +9,12 @@ import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
+import { PortalSign } from './portal-sign';
 
 interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
 interface ContactMine { current: ContactDetails; pending: { id: string; createdAt: string } | null }
 
-type Tab = 'home' | 'details' | 'funds' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+type Tab = 'home' | 'sign' | 'details' | 'funds' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 interface PortalHome {
@@ -24,7 +25,7 @@ interface PortalHome {
 
 @Component({
   selector: 'lx-portal',
-  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>
@@ -240,6 +241,7 @@ interface PortalHome {
               </form>
             </div>
           }
+          @case ('sign') { <lx-portal-sign /> }
           @case ('messages') {
             <div class="lx-card">
               <ul class="max-h-96 space-y-2 overflow-y-auto text-sm" aria-live="polite">
@@ -274,7 +276,7 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['funds', 'Money held for you'], ['messages', 'Messages'], ['details', 'My details']];
+  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['funds', 'Money held for you'], ['sign', 'To accept'], ['messages', 'Messages'], ['details', 'My details']];
   protected readonly tab = signal<Tab>('home');
   protected readonly home = signal<PortalHome | null>(null);
   protected readonly me = signal<PortalMe | null>(null);

@@ -1,0 +1,112 @@
+package rw.lexora.system;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import rw.lexora.documents.VirusScanner;
+import rw.lexora.notification.MessageSender;
+
+/**
+ * Checks the parts of the system the firm depends on and says, in plain words, whether each one is fine. The same
+ * checks feed the System status page and the alert emails. Nothing here reads client data.
+ */
+@Service
+public class SystemStatusService {
+    public enum State { OK, WARN, DOWN, OFF }
+
+    public record Check(String key, String name, State state, String detail) {}
+
+    private final JdbcTemplate jdbc;
+    private final VirusScanner scanner;
+    private final MessageSender mail;
+    private final String storageType;
+    private final String storagePath;
+
+    public SystemStatusService(JdbcTemplate jdbc, VirusScanner scanner, MessageSender mail,
+                               @Value("${lexora.storage.type:local}") String storageType,
+                               @Value("${lexora.storage.local-path:./data/documents}") String storagePath) {
+        this.jdbc = jdbc;
+        this.scanner = scanner;
+        this.mail = mail;
+        this.storageType = storageType;
+        this.storagePath = storagePath;
+    }
+
+    public List<Check> checks() {
+        List<Check> out = new ArrayList<>();
+        out.add(database());
+        out.add(virusScanner());
+        out.add(disk());
+        out.add(email());
+        out.add(quarantine());
+        return out;
+    }
+
+    /** The worst state among the checks (OFF does not count as a problem). */
+    public static State overall(List<Check> checks) {
+        State worst = State.OK;
+        for (Check c : checks) {
+            if (c.state() == State.DOWN) return State.DOWN;
+            if (c.state() == State.WARN) worst = State.WARN;
+        }
+        return worst;
+    }
+
+    private Check database() {
+        long started = System.nanoTime();
+        try {
+            jdbc.queryForObject("select 1", Integer.class);
+            long ms = (System.nanoTime() - started) / 1_000_000;
+            return ms > 2000 ? new Check("database", "Database", State.WARN, "Answering slowly (" + ms + " ms).")
+                    : new Check("database", "Database", State.OK, "Answering in " + ms + " ms.");
+        } catch (RuntimeException e) {
+            return new Check("database", "Database", State.DOWN, "The database does not answer.");
+        }
+    }
+
+    private Check virusScanner() {
+        if (!scanner.active()) {
+            return new Check("scanner", "Virus scanner", State.OFF, "No scanner is set up (development). Uploads are not scanned.");
+        }
+        return scanner.reachable()
+                ? new Check("scanner", "Virus scanner", State.OK, "The scanner answers. Uploads are checked.")
+                : new Check("scanner", "Virus scanner", State.DOWN, "The scanner does not answer, so uploads are refused until it is back.");
+    }
+
+    private Check disk() {
+        if (!"local".equalsIgnoreCase(storageType)) {
+            return new Check("disk", "Document storage", State.OFF, "Documents are kept in cloud storage; watch its usage in the provider's console.");
+        }
+        File dir = new File(storagePath);
+        while (dir != null && !dir.exists()) dir = dir.getParentFile();
+        if (dir == null || dir.getTotalSpace() <= 0) {
+            return new Check("disk", "Document storage", State.WARN, "The free space could not be read.");
+        }
+        double free = dir.getUsableSpace() * 100.0 / dir.getTotalSpace();
+        String detail = String.format("%.0f%% of the disk is free (%.1f GB).", free, dir.getUsableSpace() / 1_073_741_824.0);
+        if (free < 5) return new Check("disk", "Document storage", State.DOWN, detail + " Almost full: free space now.");
+        if (free < 15) return new Check("disk", "Document storage", State.WARN, detail + " Getting full.");
+        return new Check("disk", "Document storage", State.OK, detail);
+    }
+
+    private Check email() {
+        MessageSender.Status s = mail.status();
+        return switch (s.mode()) {
+            case "SMTP" -> new Check("email", "Email", State.OK, "Sending through the configured mail server.");
+            case "OFF" -> new Check("email", "Email", State.WARN, "No email server is set up: password resets, invitations and alerts are not delivered.");
+            case "DEV_LOG" -> new Check("email", "Email", State.OFF, "Development mode: emails are printed, not sent.");
+            default -> new Check("email", "Email", State.OK, "Email is set up.");
+        };
+    }
+
+    private Check quarantine() {
+        Integer n = jdbc.queryForObject("select count(*) from document_versions where scan_status = 'QUARANTINED'", Integer.class);
+        int count = n == null ? 0 : n;
+        return count == 0 ? new Check("quarantine", "Quarantined files", State.OK, "No file is in quarantine.")
+                : new Check("quarantine", "Quarantined files", State.WARN,
+                count + (count == 1 ? " file was" : " files were") + " found to contain malware. Review them under Administration.");
+    }
+}

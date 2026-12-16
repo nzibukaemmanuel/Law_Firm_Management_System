@@ -46,10 +46,12 @@ public class PortalRequestsService {
     private final MatterAccessService matters;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final DocumentRequestService docRequests;
 
     public PortalRequestsService(JdbcTemplate jdbc, DocumentStorage storage, FileValidator validator,
                                  DocumentService documents, CalendarService calendar, MatterAccessService matters,
-                                 NotificationService notifications, AuditService audit) {
+                                 NotificationService notifications, AuditService audit, DocumentRequestService docRequests) {
+        this.docRequests = docRequests;
         this.jdbc = jdbc;
         this.storage = storage;
         this.validator = validator;
@@ -62,8 +64,9 @@ public class PortalRequestsService {
 
     // ---- client side ------------------------------------------------------------------------------------
 
-    public UploadItem upload(MultipartFile file, UUID matterId, String note) {
+    public UploadItem upload(MultipartFile file, UUID matterId, String note, UUID requestId) {
         UUID clientId = clientId();
+        if (requestId != null) docRequests.requireOpen(clientId, requestId);
         if (note != null && note.length() > 500) throw ApiException.badRequest("VALIDATION_FAILED", "The note is too long");
         if (matterId != null) requireOwnMatter(clientId, matterId);
         if (count("portal_uploads", clientId) >= MAX_PENDING_UPLOADS) {
@@ -83,6 +86,7 @@ public class PortalRequestsService {
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
                 """, UUID.class, clientId, matterId, CurrentUser.require().id(), blank(note), v.filename(),
                 v.contentType(), v.bytes().length, sha256(v.bytes()), key);
+        if (requestId != null) docRequests.attach(requestId, id);
         audit.record("PORTAL_UPLOAD_RECEIVED", "PORTAL_UPLOAD", id.toString(), Map.of("sizeBytes", v.bytes().length));
         notifyStaff(matterId, "PORTAL_UPLOAD", "A client has sent a document for review");
         return upload(id);
@@ -154,6 +158,7 @@ public class PortalRequestsService {
                        matter_id = ? where id = ?
                 """, CurrentUser.require().id(), docId, matterId, id);
         audit.record("PORTAL_UPLOAD_ACCEPTED", "PORTAL_UPLOAD", id.toString(), Map.of("documentId", docId.toString()));
+        docRequests.uploadAccepted(id);
         notifyUploader(id, "Your document was received by the firm");
         return upload(id);
     }
@@ -169,6 +174,7 @@ public class PortalRequestsService {
             // The row says REJECTED either way; a leftover file is reported by the storage clean-up, not the user.
         }
         audit.record("PORTAL_UPLOAD_REJECTED", "PORTAL_UPLOAD", id.toString(), null);
+        docRequests.uploadRejected(id);
         notifyUploader(id, "The firm could not accept a document you sent. See the portal for details.");
         return upload(id);
     }

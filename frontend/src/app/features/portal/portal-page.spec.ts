@@ -45,6 +45,21 @@ describe('PortalPage', () => {
     localStorage.clear();
   });
 
+  it('shows the forms and statuses in Kinyarwanda too', () => {
+    localStorage.clear();
+    const { f, ctl } = setup();
+    const el = f.nativeElement as HTMLElement;
+    (Array.from(el.querySelectorAll('lx-lang-switch button')).find((b) => b.textContent === 'Kinyarwanda') as HTMLButtonElement).click();
+    f.detectChanges();
+    (Array.from(el.querySelectorAll('[role=tab]')).find((b) => b.textContent?.includes('Inyemezabwishyu')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/invoices').flush(env([{ id: 'i1', invoiceNumber: 'LEX-1', matterReference: 'MT-1', status: 'PAID', total: 1000, paidAmount: 1000, balance: 0, issuedOn: '2026-12-01', dueDate: '2026-12-31', lines: [] }]));
+    f.detectChanges();
+    expect(el.textContent).toContain('Raporo y\'konti');
+    expect(el.textContent).toContain('Yishyuwe');
+    expect(el.textContent).toContain('Asigaye');
+    localStorage.clear();
+  });
+
   it('starts on a home screen that says what needs attention', () => {
     const { f } = setup();
     const text = f.nativeElement.textContent as string;

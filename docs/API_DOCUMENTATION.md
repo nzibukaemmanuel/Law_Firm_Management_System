@@ -190,6 +190,10 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 | POST | /portal/uploads | Multipart `file`, optional `matterId` (must be the client's), optional `note`. Same file checks as staff uploads. Held for review, not yet a document. At most 20 pending (429 `TOO_MANY_PENDING`) |
 | GET | /portal/uploads | The client's own uploads with status PENDING, ACCEPTED or REJECTED and the reviewer's reason |
 | POST / GET | /portal/appointments | `{preferredStart (future), durationMinutes 15-240, topic, note?, matterId?}`; lists the client's own requests. At most 10 pending |
+| GET / POST | /portal/contact | The client's current details and pending change; POST sends new phone, email, address or city for review (one pending at a time, 409 otherwise) |
+| POST | /portal/contact/withdraw | Withdraws the pending change |
+| GET | /portal-requests/contact-changes | Staff queue of pending changes (PORTAL_MANAGE) |
+| POST | /portal-requests/contact-changes/{id}/accept, /reject | Accept updates the client record; reject needs a reason the client sees. Audit stores field names only |
 | GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
 
 Other change: malformed JSON, missing parameters/parts and wrongly typed values now return 400 `BAD_REQUEST` instead of 500.

@@ -9,7 +9,10 @@ import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
 
-type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
+interface ContactMine { current: ContactDetails; pending: { id: string; createdAt: string } | null }
+
+type Tab = 'details' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 @Component({
@@ -105,6 +108,23 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
             </ul>
             <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number.</p>
           }
+          @case ('details') {
+            <div class="lx-card max-w-xl">
+              <h2 class="text-lg font-semibold">Your contact details</h2>
+              <p class="mt-1 text-sm text-navy/70">Tell us if your phone, email or address has changed. Your law firm checks the change before your record is updated.</p>
+              @if (contact()?.pending; as p) {
+                <p class="mt-3 rounded-lg bg-gold/15 p-3 text-sm">Sent {{ p.createdAt | date: 'medium' }} - waiting for your law firm to review.
+                  <button type="button" class="lx-btn-ghost ml-2" (click)="withdrawContact()">Withdraw</button></p>
+              }
+              <form class="mt-3 space-y-3" [formGroup]="contactForm" (ngSubmit)="sendContact()" novalidate>
+                <div><label class="lx-label" for="cd-p">Phone</label><input id="cd-p" class="lx-input" formControlName="phone" inputmode="tel" maxlength="30" /></div>
+                <div><label class="lx-label" for="cd-e">Email</label><input id="cd-e" class="lx-input" formControlName="email" type="email" maxlength="254" /></div>
+                <div><label class="lx-label" for="cd-a">Address</label><input id="cd-a" class="lx-input" formControlName="address" maxlength="255" /></div>
+                <div><label class="lx-label" for="cd-c">City</label><input id="cd-c" class="lx-input" formControlName="city" maxlength="100" /></div>
+                <button class="lx-btn-primary" type="submit" [disabled]="busy() || !!contact()?.pending">Send for review</button>
+              </form>
+            </div>
+          }
           @case ('messages') {
             <div class="lx-card">
               <ul class="max-h-96 space-y-2 overflow-y-auto text-sm" aria-live="polite">
@@ -132,7 +152,7 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages']];
+  protected readonly tabs: [Tab, string][] = [['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages'], ['details', 'My details']];
   protected readonly tab = signal<Tab>('matters');
   protected readonly me = signal<PortalMe | null>(null);
   protected readonly matters = signal<PortalMatter[]>([]);
@@ -142,6 +162,8 @@ export class PortalPage {
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);
+  protected readonly contact = signal<ContactMine | null>(null);
+  protected readonly contactForm = this.fb.group({ phone: [''], email: [''], address: [''], city: [''] });
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -166,6 +188,9 @@ export class PortalPage {
     if (t === 'send') this.api.get<UploadItem[]>('/portal/uploads').subscribe({ next: (r) => this.uploads.set(r), error: fail });
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
+    if (t === 'details') this.api.get<ContactMine>('/portal/contact').subscribe({
+      next: (r) => { this.contact.set(r); this.contactForm.reset({ phone: r.current.phone ?? '', email: r.current.email ?? '', address: r.current.address ?? '', city: r.current.city ?? '' }); }, error: fail,
+    });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
   }
 
@@ -210,6 +235,19 @@ export class PortalPage {
       next: () => { this.busy.set(false); this.apptForm.reset({ start: '', durationMinutes: '30', topic: '', matterId: '' }); this.open('appointments'); },
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
     });
+  }
+
+  protected sendContact(): void {
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.post('/portal/contact', this.contactForm.getRawValue()).subscribe({
+      next: () => { this.busy.set(false); this.open('details'); },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
+  }
+
+  protected withdrawContact(): void {
+    this.api.post('/portal/contact/withdraw', {}).subscribe({ next: () => this.open('details'), error: (e) => this.error.set(errorMessage(e)) });
   }
 
   protected send(): void {

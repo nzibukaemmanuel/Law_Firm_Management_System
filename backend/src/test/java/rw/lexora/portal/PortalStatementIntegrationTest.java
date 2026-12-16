@@ -1,0 +1,88 @@
+package rw.lexora.portal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import rw.lexora.identity.domain.User;
+import rw.lexora.support.ApiTestBase;
+
+/** A client can download their own invoices and an account statement as PDFs, and nobody else's. */
+class PortalStatementIntegrationTest extends ApiTestBase {
+    private String name() { return "St" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    private MvcResult postJson(String token, String path, String body) throws Exception {
+        return mvc.perform(as(post(path), token).contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
+    }
+
+    private String portalLogin(String staff, String clientId) throws Exception {
+        MvcResult r = postJson(staff, "/api/v1/clients/" + clientId + "/portal-users",
+                "{'email':'c-%s@client.rw','fullName':'Portal Person'}".formatted(UUID.randomUUID()));
+        UUID uid = UUID.fromString(read(r, "$.data.userId"));
+        jdbc.update("update users set status = 'ACTIVE', password_hash = ? where id = ?", encoder.encode(PW), uid);
+        User u = users.findById(uid).orElseThrow();
+        return token(u);
+    }
+
+    private String issued(String acc, String matter, String description, long amount) throws Exception {
+        String id = read(postJson(acc, "/api/v1/billing/invoices",
+                "{'matterId':'%s','items':[{'description':'%s','quantity':1,'unitAmount':%d}]}".formatted(matter, description, amount)),
+                "$.data.summary.id");
+        postJson(acc, "/api/v1/billing/invoices/" + id + "/issue", "{}");
+        return id;
+    }
+
+    private static String text(byte[] pdf) throws Exception {
+        PdfReader reader = new PdfReader(pdf);
+        StringBuilder sb = new StringBuilder();
+        for (int p = 1; p <= reader.getNumberOfPages(); p++) sb.append(new PdfTextExtractor(reader).getTextFromPage(p));
+        return sb.toString();
+    }
+
+    @Test
+    void clientDownloadsTheirInvoiceAndStatementButNotDraftsOrOthers() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, name(), "Stm");
+        String m = createMatter(lawyer, c, "Statement matter");
+        String rivalMatter = createMatter(lawyer, createClient(lawyer, name(), "Rival"), "Rival matter");
+        String inv = issued(acc, m, "Drafting fee", 50000);
+        postJson(acc, "/api/v1/billing/invoices/" + inv + "/payments",
+                "{'amount':20000,'method':'MOBILE_MONEY','reference':'MM777','paidOn':'%s','idempotencyKey':'key-%s'}".formatted(LocalDate.now(), UUID.randomUUID()));
+        String draft = read(postJson(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Draft','quantity':1,'unitAmount':1}]}".formatted(m)), "$.data.summary.id");
+        String rival = issued(acc, rivalMatter, "Rival fee", 9000);
+        String portal = portalLogin(lawyer, c);
+
+        MvcResult one = mvc.perform(as(get("/api/v1/portal/invoices/" + inv + "/pdf"), portal)).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF)).andReturn();
+        assertThat(text(one.getResponse().getContentAsByteArray())).contains("Drafting fee");
+
+        mvc.perform(as(get("/api/v1/portal/invoices/" + draft + "/pdf"), portal)).andExpect(status().isNotFound());
+        mvc.perform(as(get("/api/v1/portal/invoices/" + rival + "/pdf"), portal)).andExpect(status().isNotFound());
+
+        MvcResult st = mvc.perform(as(get("/api/v1/portal/statement.pdf"), portal)).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF)).andReturn();
+        String s = text(st.getResponse().getContentAsByteArray());
+        assertThat(s).contains("Account statement").contains("MM777").contains("50,000").contains("30,000")
+                .doesNotContain("Rival");
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'PORTAL_STATEMENT_DOWNLOADED' and entity_id = ?",
+                Integer.class, c)).isEqualTo(1);
+    }
+
+    @Test
+    void periodsAreChecked() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String portal = portalLogin(lawyer, createClient(lawyer, name(), "Per"));
+        mvc.perform(as(get("/api/v1/portal/statement.pdf?from=2026-12-01&to=2026-01-01"), portal)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/portal/statement.pdf?from=2000-01-01&to=2026-01-01"), portal)).andExpect(status().isBadRequest());
+        mvc.perform(as(get("/api/v1/portal/statement.pdf?from=2026-01-01&to=2026-06-01"), portal)).andExpect(status().isOk());
+        mvc.perform(as(get("/api/v1/portal/statement.pdf"), token(user("LAWYER")))).andExpect(status().isForbidden());
+    }
+}

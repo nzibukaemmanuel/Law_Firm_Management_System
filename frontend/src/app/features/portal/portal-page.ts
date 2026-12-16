@@ -11,7 +11,6 @@ import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, Portal
 import { LxSelect } from '../../core/ui/lx-select';
 import { I18n, TPipe } from '../../core/i18n/i18n';
 import { PortalHelp } from './portal-help';
-import { TPipe } from '../../core/i18n/i18n';
 import { LangSwitch } from '../../core/i18n/lang-switch';
 import { PortalSurvey } from './portal-survey';
 import { PortalSign } from './portal-sign';

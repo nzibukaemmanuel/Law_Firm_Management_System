@@ -360,6 +360,8 @@ export class PortalPage {
 
   protected downloadAttachment(f: MessageAttachment): void {
     this.api.blob(`/portal/messages/attachments/${f.id}`).subscribe({ next: (r) => saveBlob(r.body as Blob, f.filename), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
   protected sendContact(): void {
     this.busy.set(true);
     this.error.set(null);

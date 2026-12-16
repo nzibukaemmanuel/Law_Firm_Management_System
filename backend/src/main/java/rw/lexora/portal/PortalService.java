@@ -32,8 +32,11 @@ public class PortalService {
     private final DocumentStorage storage;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final ClientUpdateService updates;
 
-    public PortalService(JdbcTemplate jdbc, DocumentStorage storage, NotificationService notifications, AuditService audit) {
+    public PortalService(JdbcTemplate jdbc, DocumentStorage storage, NotificationService notifications, AuditService audit,
+                         ClientUpdateService updates) {
+        this.updates = updates;
         this.jdbc = jdbc;
         this.storage = storage;
         this.notifications = notifications;
@@ -97,6 +100,16 @@ public class PortalService {
                 rs.getString(5), rs.getDate(6).toLocalDate(), rs.getString(7)), clientId());
     }
 
+
+    /** What the firm has told the client about one of their own matters. Someone else's matter is "not found". */
+    @Transactional(readOnly = true)
+    public List<ClientUpdateService.ProgressItem> progress(UUID matterId) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from matters where id = ? and client_id = ?)",
+                Boolean.class, matterId, clientId()))) {
+            throw ApiException.notFound("Matter");
+        }
+        return updates.progressFor(matterId);
+    }
 
     @Transactional(readOnly = true)
     public List<PortalDocument> documents() {

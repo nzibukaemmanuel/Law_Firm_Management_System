@@ -31,6 +31,11 @@ public class PortalController {
     @GetMapping("/matters")
     public ApiResponse<List<PortalMatter>> matters() { return ApiResponse.ok(service.matters()); }
 
+    @GetMapping("/matters/{id}/progress")
+    public ApiResponse<List<ClientUpdateService.ProgressItem>> progress(@PathVariable UUID id) {
+        return ApiResponse.ok(service.progress(id));
+    }
+
     @GetMapping("/documents")
     public ApiResponse<List<PortalDocument>> documents() { return ApiResponse.ok(service.documents()); }
 

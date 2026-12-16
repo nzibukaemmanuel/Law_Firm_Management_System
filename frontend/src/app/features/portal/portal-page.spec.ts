@@ -53,6 +53,15 @@ describe('PortalPage', () => {
     expect(text).toContain('Jane Doe');
   });
 
+  it('shows the progress of a matter when the client asks for it', () => {
+    const { f, ctl } = setup();
+    ([...f.nativeElement.querySelectorAll('button')].find((b) => b.textContent?.includes('See progress')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/matters/m1/progress').flush(env([{ kind: 'UPDATE', title: 'Court date set', body: 'In January.', at: '2026-12-01T08:00:00Z' }]));
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Court date set');
+    expect(f.nativeElement.textContent).toContain('Hide progress');
+  });
+
   it('loads messages when the tab opens and posts a reply', () => {
     const { f, ctl } = setup();
     const tab = [...f.nativeElement.querySelectorAll('[role=tab]')].find((b: HTMLElement) => b.textContent?.includes('Messages')) as HTMLButtonElement;

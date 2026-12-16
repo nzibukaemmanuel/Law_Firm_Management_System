@@ -75,7 +75,17 @@ interface PortalHome {
                 <li class="lx-card"><p class="font-medium text-navy">{{ m.title }}</p>
                   <p class="text-sm text-navy/70">{{ m.reference }} - {{ m.category }} - opened {{ m.openedOn | date: 'mediumDate' }}</p>
                   <p class="mt-2 text-sm"><span class="lx-badge-neutral">{{ pretty(m.status) }}</span>
-                    @if (m.leadLawyer) { <span class="ml-2 text-navy/70">Your lawyer: {{ m.leadLawyer }}</span> }</p></li>
+                    @if (m.leadLawyer) { <span class="ml-2 text-navy/70">Your lawyer: {{ m.leadLawyer }}</span> }</p>
+                  <button type="button" class="mt-2 text-sm font-medium text-navy underline" [attr.aria-expanded]="progressFor() === m.id" (click)="toggleProgress(m.id)">
+                    {{ progressFor() === m.id ? 'Hide progress' : 'See progress' }}</button>
+                  @if (progressFor() === m.id) {
+                    <ol class="mt-2 space-y-2 border-l-2 border-gold pl-3 text-sm" aria-label="Progress of this matter">
+                      @for (p of progress(); track $index) {
+                        <li><p class="font-medium">{{ p.title }}</p>@if (p.body) { <p class="whitespace-pre-line text-navy/80">{{ p.body }}</p> }
+                          <p class="text-xs text-navy/70">{{ p.at | date: 'mediumDate' }}</p></li>
+                      } @empty { <li class="text-navy/70">Nothing to show yet.</li> }
+                    </ol>
+                  }</li>
               } @empty { <li class="lx-card text-center text-navy/70">You have no matters yet.</li> }
             </ul>
           }
@@ -182,6 +192,8 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly progressFor = signal<string | null>(null);
+  protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string }[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
@@ -209,6 +221,15 @@ export class PortalPage {
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
+  }
+
+  protected toggleProgress(id: string): void {
+    if (this.progressFor() === id) { this.progressFor.set(null); return; }
+    this.progress.set([]);
+    this.progressFor.set(id);
+    this.api.get<{ kind: string; title: string; body: string | null; at: string }[]>(`/portal/matters/${id}/progress`).subscribe({
+      next: (r) => this.progress.set(r), error: (e) => this.error.set(errorMessage(e)),
+    });
   }
 
   protected download(d: PortalDocument): void {

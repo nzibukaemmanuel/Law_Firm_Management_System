@@ -55,6 +55,7 @@ describe('PortalPage', () => {
 
   it('shows the progress of a matter when the client asks for it', () => {
     const { f, ctl } = setup();
+    openMatters(f, ctl);
     ([...f.nativeElement.querySelectorAll('button')].find((b) => b.textContent?.includes('See progress')) as HTMLButtonElement).click();
     ctl.expectOne('/api/v1/portal/matters/m1/progress').flush(env([{ kind: 'UPDATE', title: 'Court date set', body: 'In January.', at: '2026-12-01T08:00:00Z' }]));
     f.detectChanges();

@@ -209,6 +209,8 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly docRequests = signal<{ id: string; title: string; description: string | null; dueDate: string | null; status: string; overdue: boolean }[]>([]);
+  protected readonly requestId = signal<string | null>(null);
   protected readonly progressFor = signal<string | null>(null);
   protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string }[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);

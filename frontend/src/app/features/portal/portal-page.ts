@@ -12,9 +12,15 @@ import { LxSelect } from '../../core/ui/lx-select';
 interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
 interface ContactMine { current: ContactDetails; pending: { id: string; createdAt: string } | null }
 
-type Tab = 'details' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+type Tab = 'home' | 'details' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
+interface PortalHome {
+  nextAppointment: { topic: string; startsAt: string; durationMinutes: number; location: string | null } | null;
+  unreadMessages: number; unpaidInvoices: number; overdueInvoices: number; balanceDue: number;
+  newDocuments: number; pendingUploads: number; pendingAppointments: number; activeMatters: number;
+}
+
 @Component({
   selector: 'lx-portal',
   imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
@@ -32,13 +38,57 @@ type Tab = 'details' | 'matters' | 'documents' | 'send' | 'appointments' | 'invo
 
       <div class="mt-4" role="tabpanel">
         @switch (tab()) {
+          @case ('home') {
+            @if (home(); as h) {
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="lx-card sm:col-span-2 lg:col-span-3">
+                  <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Your next appointment</h2>
+                  @if (h.nextAppointment; as a) {
+                    <p class="mt-2 text-lg font-semibold text-navy">{{ a.topic }}</p>
+                    <p class="text-sm">{{ a.startsAt | date: 'fullDate' }} at {{ a.startsAt | date: 'shortTime' }}, {{ a.durationMinutes }} minutes@if (a.location) { - {{ a.location }} }</p>
+                  } @else {
+                    <p class="mt-2 text-sm text-navy/70">No appointment is booked.
+                      <button type="button" class="font-medium text-navy underline" (click)="open('appointments')">Ask for one</button></p>
+                  }
+                </div>
+                <button type="button" class="lx-card text-left" (click)="open('messages')">
+                  <span class="text-3xl font-semibold text-navy">{{ h.unreadMessages }}</span>
+                  <span class="block text-sm text-navy/70">{{ h.unreadMessages === 1 ? 'new message' : 'new messages' }} from your law firm</span></button>
+                <button type="button" class="lx-card text-left" (click)="open('invoices')">
+                  <span class="text-3xl font-semibold text-navy">{{ rwf(h.balanceDue) }}</span>
+                  <span class="block text-sm text-navy/70">{{ h.unpaidInvoices }} unpaid {{ h.unpaidInvoices === 1 ? 'invoice' : 'invoices' }}@if (h.overdueInvoices > 0) { <strong class="text-danger"> - {{ h.overdueInvoices }} overdue</strong> }</span></button>
+                <button type="button" class="lx-card text-left" (click)="open('documents')">
+                  <span class="text-3xl font-semibold text-navy">{{ h.newDocuments }}</span>
+                  <span class="block text-sm text-navy/70">{{ h.newDocuments === 1 ? 'document' : 'documents' }} shared with you in the last 2 weeks</span></button>
+                <button type="button" class="lx-card text-left" (click)="open('matters')">
+                  <span class="text-3xl font-semibold text-navy">{{ h.activeMatters }}</span>
+                  <span class="block text-sm text-navy/70">open {{ h.activeMatters === 1 ? 'matter' : 'matters' }}</span></button>
+                <button type="button" class="lx-card text-left" (click)="open('send')">
+                  <span class="text-3xl font-semibold text-navy">{{ h.pendingUploads }}</span>
+                  <span class="block text-sm text-navy/70">{{ h.pendingUploads === 1 ? 'document' : 'documents' }} you sent, waiting for review</span></button>
+                <button type="button" class="lx-card text-left" (click)="open('appointments')">
+                  <span class="text-3xl font-semibold text-navy">{{ h.pendingAppointments }}</span>
+                  <span class="block text-sm text-navy/70">appointment {{ h.pendingAppointments === 1 ? 'request' : 'requests' }} waiting for the firm</span></button>
+              </div>
+            } @else { <p class="lx-card text-center text-navy/70" role="status">Loading...</p> }
+          }
           @case ('matters') {
             <ul class="space-y-3">
               @for (m of matters(); track m.id) {
                 <li class="lx-card"><p class="font-medium text-navy">{{ m.title }}</p>
                   <p class="text-sm text-navy/70">{{ m.reference }} - {{ m.category }} - opened {{ m.openedOn | date: 'mediumDate' }}</p>
                   <p class="mt-2 text-sm"><span class="lx-badge-neutral">{{ pretty(m.status) }}</span>
-                    @if (m.leadLawyer) { <span class="ml-2 text-navy/70">Your lawyer: {{ m.leadLawyer }}</span> }</p></li>
+                    @if (m.leadLawyer) { <span class="ml-2 text-navy/70">Your lawyer: {{ m.leadLawyer }}</span> }</p>
+                  <button type="button" class="mt-2 text-sm font-medium text-navy underline" [attr.aria-expanded]="progressFor() === m.id" (click)="toggleProgress(m.id)">
+                    {{ progressFor() === m.id ? 'Hide progress' : 'See progress' }}</button>
+                  @if (progressFor() === m.id) {
+                    <ol class="mt-2 space-y-2 border-l-2 border-gold pl-3 text-sm" aria-label="Progress of this matter">
+                      @for (p of progress(); track $index) {
+                        <li><p class="font-medium">{{ p.title }}</p>@if (p.body) { <p class="whitespace-pre-line text-navy/80">{{ p.body }}</p> }
+                          <p class="text-xs text-navy/70">{{ p.at | date: 'mediumDate' }}</p></li>
+                      } @empty { <li class="text-navy/70">Nothing to show yet.</li> }
+                    </ol>
+                  }</li>
               } @empty { <li class="lx-card text-center text-navy/70">You have no matters yet.</li> }
             </ul>
           }
@@ -152,8 +202,9 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages'], ['details', 'My details']];
-  protected readonly tab = signal<Tab>('matters');
+  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages'], ['details', 'My details']];
+  protected readonly tab = signal<Tab>('home');
+  protected readonly home = signal<PortalHome | null>(null);
   protected readonly me = signal<PortalMe | null>(null);
   protected readonly matters = signal<PortalMatter[]>([]);
   protected readonly documents = signal<PortalDocument[]>([]);
@@ -161,6 +212,8 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly progressFor = signal<string | null>(null);
+  protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string }[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);
   protected readonly contact = signal<ContactMine | null>(null);
   protected readonly contactForm = this.fb.group({ phone: [''], email: [''], address: [''], city: [''] });
@@ -176,12 +229,13 @@ export class PortalPage {
 
   constructor() {
     this.api.get<PortalMe>('/portal/me').subscribe({ next: (m) => this.me.set(m), error: (e) => this.error.set(errorMessage(e)) });
-    this.open('matters');
+    this.open('home');
   }
 
   protected open(t: Tab): void {
     this.tab.set(t);
     const fail = (e: unknown) => this.error.set(errorMessage(e));
+    if (t === 'home') this.api.get<PortalHome>('/portal/home').subscribe({ next: (r) => this.home.set(r), error: fail });
     if (t === 'matters') this.api.get<PortalMatter[]>('/portal/matters').subscribe({ next: (r) => this.matters.set(r), error: fail });
     if (t === 'documents') this.api.get<PortalDocument[]>('/portal/documents').subscribe({ next: (r) => this.documents.set(r), error: fail });
     if (t === 'send' || t === 'appointments') this.api.get<PortalMatter[]>('/portal/matters').subscribe({ next: (r) => this.matters.set(r), error: fail });
@@ -192,6 +246,15 @@ export class PortalPage {
       next: (r) => { this.contact.set(r); this.contactForm.reset({ phone: r.current.phone ?? '', email: r.current.email ?? '', address: r.current.address ?? '', city: r.current.city ?? '' }); }, error: fail,
     });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
+  }
+
+  protected toggleProgress(id: string): void {
+    if (this.progressFor() === id) { this.progressFor.set(null); return; }
+    this.progress.set([]);
+    this.progressFor.set(id);
+    this.api.get<{ kind: string; title: string; body: string | null; at: string }[]>(`/portal/matters/${id}/progress`).subscribe({
+      next: (r) => this.progress.set(r), error: (e) => this.error.set(errorMessage(e)),
+    });
   }
 
   protected download(d: PortalDocument): void {

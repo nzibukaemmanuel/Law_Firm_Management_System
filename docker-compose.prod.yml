@@ -28,6 +28,13 @@ services:
     restart: unless-stopped
     volumes: [clamav-db:/var/lib/clamav]
     networks: [internal]
+  # Turns Word, Excel and PowerPoint files into a PDF for the in-app preview. It is on a private network with no
+  # internet access and only the backend can reach it. The web page tools of the image are switched off.
+  converter:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+    command: ["gotenberg", "--chromium-disable-routes=true", "--api-timeout=60s"]
+    networks: [converter-net]
   backend:
     build: ./backend
     restart: unless-stopped
@@ -37,6 +44,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       ANTIVIRUS_HOST: clamav
+      PREVIEW_CONVERTER_URL: ${PREVIEW_CONVERTER_URL-http://converter:3000}
       STORAGE_TYPE: ${STORAGE_TYPE:-local}
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-us-east-1}
@@ -69,7 +77,7 @@ services:
       SMS_API_KEY: ${SMS_API_KEY:-}
       SMS_SENDER_ID: ${SMS_SENDER_ID:-}
     volumes: [documents:/app/data/documents]
-    networks: [internal]
+    networks: [internal, converter-net]
   web:
     build: ./frontend
     restart: unless-stopped
@@ -82,3 +90,5 @@ volumes:
   clamav-db:
 networks:
   internal:
+  converter-net:
+    internal: true

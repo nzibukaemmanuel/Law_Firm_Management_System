@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { I18n } from '../../core/i18n/i18n';
 import { Shell } from './shell';
 
 const user = { id: 'u1', email: 'a@x', fullName: 'Ada Lovelace', roles: ['LAWYER'], permissions: ['DASHBOARD_VIEW', 'CLIENT_READ', 'MATTER_READ'] };
@@ -63,6 +64,18 @@ describe('Shell', () => {
     const items = Array.from(el.querySelectorAll('[role=menuitem]')).map((i) => i.textContent!.trim());
     expect(items).toEqual(expect.arrayContaining(['Account & security', 'My access', 'Sign out']));
     expect(items).not.toContain('Users'); // needs USER_READ
+  });
+
+  it('lets staff pick their language from the settings menu', () => {
+    const f = setup();
+    const el = f.nativeElement as HTMLElement;
+    (el.querySelector('header button[aria-label="Settings"]') as HTMLButtonElement).click();
+    f.detectChanges();
+    const item = Array.from(el.querySelectorAll('[role=menuitem]')).find((i) => i.textContent!.includes('Français')) as HTMLElement;
+    item.click();
+    f.detectChanges();
+    expect(TestBed.inject(I18n).lang()).toBe('fr');
+    TestBed.inject(I18n).set('en');
   });
 
   it('offers a skip link and a focusable main landmark', () => {

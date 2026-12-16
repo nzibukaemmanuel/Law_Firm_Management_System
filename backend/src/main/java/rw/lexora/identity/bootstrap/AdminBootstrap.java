@@ -18,7 +18,8 @@ import rw.lexora.identity.persistence.RoleRepository;
 import rw.lexora.identity.persistence.UserRepository;
 
 /**
- * Creates the first Administrator when the system has no users and BOOTSTRAP_ADMIN_* are provided.
+ * Makes sure the Administrator named by BOOTSTRAP_ADMIN_* exists and can sign in, on every start: created if missing,
+ * re-activated, unlocked and given the role if damaged. The password is only reset when BOOTSTRAP_ADMIN_SYNC_PASSWORD=true.
  * No default credentials exist in the code or the database.
  */
 @Component
@@ -32,11 +33,17 @@ public class AdminBootstrap implements ApplicationRunner {
     private final String email;
     private final String password;
     private final String name;
+    private final boolean syncPassword;
+    private final String dbUrl;
 
     public AdminBootstrap(UserRepository users, RoleRepository roles, PasswordEncoder encoder, AuditService audit,
                           @Value("${lexora.bootstrap.admin-email:}") String email,
                           @Value("${lexora.bootstrap.admin-password:}") String password,
-                          @Value("${lexora.bootstrap.admin-name:System Administrator}") String name) {
+                          @Value("${lexora.bootstrap.admin-name:System Administrator}") String name,
+                          @Value("${lexora.bootstrap.sync-password:false}") boolean syncPassword,
+                          @Value("${spring.datasource.url:}") String dbUrl) {
+        this.syncPassword = syncPassword;
+        this.dbUrl = dbUrl;
         this.users = users;
         this.roles = roles;
         this.encoder = encoder;
@@ -49,20 +56,51 @@ public class AdminBootstrap implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (users.count() > 0) return;
+        log.info("Accounts are read from the database {} ({} users)", dbUrl, users.count());
         if (email.isBlank() || password.isBlank()) {
-            log.warn("No users exist and BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD are not set: nobody can sign in yet");
+            if (users.count() == 0) {
+                log.warn("No users exist and BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD are not set: nobody can sign in yet");
+            }
             return;
         }
-        PasswordPolicy.validate(password);
-        User u = new User();
-        u.setEmail(email.trim().toLowerCase());
-        u.setFullName(name);
-        u.setStatus(UserStatus.ACTIVE);
-        u.setPasswordHash(encoder.encode(password));
-        u.setRoles(Set.of(roles.findByCode("ADMINISTRATOR").orElseThrow()));
-        users.save(u);
-        audit.write(u.getId(), u.getEmail(), "BOOTSTRAP_ADMIN_CREATED", "USER", u.getId().toString(), "SUCCESS", Map.of());
-        log.info("Bootstrap administrator created: {}", u.getEmail());
+        String address = email.trim().toLowerCase();
+        var existing = users.findByEmailIgnoreCase(address);
+        if (existing.isEmpty()) {
+            PasswordPolicy.validate(password);
+            User u = new User();
+            u.setEmail(address);
+            u.setFullName(name);
+            u.setStatus(UserStatus.ACTIVE);
+            u.setPasswordHash(encoder.encode(password));
+            u.setRoles(Set.of(roles.findByCode("ADMINISTRATOR").orElseThrow()));
+            users.save(u);
+            audit.write(u.getId(), u.getEmail(), "BOOTSTRAP_ADMIN_CREATED", "USER", u.getId().toString(), "SUCCESS", Map.of());
+            log.info("Bootstrap administrator created: {}", u.getEmail());
+            return;
+        }
+        // The configured account exists: make sure it can actually sign in. A person's chosen password is
+        // kept unless BOOTSTRAP_ADMIN_SYNC_PASSWORD=true (development convenience).
+        User u = existing.get();
+        boolean changed = false;
+        if (u.getStatus() != UserStatus.ACTIVE) { u.setStatus(UserStatus.ACTIVE); changed = true; }
+        if (u.getFailedLoginAttempts() != 0 || u.getLockedUntil() != null) {
+            u.setFailedLoginAttempts(0);
+            u.setLockedUntil(null);
+            changed = true;
+        }
+        if (u.getRoles() == null || u.getRoles().isEmpty()) {
+            u.setRoles(Set.of(roles.findByCode("ADMINISTRATOR").orElseThrow()));
+            changed = true;
+        }
+        if (syncPassword && !encoder.matches(password, u.getPasswordHash())) {
+            PasswordPolicy.validate(password);
+            u.setPasswordHash(encoder.encode(password));
+            changed = true;
+        }
+        if (changed) {
+            users.save(u);
+            audit.write(u.getId(), u.getEmail(), "BOOTSTRAP_ADMIN_REPAIRED", "USER", u.getId().toString(), "SUCCESS", Map.of());
+            log.info("Bootstrap administrator repaired so it can sign in: {}", u.getEmail());
+        }
     }
 }

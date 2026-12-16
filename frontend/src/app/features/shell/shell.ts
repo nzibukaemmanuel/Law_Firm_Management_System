@@ -4,7 +4,7 @@ import { filter } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { Icon, IconName } from '../../core/ui/icon';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
-import { I18n, TPipe } from '../../core/i18n/i18n';
+import { I18n, LANGS, Lang, TPipe } from '../../core/i18n/i18n';
 import { NotificationBell } from '../notifications/notification-bell';
 
 interface NavItem { label: string; path: string; any: string[]; icon: IconName; exact?: boolean; group: string; }
@@ -175,6 +175,8 @@ export class Shell {
     ];
     const admin = ADMIN_SETTINGS.filter((a) => this.auth.hasAny(a.perms)).map((a) => ({ ...a.action, label: t(a.action.label) }));
     admin.forEach((a, i) => list.push(i === 0 ? { ...a, separator: true } : a));
+    // language: names stay in their own language so anyone can find theirs
+    LANGS.forEach((l, i) => list.push({ id: 'lang-' + l.code, label: l.label + (this.i18n.lang() === l.code ? ' ✓' : ''), icon: 'settings', separator: i === 0 }));
     list.push({ id: 'rail', label: t(this.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'), icon: this.collapsed() ? 'expand' : 'collapse', separator: true });
     list.push({ id: 'signout', label: t('Sign out'), icon: 'logout', separator: true, danger: true });
     return list;
@@ -183,6 +185,7 @@ export class Shell {
   protected readonly profile = computed(() => { const u = this.user(); return u ? { name: u.fullName, detail: u.email } : null; });
 
   protected onSetting(id: string): void {
+    if (id.startsWith('lang-')) this.i18n.set(id.slice(5) as Lang);
     if (id === 'rail') this.toggleRail();
     if (id === 'signout') this.signOut();
   }

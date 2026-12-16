@@ -23,7 +23,7 @@ class SystemMonitorIntegrationTest extends ApiTestBase {
     /** A status service whose answers the test controls. */
     static class Fake extends SystemStatusService {
         final List<Check> now = new ArrayList<>();
-        Fake() { super(null, null, null, null, null, "local", "target"); }
+        Fake() { super(null, null, null, null, null, null, "local", "target"); }
         @Override public List<Check> checks() { return now; }
     }
 

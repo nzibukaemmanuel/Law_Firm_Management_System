@@ -14,4 +14,7 @@ public interface DocumentStorage {
     InputStream open(String key) throws IOException;
 
     void delete(String key) throws IOException;
+
+    /** A real read-and-write check for the System status page: null when it works, otherwise the reason it does not. */
+    default String check() { return null; }
 }

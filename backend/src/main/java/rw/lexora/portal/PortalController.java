@@ -53,6 +53,27 @@ public class PortalController {
         return ApiResponse.ok(list);
     }
 
+    @PostMapping(value = "/messages/{messageId}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<Attachment> attach(@PathVariable UUID messageId, @RequestPart("file") org.springframework.web.multipart.MultipartFile file) {
+        return ApiResponse.ok(service.attach(messageId, file));
+    }
+
+    @GetMapping("/messages/attachments/{id}")
+    public ResponseEntity<InputStreamResource> attachment(@PathVariable UUID id) {
+        return file(service.attachment(id));
+    }
+
+    static ResponseEntity<InputStreamResource> file(rw.lexora.documents.DocumentService.FileContent c) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(c.filename(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .contentLength(c.size())
+                .body(new InputStreamResource(c.stream()));
+    }
+
     @PostMapping("/messages")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Message> send(@Valid @RequestBody MessageRequest req) { return ApiResponse.ok(service.send(req)); }

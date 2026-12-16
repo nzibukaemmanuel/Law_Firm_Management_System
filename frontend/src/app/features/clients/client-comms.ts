@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiService, errorMessage } from '../../core/api.service';
+import { forkJoin } from 'rxjs';
+import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
-import { CHANNELS, CommunicationItem, MessageItem, PortalUserItem, pretty } from '../../core/legal-models';
+import { CHANNELS, CommunicationItem, MessageAttachment, MessageItem, PortalUserItem, pretty } from '../../core/legal-models';
 import { Modal } from '../../core/ui/modal';
 import { LxSelect } from '../../core/ui/lx-select';
 
@@ -71,6 +72,9 @@ import { LxSelect } from '../../core/ui/lx-select';
                 @if (canDeleteMessage() && deleting()?.id !== m.id) { <button class="text-xs text-danger hover:underline" type="button" (click)="startDelete(m)">Delete</button> }
               </div>
               <p class="mt-1 whitespace-pre-line">{{ m.body }}</p>
+              @for (f of m.attachments ?? []; track f.id) {
+                <button type="button" class="mt-1 block text-left text-xs text-slate underline" (click)="downloadAttachment(f)">{{ f.filename }} ({{ (f.sizeBytes / 1024).toFixed(0) }} KB)</button>
+              }
               @if (deleting()?.id === m.id) {
                 <div class="mt-2 rounded-lg border border-danger/30 bg-white p-3">
                   <p class="text-xs text-navy/70">This message is deleted for good. The audit trail keeps who deleted it, when and why, but not the text.</p>
@@ -88,6 +92,8 @@ import { LxSelect } from '../../core/ui/lx-select';
             <label class="sr-only" for="ms-b">Message</label><input id="ms-b" class="lx-input flex-1" formControlName="body" placeholder="Write a message to the client" />
             <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send</button>
           </form>
+          <div class="mt-2"><label class="lx-label" for="ms-f">Attach files (optional, up to 5)</label>
+            <input id="ms-f" type="file" multiple class="lx-input" (change)="pickAttachments($event)" /></div>
           <p class="mt-1 text-xs text-navy/70">Messages are visible to the client in their portal. Do not send anything you would not put in a letter.</p>
         }
         <div class="mt-4 flex justify-end"><button class="lx-btn-ghost" type="button" (click)="closeChat()">Close</button></div>
@@ -221,11 +227,27 @@ export class ClientComms {
       error: (e) => this.fail(e),
     });
   }
+  private attachFiles: File[] = [];
+  protected pickAttachments(e: Event): void { this.attachFiles = Array.from((e.target as HTMLInputElement).files ?? []).slice(0, 5); }
+
+  protected downloadAttachment(f: MessageAttachment): void {
+    this.api.blob(`${this.base()}/messages/attachments/${f.id}`).subscribe({ next: (r) => saveBlob(r.body as Blob, f.filename), error: (e) => this.fail(e) });
+  }
+
   protected send(): void {
     if (this.msgForm.invalid) return;
     this.busy.set(true);
-    this.api.post(`${this.base()}/messages`, this.msgForm.getRawValue()).subscribe({
-      next: () => { this.busy.set(false); this.error.set(null); this.msgForm.reset(); this.load(); }, error: (e) => this.fail(e),
+    const files = this.attachFiles;
+    const done = () => { this.busy.set(false); this.error.set(null); this.attachFiles = []; this.msgForm.reset(); this.load(); };
+    this.api.post<{ id: string }>(`${this.base()}/messages`, this.msgForm.getRawValue()).subscribe({
+      next: (m) => {
+        if (!files.length) { done(); return; }
+        forkJoin(files.map((f) => { const form = new FormData(); form.append('file', f); return this.api.upload(`${this.base()}/messages/${m.id}/attachments`, form); })).subscribe({
+          next: done,
+          error: (e) => { this.fail(e); this.error.set('The message was sent, but a file could not be attached: ' + errorMessage(e)); this.load(); },
+        });
+      },
+      error: (e) => this.fail(e),
     });
   }
   protected log(): void {

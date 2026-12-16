@@ -71,6 +71,20 @@ public class ClientCommsController {
         return ApiResponse.ok(service.send(clientId, req));
     }
 
+    @PostMapping(value = "/messages/{messageId}/attachments", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('COMMUNICATION_SEND')")
+    public ApiResponse<Attachment> attach(@PathVariable UUID clientId, @PathVariable UUID messageId,
+                                          @RequestPart("file") org.springframework.web.multipart.MultipartFile file) {
+        return ApiResponse.ok(service.attach(clientId, messageId, file));
+    }
+
+    @GetMapping("/messages/attachments/{id}")
+    @PreAuthorize("hasAuthority('CLIENT_READ')")
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> attachment(@PathVariable UUID clientId, @PathVariable UUID id) {
+        return PortalController.file(service.attachment(clientId, id));
+    }
+
     @PostMapping("/messages/{messageId}/delete")
     @PreAuthorize("hasAuthority('MESSAGE_DELETE')")
     public ApiResponse<Void> deleteMessage(@PathVariable UUID clientId, @PathVariable UUID messageId,

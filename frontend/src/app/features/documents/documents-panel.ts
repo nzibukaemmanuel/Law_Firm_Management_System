@@ -69,7 +69,7 @@ const MAX = 25 * 1024 * 1024;
     }
 
     @if (previewing(); as p) {
-      <lx-document-preview [docId]="p.id" [version]="p.version" [filename]="p.filename" [contentType]="p.contentType" (closed)="previewing.set(null)" />
+      <lx-document-preview [docId]="p.id" [version]="p.version" [filename]="p.filename" [contentType]="p.contentType" [officeConversion]="officeConversion()" (closed)="previewing.set(null)" />
     }
 
     @if (detail(); as d) {
@@ -119,18 +119,19 @@ export class DocumentsPanel {
   protected readonly pretty = pretty;
   protected readonly size = fileSize;
   protected readonly paging = new ClientPaging(() => this.docs());
+  protected readonly officeConversion = signal(false);
   protected readonly previewing = signal<{ id: string; version: number; filename: string; contentType: string } | null>(null);
 
   protected docActionsFor(d: DocSummary): RowAction[] {
     const list: RowAction[] = [];
-    if (previewable(d.contentType)) list.push({ id: 'preview', label: 'Preview', icon: 'eye' });
+    if (previewable(d.contentType, this.officeConversion())) list.push({ id: 'preview', label: 'Preview', icon: 'eye' });
     list.push({ id: 'open', label: 'Open details', icon: 'folder' }, { id: 'download', label: 'Download', icon: 'download' });
     return list;
   }
 
   protected versionActions(contentType: string): RowAction[] {
     const list: RowAction[] = [];
-    if (previewable(contentType)) list.push({ id: 'view', label: 'Preview', icon: 'eye' });
+    if (previewable(contentType, this.officeConversion())) list.push({ id: 'view', label: 'Preview', icon: 'eye' });
     list.push({ id: 'download', label: 'Download', icon: 'download' });
     return list;
   }
@@ -166,6 +167,7 @@ export class DocumentsPanel {
 
   ngOnInit(): void {
     this.load();
+    this.api.get<{ officeConversion: boolean }>('/documents/preview-options').subscribe({ next: (o) => this.officeConversion.set(o.officeConversion), error: () => undefined });
     this.api.get<Category[]>('/document-categories').subscribe({ next: (c) => this.categories.set(c), error: () => undefined });
   }
 

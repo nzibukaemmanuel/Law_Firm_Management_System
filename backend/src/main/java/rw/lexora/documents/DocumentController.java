@@ -22,10 +22,21 @@ public class DocumentController {
     private static final Set<String> INLINE_TYPES = Set.of("application/pdf", "image/png", "image/jpeg",
             "text/plain", "text/csv"); // text is shown by the app as plain text, never as HTML
     private final DocumentService service;
+    private final OfficePreviewConverter converter;
 
-    public DocumentController(DocumentService service) {
+    public DocumentController(DocumentService service, OfficePreviewConverter converter) {
         this.service = service;
+        this.converter = converter;
     }
+
+    /** Tells the screen whether Word, Excel and PowerPoint files can be previewed (a converter service is set up). */
+    @GetMapping("/documents/preview-options")
+    @PreAuthorize("hasAuthority('DOCUMENT_READ')")
+    public ApiResponse<PreviewOptions> previewOptions() {
+        return ApiResponse.ok(new PreviewOptions(converter.enabled()));
+    }
+
+    public record PreviewOptions(boolean officeConversion) {}
 
     @GetMapping("/documents")
     @PreAuthorize("hasAuthority('DOCUMENT_READ')")
@@ -107,6 +118,9 @@ public class DocumentController {
     public ResponseEntity<InputStreamResource> preview(@PathVariable UUID id,
                                                        @RequestParam(required = false) Integer version) {
         var content = service.open(id, version, true);
+        if (OfficePreviewConverter.isOffice(content.contentType())) {
+            return respond(convert(content), true);
+        }
         if (!INLINE_TYPES.contains(content.contentType())) {
             try { content.stream().close(); } catch (java.io.IOException ignored) { /* nothing to release */ }
             throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "PREVIEW_NOT_SUPPORTED",
@@ -132,6 +146,26 @@ public class DocumentController {
     @PreAuthorize("hasAuthority('SETTINGS_MANAGE')")
     public ApiResponse<PolicyDto> addPolicy(@Valid @RequestBody PolicyRequest req) {
         return ApiResponse.ok(service.addPolicy(req));
+    }
+
+    /** Word, Excel and PowerPoint: made into a PDF by the converter service; nothing is stored. */
+    private DocumentService.FileContent convert(DocumentService.FileContent content) {
+        try (var in = content.stream()) {
+            if (!converter.enabled()) {
+                throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "PREVIEW_NOT_SUPPORTED",
+                        "This file type cannot be previewed; download it instead");
+            }
+            if (content.size() > converter.maxBytes()) {
+                throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "PREVIEW_TOO_LARGE",
+                        "This file is too large to preview; download it instead");
+            }
+            byte[] pdf = converter.toPdf(content.contentType(), in.readAllBytes());
+            String name = content.filename().replaceAll("\\.[^.]{1,5}$", "") + ".pdf";
+            return new DocumentService.FileContent(name, "application/pdf", pdf.length, new java.io.ByteArrayInputStream(pdf));
+        } catch (java.io.IOException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "PREVIEW_FAILED",
+                    "The preview could not be made right now; download the file instead");
+        }
     }
 
     private static ResponseEntity<InputStreamResource> respond(DocumentService.FileContent c, boolean inline) {

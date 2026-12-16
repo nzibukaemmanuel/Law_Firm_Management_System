@@ -54,6 +54,10 @@ lexora:
     username: ${SMS_USERNAME:}
     api-key: ${SMS_API_KEY:}
     sender-id: ${SMS_SENDER_ID:}
+  preview:
+    converter-url: ${PREVIEW_CONVERTER_URL:}   # a Gotenberg service; empty = Word/Excel/PowerPoint cannot be previewed
+    timeout-seconds: 60
+    max-megabytes: 20
   antivirus:
     host: ${ANTIVIRUS_HOST:}
     port: ${ANTIVIRUS_PORT:3310}

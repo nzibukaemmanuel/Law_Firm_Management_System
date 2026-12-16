@@ -1,28 +1,30 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, errorMessage } from '../../core/api.service';
+import { I18n, TPipe } from '../../core/i18n/i18n';
 
 interface Pending { matterId: string; reference: string; title: string }
 
 /** After a matter closes: "How did we do?" A rating from 1 to 5 and an optional comment. Can be skipped. */
 @Component({
   selector: 'lx-portal-survey',
+  imports: [TPipe],
   template: `
     @if (current(); as p) {
       <section class="lx-card mt-4 border-l-4 border-gold" aria-labelledby="sv-h">
-        <h2 id="sv-h" class="text-lg font-semibold">How did we do?</h2>
-        <p class="text-sm text-navy/70">Your matter "{{ p.title }}" ({{ p.reference }}) is closed. Two quick questions help us serve you better.</p>
+        <h2 id="sv-h" class="text-lg font-semibold">{{ 'How did we do?' | t }}</h2>
+        <p class="text-sm text-navy/70">{{ 'Your matter "{title}" ({ref}) is closed. Two quick questions help us serve you better.' | t: { title: p.title, ref: p.reference } }}</p>
         @if (error()) { <p class="mt-2 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
-        <fieldset class="mt-3"><legend class="lx-label">How satisfied are you? (1 = not at all, 5 = very)</legend>
+        <fieldset class="mt-3"><legend class="lx-label">{{ 'How satisfied are you? (1 = not at all, 5 = very)' | t }}</legend>
           <div class="flex gap-2" role="radiogroup">
             @for (n of scale; track n) {
               <button type="button" role="radio" [attr.aria-checked]="rating() === n" [class]="rating() === n ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="rating.set(n)">{{ n }}</button>
             }
           </div></fieldset>
-        <label class="lx-label mt-3" for="sv-c">Anything we could do better? (optional)</label>
+        <label class="lx-label mt-3" for="sv-c">{{ 'Anything we could do better? (optional)' | t }}</label>
         <textarea id="sv-c" #comment rows="2" maxlength="1000" class="lx-input"></textarea>
         <div class="mt-3 flex gap-2">
-          <button type="button" class="lx-btn-ghost" [disabled]="busy()" (click)="skip(p)">Not now</button>
-          <button type="button" class="lx-btn-primary" [disabled]="busy()" (click)="send(p, comment.value)">Send</button>
+          <button type="button" class="lx-btn-ghost" [disabled]="busy()" (click)="skip(p)">{{ 'Not now' | t }}</button>
+          <button type="button" class="lx-btn-primary" [disabled]="busy()" (click)="send(p, comment.value)">{{ 'Send' | t }}</button>
         </div>
       </section>
     }

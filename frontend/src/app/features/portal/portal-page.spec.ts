@@ -25,6 +25,23 @@ describe('PortalPage', () => {
     expect(text).toContain('Jane Doe');
   });
 
+  it('downloads an invoice and a statement as PDFs', () => {
+    const saved: string[] = [];
+    URL.createObjectURL = () => 'blob:x'; URL.revokeObjectURL = () => undefined;
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { saved.push(this.download); };
+    const { f, ctl } = setup();
+    ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes('Invoices')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/invoices').flush(env([{ id: 'i1', invoiceNumber: 'LEX-2026-0001', matterReference: 'MT-1', status: 'ISSUED', total: 1000, paidAmount: 0, balance: 1000, issuedOn: '2026-12-01', dueDate: null, lines: [] }]));
+    f.detectChanges();
+    (f.nativeElement.querySelector('button[aria-label^="Download PDF"]') as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/invoices/i1/pdf').flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    ([...f.nativeElement.querySelectorAll('button')].find((b) => b.textContent?.includes('Download statement')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/statement.pdf').flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    HTMLAnchorElement.prototype.click = click;
+    expect(saved).toEqual(['invoice-LEX-2026-0001.pdf', 'account-statement.pdf']);
+  });
+
   it('loads messages when the tab opens and posts a reply', () => {
     const { f, ctl } = setup();
     const tab = [...f.nativeElement.querySelectorAll('[role=tab]')].find((b: HTMLElement) => b.textContent?.includes('Messages')) as HTMLButtonElement;

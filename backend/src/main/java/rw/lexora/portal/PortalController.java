@@ -17,9 +17,33 @@ import rw.lexora.portal.PortalDtos.*;
 @PreAuthorize("hasAuthority('PORTAL_ACCESS')")
 public class PortalController {
     private final PortalService service;
+    private final rw.lexora.billing.InvoiceService invoices;
+    private final rw.lexora.billing.StatementService statements;
 
-    public PortalController(PortalService service) {
+    public PortalController(PortalService service, rw.lexora.billing.InvoiceService invoices,
+                            rw.lexora.billing.StatementService statements) {
         this.service = service;
+        this.invoices = invoices;
+        this.statements = statements;
+    }
+
+    @GetMapping("/invoices/{id}/pdf")
+    public ResponseEntity<byte[]> invoicePdf(@PathVariable UUID id) {
+        return pdf(invoices.pdfForClient(id, service.currentClientId()), "invoice.pdf");
+    }
+
+    /** Invoices issued in a period (default: the last 12 months) with what was paid and what is still owed. */
+    @GetMapping("/statement.pdf")
+    public ResponseEntity<byte[]> statement(@RequestParam(required = false) java.time.LocalDate from,
+                                            @RequestParam(required = false) java.time.LocalDate to) {
+        return pdf(statements.forClient(service.currentClientId(), from, to), "account-statement.pdf");
+    }
+
+    private static ResponseEntity<byte[]> pdf(byte[] bytes, String filename) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store").header("X-Content-Type-Options", "nosniff")
+                .contentLength(bytes.length).body(bytes);
     }
 
     @GetMapping("/me")

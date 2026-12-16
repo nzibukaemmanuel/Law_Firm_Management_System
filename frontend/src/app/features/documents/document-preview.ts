@@ -21,16 +21,16 @@ const MAX_TEXT = 200_000;
   selector: 'lx-document-preview',
   imports: [Modal],
   template: `
-    <lx-modal [heading]="filename()" [wide]="true" (closed)="closed.emit()">
+    <lx-modal [heading]="filename()" [full]="true" (closed)="closed.emit()">
       @if (error()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
       @else if (loading()) { <p class="py-10 text-center text-sm text-navy/70" role="status">Loading preview...</p> }
-      @else if (kind() === 'pdf') { <iframe class="h-[70vh] w-full rounded-lg border border-navy/10" [src]="url()" [title]="'Preview of ' + filename()"></iframe> }
-      @else if (kind() === 'image') { <img class="mx-auto max-h-[70vh] max-w-full rounded-lg" [src]="url()" [alt]="'Preview of ' + filename()" /> }
+      @else if (kind() === 'pdf') { <iframe class="min-h-0 w-full flex-1 rounded-lg border border-navy/10" [src]="url()" [title]="'Preview of ' + filename()"></iframe> }
+      @else if (kind() === 'image') { <img class="mx-auto min-h-0 max-w-full flex-1 rounded-lg object-contain" [src]="url()" [alt]="'Preview of ' + filename()" /> }
       @else if (kind() === 'text') {
-        <pre class="max-h-[70vh] overflow-auto whitespace-pre-wrap rounded-lg bg-soft p-3 text-xs" tabindex="0" [attr.aria-label]="'Contents of ' + filename()">{{ text() }}</pre>
+        <pre class="min-h-0 flex-1 overflow-auto whitespace-pre-wrap rounded-lg bg-soft p-3 text-xs" tabindex="0" [attr.aria-label]="'Contents of ' + filename()">{{ text() }}</pre>
         @if (truncated()) { <p class="mt-2 text-xs text-navy/70">Only the start of the file is shown. Download it to read the rest.</p> }
       }
-      <div class="mt-4 flex justify-end gap-2">
+      <div class="mt-3 flex shrink-0 justify-end gap-2">
         <button class="lx-btn-ghost" type="button" [disabled]="!blob()" (click)="download()">Download</button>
         <button class="lx-btn-primary" type="button" (click)="closed.emit()">Close</button>
       </div>
@@ -76,7 +76,9 @@ export class DocumentPreview {
         } else {
           this.objectUrl = URL.createObjectURL(b);
           const asPdf = type === 'application/pdf' || OFFICE_TYPES.includes(type);
-          this.url.set(asPdf ? this.sanitizer.bypassSecurityTrustResourceUrl(this.objectUrl) : this.objectUrl);
+          // The fragment fits the page to the width and hides the viewer's own toolbar (which has a download button);
+          // the file is only shown, never saved. Saving is the Download button, which is a separate, deliberate click.
+          this.url.set(asPdf ? this.sanitizer.bypassSecurityTrustResourceUrl(this.objectUrl + '#toolbar=0&navpanes=0&view=FitH') : this.objectUrl);
           this.kind.set(asPdf ? 'pdf' : 'image');
         }
         this.loading.set(false);

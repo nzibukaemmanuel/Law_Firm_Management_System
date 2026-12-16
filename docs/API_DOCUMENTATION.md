@@ -261,7 +261,7 @@ Requires `PORTAL_MANAGE`. Requests tied to a matter are visible only to staff wh
 |---|---|---|
 | GET | /document-quarantine | Quarantined versions: versionId, documentId, title, versionNo, filename, signature, quarantinedAt |
 | POST | /document-quarantine/rescan | Scan the next batch now -> `{scanned,quarantined,failed}` |
-| GET | /admin/status | SETTINGS_MANAGE | `{overall, checks[{key, name, state, detail}]}`. State is OK, WARN, DOWN or OFF (not in use). Checks: database, virus scanner, document disk space, email, quarantined files. No client data |
+| GET | /admin/status | SETTINGS_MANAGE | `{overall, checks[{key, name, state, detail}]}`. State is OK, WARN, DOWN or OFF (not in use). Checks: database, virus scanner, document disk space, email, Office preview converter (OFF when not set up, WARN when it does not answer), quarantined files. No client data |
 | GET | /admin/email | SETTINGS_MANAGE | How email is set up: `{mode: SMTP|DEV_LOG|OFF, detail}`. Names the server and sender, never the password |
 | POST | /admin/email/test | SETTINGS_MANAGE | `{to}`. Sends one test message now -> `{delivered, detail}`; on failure `detail` is the mail server's reason with a hint (for example a Gmail App Password is needed). Audited as `EMAIL_TEST_SENT` without the address |
 | POST | /document-quarantine/{versionId}/release | Body `{reason}` (required) |

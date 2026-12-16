@@ -8,9 +8,10 @@ import { LawyerOption, MatterDetail, Party, pretty, STATUS_BADGE, TimelineEntry 
 import { Modal } from '../../core/ui/modal';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { DocumentsPanel } from '../documents/documents-panel';
+import { ClientUpdatesPanel } from './client-updates-panel';
 import { LxSelect } from '../../core/ui/lx-select';
 
-type Tab = 'overview' | 'parties' | 'lawyers' | 'timeline' | 'documents' | 'activity';
+type Tab = 'overview' | 'parties' | 'lawyers' | 'timeline' | 'client' | 'documents' | 'activity';
 const NEXT: Record<string, string[]> = {
   NEW: ['UNDER_REVIEW', 'ACTIVE', 'CLOSED'], UNDER_REVIEW: ['ACTIVE', 'ON_HOLD', 'CLOSED'], ACTIVE: ['PENDING', 'ON_HOLD', 'CLOSED'],
   PENDING: ['ACTIVE', 'ON_HOLD', 'CLOSED'], ON_HOLD: ['ACTIVE', 'PENDING', 'CLOSED'], CLOSED: ['ACTIVE', 'ARCHIVED'], ARCHIVED: [],
@@ -18,7 +19,7 @@ const NEXT: Record<string, string[]> = {
 
 @Component({
   selector: 'lx-matter-detail',
-  imports: [LxSelect, RowMenu, RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel],
+  imports: [LxSelect, RowMenu, RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel, ClientUpdatesPanel],
   template: `
     <section class="mx-auto max-w-5xl">
       <a routerLink="/matters" class="text-sm text-navy/70 hover:text-navy">&larr; All matters</a>
@@ -117,6 +118,7 @@ const NEXT: Record<string, string[]> = {
                 @if (!d.access.canViewPrivileged) { <p class="mt-3 text-xs text-navy/70">Privileged entries are hidden from your role.</p> }
               </div>
             }
+            @case ('client') { <lx-client-updates-panel [matterId]="d.id" [canWrite]="d.access.canWrite" /> }
             @case ('documents') { <lx-documents-panel [matterId]="d.id" /> }
             @case ('activity') {
               <div class="lx-card"><ul class="divide-y divide-navy/5 text-sm">
@@ -162,7 +164,7 @@ export class MatterDetailPage {
   protected readonly pretty = pretty;
   protected readonly tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' }, { key: 'parties', label: 'Parties' }, { key: 'lawyers', label: 'Lawyers' },
-    { key: 'timeline', label: 'Timeline' }, { key: 'documents', label: 'Documents' }, { key: 'activity', label: 'Activity' },
+    { key: 'timeline', label: 'Timeline' }, { key: 'client', label: 'Client updates' }, { key: 'documents', label: 'Documents' }, { key: 'activity', label: 'Activity' },
   ];
   protected readonly tab = signal<Tab>('overview');
   protected readonly m = signal<MatterDetail | null>(null);

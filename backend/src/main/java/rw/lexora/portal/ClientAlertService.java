@@ -49,8 +49,11 @@ public class ClientAlertService {
         return t;
     });
     private final String portalUrl;
+    private final String firmName;
 
-    public ClientAlertService(JdbcTemplate jdbc, MessageSender sender, ClientSmsService sms, @Value("${lexora.frontend-url:}") String frontendUrl) {
+    public ClientAlertService(JdbcTemplate jdbc, MessageSender sender, ClientSmsService sms, @Value("${lexora.frontend-url:}") String frontendUrl,
+                              @Value("${lexora.firm-name:LEXORA}") String firmName) {
+        this.firmName = firmName.isBlank() ? "LEXORA" : firmName.trim();
         this.jdbc = jdbc;
         this.sender = sender;
         this.sms = sms;
@@ -72,7 +75,7 @@ public class ClientAlertService {
             if (rows.isEmpty()) return;
             sms.onAlert(userId, group.name(), (String) rows.get(0)[1]); // a text, if the client confirmed a phone and wants one
             if (!(boolean) rows.get(0)[2]) return;
-            String[] text = Texts.of(group, (String) rows.get(0)[1], portalUrl);
+            String[] text = Texts.of(group, (String) rows.get(0)[1], portalUrl, firmName);
             String to = (String) rows.get(0)[0];
             afterCommit(() -> executor.execute(() -> {
                 try { sender.send(to, text[0], text[1]); } catch (RuntimeException e) { log.warn("A client alert was not sent: {}", e.toString()); }
@@ -141,11 +144,11 @@ public class ClientAlertService {
                 "fr", new String[]{"Vous pouvez choisir les e-mails reçus dans Mes coordonnées, Notifications.", "Ce message ne contient volontairement aucun détail."},
                 "rw", new String[]{"Ushobora guhitamo imeri wifuza muri Amakuru yanjye, Ubutumwa bukumenyesha.", "Iyi mesaje ntirimo amakuru arambuye ku bushake."});
 
-        static String[] of(Group g, String lang, String url) {
+        static String[] of(Group g, String lang, String url, String firm) {
             Map<Group, String[]> m = "fr".equals(lang) ? FR : "rw".equals(lang) ? RW : EN;
             String[] t = m.get(g);
             String[] foot = OPT_OUT.getOrDefault(lang, OPT_OUT.get("en"));
-            return new String[]{"LEXORA: " + t[0], t[1] + "\n" + url + "\n\n" + foot[0] + "\n" + foot[1] + "\n\nLEXORA"};
+            return new String[]{firm + ": " + t[0], t[1] + "\n" + url + "\n\n" + foot[0] + "\n" + foot[1] + "\n\n" + firm};
         }
     }
 }

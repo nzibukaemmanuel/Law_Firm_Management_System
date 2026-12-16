@@ -17,9 +17,17 @@ import rw.lexora.portal.PortalDtos.*;
 @PreAuthorize("hasAuthority('PORTAL_ACCESS')")
 public class PortalController {
     private final PortalService service;
+    private final DocumentRequestService docRequests;
 
-    public PortalController(PortalService service) {
+    public PortalController(PortalService service, DocumentRequestService docRequests) {
         this.service = service;
+        this.docRequests = docRequests;
+    }
+
+    /** Documents the firm has asked this client for. */
+    @GetMapping("/document-requests")
+    public ApiResponse<List<DocumentRequestService.Item>> documentRequests() {
+        return ApiResponse.ok(docRequests.openFor(service.currentClientId()));
     }
 
     @GetMapping("/me")

@@ -48,6 +48,20 @@ public class ClamAvScanner implements VirusScanner {
         }
     }
 
+    /** Asks the daemon PING and expects PONG. Never throws: a scanner that cannot be reached is simply not reachable. */
+    @Override
+    public boolean reachable() {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), 5_000);
+            socket.setSoTimeout(5_000);
+            socket.getOutputStream().write("zPING\0".getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            return new String(socket.getInputStream().readAllBytes(), StandardCharsets.US_ASCII).contains("PONG");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     /** Replies look like "stream: OK", "stream: Eicar-Signature FOUND" or "... ERROR". Anything else is an error. */
     static ScanResult parse(String reply) throws IOException {
         String r = reply.replace("\0", "").trim();

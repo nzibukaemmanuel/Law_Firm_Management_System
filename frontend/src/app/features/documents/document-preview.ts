@@ -76,9 +76,9 @@ export class DocumentPreview {
         } else {
           this.objectUrl = URL.createObjectURL(b);
           const asPdf = type === 'application/pdf' || OFFICE_TYPES.includes(type);
-          // The fragment fits the page to the width and hides the viewer's own toolbar (which has a download button);
-          // the file is only shown, never saved. Saving is the Download button, which is a separate, deliberate click.
-          this.url.set(asPdf ? this.sanitizer.bypassSecurityTrustResourceUrl(this.objectUrl + '#toolbar=0&navpanes=0&view=FitH') : this.objectUrl);
+          // The fragment fits the page to the width; the viewer's toolbar stays for zoom and page controls.
+          // Opening the preview never saves the file; only a click on a Download button does.
+          this.url.set(asPdf ? this.sanitizer.bypassSecurityTrustResourceUrl(this.objectUrl + '#navpanes=0&view=FitH') : this.objectUrl);
           this.kind.set(asPdf ? 'pdf' : 'image');
         }
         this.loading.set(false);

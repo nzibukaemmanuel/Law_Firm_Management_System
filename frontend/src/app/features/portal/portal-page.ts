@@ -10,6 +10,7 @@ import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
 import { PortalHelp } from './portal-help';
+import { PortalPay, PaymentClaim } from './portal-pay';
 import { TPipe } from '../../core/i18n/i18n';
 import { LangSwitch } from '../../core/i18n/lang-switch';
 import { PortalSurvey } from './portal-survey';
@@ -29,7 +30,7 @@ interface PortalHome {
 
 @Component({
   selector: 'lx-portal',
-  imports: [PortalHelp, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [PortalHelp, PortalPay, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">{{ 'Welcome' | t }}{{ me() ? ', ' + me()!.fullName : '' }}</h1>
@@ -208,10 +209,11 @@ interface PortalHome {
                     <span class="flex items-center gap-2"><span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) }}</span>
                       <button type="button" class="text-sm font-medium text-navy underline" [attr.aria-label]="'Download PDF of invoice ' + i.invoiceNumber" (click)="downloadInvoice(i)">PDF</button></span></div>
                   <ul class="mt-2 text-sm">@for (l of i.lines; track $index) { <li class="flex justify-between"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
-                  <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>Total {{ rwf(i.total) }}</span><span>Balance {{ rwf(i.balance) }}{{ i.dueDate ? ', due ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p></li>
+                  <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>Total {{ rwf(i.total) }}</span><span>Balance {{ rwf(i.balance) }}{{ i.dueDate ? ', due ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p>
+                  <lx-portal-pay [invoiceId]="i.id" [invoiceNumber]="i.invoiceNumber" [balance]="i.balance" [payable]="i.balance > 0 && (i.status === 'ISSUED' || i.status === 'PARTIALLY_PAID')" [claim]="claimFor(i.id)" (changed)="loadClaims()" /></li>
               } @empty { <li class="lx-card text-center text-navy/70">{{ 'No invoices.' | t }}</li> }
             </ul>
-            <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number.</p>
+            <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number. Then press "I have paid" on the invoice and attach your receipt.</p>
           }
           @case ('funds') {
             <div class="lx-card">
@@ -292,6 +294,7 @@ export class PortalPage {
   protected readonly documents = signal<PortalDocument[]>([]);
   protected readonly docPaging = new ClientPaging(() => this.documents());
   protected readonly invoices = signal<PortalInvoice[]>([]);
+  protected readonly claims = signal<PaymentClaim[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
   protected readonly funds = signal<{ balance: number; entries: { date: string; label: string; amount: number; balanceAfter: number; reference: string | null }[] } | null>(null);
@@ -334,6 +337,7 @@ export class PortalPage {
     if (t === 'appointments') this.api.get<{ id: string; startsAt: string; endsAt: string; location: string | null; with: string | null }[]>('/portal/slots').subscribe({ next: (r) => this.slots.set(r), error: fail });
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
+    if (t === 'invoices') this.loadClaims();
     if (t === 'funds') this.api.get<{ balance: number; entries: { date: string; label: string; amount: number; balanceAfter: number; reference: string | null }[] }>('/portal/funds').subscribe({ next: (r) => this.funds.set(r), error: fail });
     if (t === 'details') this.api.get<ContactMine>('/portal/contact').subscribe({
       next: (r) => { this.contact.set(r); this.contactForm.reset({ phone: r.current.phone ?? '', email: r.current.email ?? '', address: r.current.address ?? '', city: r.current.city ?? '' }); }, error: fail,
@@ -358,6 +362,15 @@ export class PortalPage {
 
   protected cancelAppointment(a: AppointmentItem): void {
     this.api.post(`/portal/appointments/${a.id}/cancel`, {}).subscribe({ next: () => this.open('appointments'), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
+  protected loadClaims(): void {
+    this.api.get<PaymentClaim[]>('/portal/payment-claims').subscribe({ next: (r) => this.claims.set(r), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
+  /** The newest claim on an invoice, which is the one that matters to the client. */
+  protected claimFor(invoiceId: string): PaymentClaim | null {
+    return this.claims().find((c) => c.invoiceId === invoiceId) ?? null;
   }
 
   protected downloadInvoice(i: PortalInvoice): void {

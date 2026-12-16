@@ -64,6 +64,8 @@ describe('PortalPage', () => {
     expect(text).toContain('Money received from you');
     expect(text).toContain('Paid towards invoice LEX-2026-0001');
     expect(text).toContain('ref REF-1');
+  });
+
   it('books an open time with a topic', () => {
     const { f, ctl } = setup();
     ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes('Appointments')) as HTMLButtonElement).click();

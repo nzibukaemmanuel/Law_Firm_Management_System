@@ -115,3 +115,7 @@ Word, Excel and PowerPoint previews use a `converter` service (Gotenberg, which 
 ## Scheduled reports
 
 Staff can schedule the Operations, Finance or Staff report (Reports > Scheduled reports). The server produces the file at 06:00 firm time on the chosen weekday or day of the month and keeps it in the app for download; nothing is emailed. The latest 12 files of each schedule are kept. Files go to the same document storage as client documents (see "Document storage"), so back that up too. With several servers, each due run is claimed once, so a report is not produced twice.
+
+## Sign-in recovery
+
+While `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` are set, every start makes sure that account exists, is Active, is unlocked and holds the Administrator role. A password the person chose is kept. If it was forgotten, set `BOOTSTRAP_ADMIN_SYNC_PASSWORD=true`, restart once, sign in, then set it back to `false`. The log line "Accounts are read from the database ..." on start shows which database the backend uses; if sign-in fails for a known account, check that line first.

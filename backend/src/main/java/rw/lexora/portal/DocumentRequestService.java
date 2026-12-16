@@ -32,9 +32,14 @@ public class DocumentRequestService {
     private final JdbcTemplate jdbc;
     private final AuditService audit;
 
-    public DocumentRequestService(JdbcTemplate jdbc, AuditService audit) {
+    private final ClientAlertService alerts;
+    private final rw.lexora.notification.NotificationService notifications;
+
+    public DocumentRequestService(JdbcTemplate jdbc, AuditService audit, ClientAlertService alerts, rw.lexora.notification.NotificationService notifications) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.alerts = alerts;
+        this.notifications = notifications;
     }
 
     private static Item row(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
@@ -67,6 +72,7 @@ public class DocumentRequestService {
                 """, UUID.class, clientId, matterId, title.trim(), description == null || description.isBlank() ? null : description.trim(),
                 dueDate, CurrentUser.require().id());
         audit.record("DOCUMENT_REQUESTED", "CLIENT", clientId.toString(), Map.of("requestId", id.toString()));
+        alerts.notifyClient(notifications, clientId, "DOCUMENT_REQUEST", "Your law firm asked you for a document", "/portal");
         return get(id);
     }
 

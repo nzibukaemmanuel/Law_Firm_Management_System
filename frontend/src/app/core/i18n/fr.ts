@@ -1,5 +1,15 @@
 /** French wording, keyed by the English text. A draft: have a native speaker check it before go-live. */
 export const FR: Record<string, string> = {
+  'Email notifications': 'Notifications par e-mail',
+  'We email you when something is waiting. The email never contains details: sign in to see them. It is sent in the language you are using now.': "Nous vous écrivons quand quelque chose vous attend. L'e-mail ne contient jamais de détails : connectez-vous pour les voir. Il est envoyé dans la langue que vous utilisez maintenant.",
+  'Saved.': 'Enregistré.',
+  'Save': 'Enregistrer',
+  'Documents and requests': 'Documents et demandes',
+  'Invoices and payments': 'Factures et paiements',
+  'A new message from your law firm': 'Un nouveau message de votre cabinet',
+  'A document to send or accept, or a reply to something you sent': 'Un document à envoyer ou accepter, ou une réponse à ce que vous avez envoyé',
+  'An answer about an appointment you asked for': "Une réponse au sujet d'un rendez-vous demandé",
+  'A new invoice, or an answer about a payment you reported': 'Une nouvelle facture, ou une réponse au sujet d\'un paiement signalé',
   'Language': 'Langue',
   'Welcome': 'Bienvenue',
   'client': 'client',

@@ -189,6 +189,9 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 | GET / POST | /clients/{clientId}/signature-requests | Staff: list (CLIENT_READ) and ask (PORTAL_MANAGE; the document must already be shared with the client and the matter writable). 409 if one is pending for that document |
 | GET | /clients/{clientId}/signature-requests/candidates | Documents that can be sent for acceptance |
 | POST | /clients/{clientId}/signature-requests/{id}/cancel | Withdraw a pending request |
+| GET | /portal/feedback/pending | Closed matters the client has not yet answered the survey for |
+| POST | /portal/matters/{id}/feedback, /portal/matters/{id}/feedback/skip | `{rating 1-5, comment?}` or skip; once per matter (409 afterwards); only the client's own closed matters |
+| GET | /portal-requests/feedback | PORTAL_MANAGE. Average rating, answered/skipped counts and recent comments, limited to matters the caller may read |
 | GET | /portal/funds | Money the firm holds for the client: `{balance, entries[{date, label, amount (negative = paid out), balanceAfter, reference}]}`, newest first. Labels are the system's own wording; the description staff typed on the entry is never sent to the client |
 | GET | /portal/slots | Open appointment times (at least 2 hours ahead). The lawyer is named only when they work on one of the client's matters |
 | POST | /portal/slots/{id}/book | `{topic, note?, matterId?}`. Books the time at once: a confirmed appointment on the portal and on the lawyer's calendar. 409 `SLOT_TAKEN` if someone else got it first, 429 `TOO_MANY_UPCOMING` after 5 upcoming appointments |

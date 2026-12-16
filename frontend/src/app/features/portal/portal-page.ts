@@ -9,6 +9,7 @@ import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
+import { PortalSurvey } from './portal-survey';
 import { PortalSign } from './portal-sign';
 
 interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
@@ -25,12 +26,14 @@ interface PortalHome {
 
 @Component({
   selector: 'lx-portal',
-  imports: [PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>
       @if (me(); as m) { <p class="text-navy/70">{{ m.clientName }} - client {{ m.clientReference }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
+
+      <lx-portal-survey />
 
       <div class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Portal sections">
         @for (t of tabs; track t[0]) {

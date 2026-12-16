@@ -96,7 +96,9 @@ Then, on the sending domain's DNS (the provider shows the exact records; without
 2. **DKIM**: the CNAME or TXT records the provider gives you, so each message is signed.
 3. **DMARC**: a TXT record at `_dmarc` such as `v=DMARC1; p=none; rua=mailto:postmaster@yourfirm.rw`. Start with `p=none`, read the reports for two weeks, then move to `quarantine`.
 
-Finally open Administration > Email delivery and send a test to an outside address (Gmail or Outlook), and check it arrives in the inbox, not in spam. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.
+Finally open Administration > Email delivery and send a test to an outside address (Gmail or Outlook), and check it arrives in the inbox, not in spam. SMS to staff goes only to those with a phone number, in Rwandan format, and carries no case detail.
+
+**Texts to portal clients** are off until `SMS_CLIENT_ALERTS=true`. A client can only receive them after confirming their own phone with a code (portal > My details > Text messages) and switching a group on; staff cannot do that for them. Texts go out 07:00-20:00 Kigali time only (night alerts are held until morning, one text per group), at most `SMS_CLIENT_DAILY_CAP` per client and `SMS_DAILY_CAP` in total per day, and say only that something is waiting. Set `SMS_INBOUND_SECRET` and register `https://YOUR-API/api/v1/sms/inbound?key=THE-SECRET` as the incoming-message callback in Africa's Talking so a reply of STOP, ARRET or HAGARARA switches a client's texts off. Administration counts: `GET /api/v1/admin/sms`. The sender name (`SMS_SENDER_ID`) must be registered with the operators in Rwanda; until it is, messages may show a generic sender. Sender-ID registration with the network operators is the firm's task.
 
 ## Virus scanning
 

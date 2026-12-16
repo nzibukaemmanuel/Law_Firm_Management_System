@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { I18n, TPipe } from '../../core/i18n/i18n';
+import { PortalSms } from './portal-sms';
 
 interface Prefs { messages: boolean; documents: boolean; appointments: boolean; invoices: boolean; language: string }
 type Group = 'messages' | 'documents' | 'appointments' | 'invoices';
@@ -14,7 +15,7 @@ const GROUPS: [Group, string, string][] = [
 /** Which emails the client gets. The emails say only that something is waiting; the detail stays behind the sign-in. */
 @Component({
   selector: 'lx-portal-alerts',
-  imports: [TPipe],
+  imports: [TPipe, PortalSms],
   template: `
     <div class="lx-card mt-4 max-w-xl">
       <h2 class="text-lg font-semibold">{{ 'Email notifications' | t }}</h2>
@@ -32,6 +33,7 @@ const GROUPS: [Group, string, string][] = [
         <button type="button" class="lx-btn-primary mt-3" [disabled]="busy()" (click)="save()">{{ 'Save' | t }}</button>
       }
     </div>
+    <lx-portal-sms />
   `,
 })
 export class PortalAlerts {

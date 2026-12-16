@@ -42,6 +42,7 @@ public class ClientAlertService {
 
     private final JdbcTemplate jdbc;
     private final MessageSender sender;
+    private final ClientSmsService sms;
     private final java.util.concurrent.Executor executor = java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "client-alerts");
         t.setDaemon(true);
@@ -49,9 +50,10 @@ public class ClientAlertService {
     });
     private final String portalUrl;
 
-    public ClientAlertService(JdbcTemplate jdbc, MessageSender sender, @Value("${lexora.frontend-url:}") String frontendUrl) {
+    public ClientAlertService(JdbcTemplate jdbc, MessageSender sender, ClientSmsService sms, @Value("${lexora.frontend-url:}") String frontendUrl) {
         this.jdbc = jdbc;
         this.sender = sender;
+        this.sms = sms;
         this.portalUrl = frontendUrl.replaceAll("/+$", "") + "/portal";
     }
 
@@ -67,7 +69,9 @@ public class ClientAlertService {
                     from users u join client_users cu on cu.user_id = u.id left join client_alert_prefs p on p.user_id = u.id
                     where u.id = ? and u.status = 'ACTIVE'
                     """, (rs, i) -> new Object[]{rs.getString(1), rs.getString(2), rs.getBoolean(3)}, group.name(), userId);
-            if (rows.isEmpty() || !(boolean) rows.get(0)[2]) return;
+            if (rows.isEmpty()) return;
+            sms.onAlert(userId, group.name(), (String) rows.get(0)[1]); // a text, if the client confirmed a phone and wants one
+            if (!(boolean) rows.get(0)[2]) return;
             String[] text = Texts.of(group, (String) rows.get(0)[1], portalUrl);
             String to = (String) rows.get(0)[0];
             afterCommit(() -> executor.execute(() -> {

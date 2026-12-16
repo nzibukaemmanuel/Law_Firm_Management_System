@@ -35,13 +35,16 @@ public class AdminBootstrap implements ApplicationRunner {
     private final String name;
     private final boolean syncPassword;
     private final String dbUrl;
+    private final boolean soleAdmin;
 
     public AdminBootstrap(UserRepository users, RoleRepository roles, PasswordEncoder encoder, AuditService audit,
                           @Value("${lexora.bootstrap.admin-email:}") String email,
                           @Value("${lexora.bootstrap.admin-password:}") String password,
                           @Value("${lexora.bootstrap.admin-name:System Administrator}") String name,
                           @Value("${lexora.bootstrap.sync-password:false}") boolean syncPassword,
-                          @Value("${spring.datasource.url:}") String dbUrl) {
+                          @Value("${spring.datasource.url:}") String dbUrl,
+                          @Value("${lexora.bootstrap.sole-administrator:false}") boolean soleAdmin) {
+        this.soleAdmin = soleAdmin;
         this.syncPassword = syncPassword;
         this.dbUrl = dbUrl;
         this.users = users;
@@ -56,6 +59,24 @@ public class AdminBootstrap implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        ensure();
+        if (soleAdmin && !email.isBlank() && !password.isBlank()) enforceSole();
+    }
+
+    /** With BOOTSTRAP_SOLE_ADMINISTRATOR=true, nobody else keeps the Administrator role: the configured person grants every other role. */
+    private void enforceSole() {
+        String owner = email.trim().toLowerCase();
+        for (User u : users.findAll()) {
+            if (u.getEmail().equalsIgnoreCase(owner) || u.getRoles() == null) continue;
+            if (u.getRoles().stream().noneMatch(r -> "ADMINISTRATOR".equals(r.getCode()))) continue;
+            u.setRoles(new java.util.HashSet<>(u.getRoles().stream().filter(r -> !"ADMINISTRATOR".equals(r.getCode())).toList()));
+            users.save(u);
+            audit.write(u.getId(), u.getEmail(), "ADMIN_ROLE_REMOVED_SOLE_ADMINISTRATOR", "USER", u.getId().toString(), "SUCCESS", Map.of());
+            log.info("Administrator role removed from {} (sole administrator is on)", u.getEmail());
+        }
+    }
+
+    private void ensure() {
         log.info("Accounts are read from the database {} ({} users)", dbUrl, users.count());
         if (email.isBlank() || password.isBlank()) {
             if (users.count() == 0) {

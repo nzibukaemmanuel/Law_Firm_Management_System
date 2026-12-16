@@ -67,6 +67,7 @@ services:
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
       BOOTSTRAP_ADMIN_SYNC_PASSWORD: ${BOOTSTRAP_ADMIN_SYNC_PASSWORD:-false}
+      BOOTSTRAP_SOLE_ADMINISTRATOR: ${BOOTSTRAP_SOLE_ADMINISTRATOR:-false}
       FRONTEND_URL: ${PUBLIC_URL}
       # Add the mobile app's origins here when it is in use: https://localhost (Android) and capacitor://localhost (iOS)
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-${PUBLIC_URL}}

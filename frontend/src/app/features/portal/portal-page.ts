@@ -10,7 +10,10 @@ import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
 
-type Tab = 'home' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
+interface ContactMine { current: ContactDetails; pending: { id: string; createdAt: string } | null }
+
+type Tab = 'home' | 'details' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 interface PortalHome {
@@ -163,15 +166,41 @@ interface PortalHome {
             </ul>
           }
           @case ('invoices') {
+            <div class="lx-card mb-3 flex flex-wrap items-end gap-3">
+              <div><label class="lx-label" for="st-p">Account statement</label>
+                <select id="st-p" class="lx-input" [value]="statementPeriod()" (change)="statementPeriod.set($any($event.target).value)">
+                  <option value="12m">Last 12 months</option>
+                  <option [value]="thisYear">{{ thisYear }}</option>
+                  <option [value]="thisYear - 1">{{ thisYear - 1 }}</option></select></div>
+              <button type="button" class="lx-btn-ghost" [disabled]="busy()" (click)="downloadStatement()">Download statement (PDF)</button>
+            </div>
             <ul class="space-y-3">
               @for (i of invoices(); track i.id) {
                 <li class="lx-card"><div class="flex flex-wrap items-center justify-between gap-2"><p class="font-medium text-navy">{{ i.invoiceNumber }} <span class="text-sm font-normal text-navy/70">{{ i.matterReference }}</span></p>
-                    <span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) }}</span></div>
+                    <span class="flex items-center gap-2"><span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) }}</span>
+                      <button type="button" class="text-sm font-medium text-navy underline" [attr.aria-label]="'Download PDF of invoice ' + i.invoiceNumber" (click)="downloadInvoice(i)">PDF</button></span></div>
                   <ul class="mt-2 text-sm">@for (l of i.lines; track $index) { <li class="flex justify-between"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
                   <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>Total {{ rwf(i.total) }}</span><span>Balance {{ rwf(i.balance) }}{{ i.dueDate ? ', due ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p></li>
               } @empty { <li class="lx-card text-center text-navy/70">No invoices.</li> }
             </ul>
             <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number.</p>
+          }
+          @case ('details') {
+            <div class="lx-card max-w-xl">
+              <h2 class="text-lg font-semibold">Your contact details</h2>
+              <p class="mt-1 text-sm text-navy/70">Tell us if your phone, email or address has changed. Your law firm checks the change before your record is updated.</p>
+              @if (contact()?.pending; as p) {
+                <p class="mt-3 rounded-lg bg-gold/15 p-3 text-sm">Sent {{ p.createdAt | date: 'medium' }} - waiting for your law firm to review.
+                  <button type="button" class="lx-btn-ghost ml-2" (click)="withdrawContact()">Withdraw</button></p>
+              }
+              <form class="mt-3 space-y-3" [formGroup]="contactForm" (ngSubmit)="sendContact()" novalidate>
+                <div><label class="lx-label" for="cd-p">Phone</label><input id="cd-p" class="lx-input" formControlName="phone" inputmode="tel" maxlength="30" /></div>
+                <div><label class="lx-label" for="cd-e">Email</label><input id="cd-e" class="lx-input" formControlName="email" type="email" maxlength="254" /></div>
+                <div><label class="lx-label" for="cd-a">Address</label><input id="cd-a" class="lx-input" formControlName="address" maxlength="255" /></div>
+                <div><label class="lx-label" for="cd-c">City</label><input id="cd-c" class="lx-input" formControlName="city" maxlength="100" /></div>
+                <button class="lx-btn-primary" type="submit" [disabled]="busy() || !!contact()?.pending">Send for review</button>
+              </form>
+            </div>
           }
           @case ('messages') {
             <div class="lx-card">
@@ -207,7 +236,7 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages']];
+  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages'], ['details', 'My details']];
   protected readonly tab = signal<Tab>('home');
   protected readonly home = signal<PortalHome | null>(null);
   protected readonly me = signal<PortalMe | null>(null);
@@ -217,11 +246,15 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly thisYear = new Date().getFullYear();
+  protected readonly statementPeriod = signal<string>('12m');
   protected readonly docRequests = signal<{ id: string; title: string; description: string | null; dueDate: string | null; status: string; overdue: boolean }[]>([]);
   protected readonly requestId = signal<string | null>(null);
   protected readonly progressFor = signal<string | null>(null);
   protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string }[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);
+  protected readonly contact = signal<ContactMine | null>(null);
+  protected readonly contactForm = this.fb.group({ phone: [''], email: [''], address: [''], city: [''] });
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -248,7 +281,24 @@ export class PortalPage {
     if (t === 'send') this.api.get<UploadItem[]>('/portal/uploads').subscribe({ next: (r) => this.uploads.set(r), error: fail });
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
+    if (t === 'details') this.api.get<ContactMine>('/portal/contact').subscribe({
+      next: (r) => { this.contact.set(r); this.contactForm.reset({ phone: r.current.phone ?? '', email: r.current.email ?? '', address: r.current.address ?? '', city: r.current.city ?? '' }); }, error: fail,
+    });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
+  }
+
+  protected downloadInvoice(i: PortalInvoice): void {
+    this.api.blob(`/portal/invoices/${i.id}/pdf`).subscribe({ next: (r) => saveBlob(r.body as Blob, `invoice-${i.invoiceNumber}.pdf`), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
+  protected downloadStatement(): void {
+    const p = this.statementPeriod();
+    const query = p === '12m' ? '' : `?from=${p}-01-01&to=${p}-12-31`;
+    this.busy.set(true);
+    this.api.blob(`/portal/statement.pdf${query}`).subscribe({
+      next: (r) => { this.busy.set(false); saveBlob(r.body as Blob, p === '12m' ? 'account-statement.pdf' : `account-statement-${p}.pdf`); },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
   }
 
   protected toggleProgress(id: string): void {
@@ -310,6 +360,17 @@ export class PortalPage {
 
   protected downloadAttachment(f: MessageAttachment): void {
     this.api.blob(`/portal/messages/attachments/${f.id}`).subscribe({ next: (r) => saveBlob(r.body as Blob, f.filename), error: (e) => this.error.set(errorMessage(e)) });
+  protected sendContact(): void {
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.post('/portal/contact', this.contactForm.getRawValue()).subscribe({
+      next: () => { this.busy.set(false); this.open('details'); },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
+  }
+
+  protected withdrawContact(): void {
+    this.api.post('/portal/contact/withdraw', {}).subscribe({ next: () => this.open('details'), error: (e) => this.error.set(errorMessage(e)) });
   }
 
   protected send(): void {

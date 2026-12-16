@@ -189,6 +189,8 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 | POST | /matters/{id}/client-updates/{updateId}/retract | Takes an update out of the client's view; the row is kept. Audited as CLIENT_UPDATE_PUBLISHED / CLIENT_UPDATE_RETRACTED without the text |
 | GET | /portal/documents | Only `shared_with_client`, ACTIVE, not HIGHLY_CONFIDENTIAL, belonging to the client or the client's matters |
 | GET | /portal/documents/{id}/download | Same filter, else 404; logged in the document access log |
+| GET | /portal/invoices/{id}/pdf | The client's own issued invoice as a PDF (404 for a draft or anyone else's). Audited as PORTAL_INVOICE_DOWNLOADED |
+| GET | /portal/statement.pdf?from=&to= | Account statement PDF: invoices issued in the period (default last 12 months, at most 10 years), what was paid and what is owed. Audited as PORTAL_STATEMENT_DOWNLOADED |
 | GET | /portal/invoices | ISSUED, PARTIALLY_PAID and PAID invoices only, with lines and balance (no drafts, no void) |
 | POST | /portal/uploads | Multipart `file`, optional `matterId` (must be the client's), optional `note`. Same file checks as staff uploads. Held for review, not yet a document. At most 20 pending (429 `TOO_MANY_PENDING`) |
 | GET | /portal/document-requests | Documents the firm asked this client for that are still open or waiting for review. Send a file for one with `requestId` on POST /portal/uploads (404 for someone else's request, 409 `NOT_OPEN` if a file is already waiting) |
@@ -196,6 +198,10 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 | POST | /clients/{id}/document-requests/{requestId}/cancel | Closes a request that is open or submitted (409 `NOT_OPEN` otherwise) |
 | GET | /portal/uploads | The client's own uploads with status PENDING, ACCEPTED or REJECTED and the reviewer's reason |
 | POST / GET | /portal/appointments | `{preferredStart (future), durationMinutes 15-240, topic, note?, matterId?}`; lists the client's own requests. At most 10 pending |
+| GET / POST | /portal/contact | The client's current details and pending change; POST sends new phone, email, address or city for review (one pending at a time, 409 otherwise) |
+| POST | /portal/contact/withdraw | Withdraws the pending change |
+| GET | /portal-requests/contact-changes | Staff queue of pending changes (PORTAL_MANAGE) |
+| POST | /portal-requests/contact-changes/{id}/accept, /reject | Accept updates the client record; reject needs a reason the client sees. Audit stores field names only |
 | GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
 | POST | /portal/messages/{id}/attachments | Multipart `file` on a message the client wrote (max 5 per message; same type, size and virus checks as any upload) |
 | GET | /portal/messages/attachments/{id} | Downloads a file on a message in the client's own thread |

@@ -24,6 +24,8 @@ public class S3DocumentStorage implements DocumentStorage {
     private static final Pattern SAFE_KEY = Pattern.compile("^[a-f0-9\\-]{36}$");
     private final S3Client s3;
     private final String bucket;
+    private volatile long checkedAt;
+    private volatile String checkResult;
 
     public S3DocumentStorage(S3Client s3, String bucket) {
         this.s3 = s3;
@@ -70,6 +72,27 @@ public class S3DocumentStorage implements DocumentStorage {
         } catch (SdkException e) {
             throw new IOException("Could not delete the file", e);
         }
+    }
+
+    /** Writes, reads back and deletes a tiny object so a wrong key, policy or bucket shows on the status page. Cached for a minute. */
+    @Override
+    public String check() {
+        long now = System.currentTimeMillis();
+        if (checkedAt != 0 && now - checkedAt < 60_000) return checkResult;
+        String result = null;
+        String probe = java.util.UUID.randomUUID().toString();
+        try {
+            store(probe, new byte[] {1});
+            try (InputStream in = open(probe)) {
+                if (in.readAllBytes().length != 1) result = "The bucket returned a different file than was written.";
+            }
+            delete(probe);
+        } catch (IOException | RuntimeException e) {
+            result = "The bucket cannot be written and read: " + (e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
+        }
+        checkResult = result;
+        checkedAt = now;
+        return result;
     }
 
     private static String checked(String key) {

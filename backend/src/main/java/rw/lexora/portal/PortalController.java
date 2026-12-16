@@ -17,16 +17,59 @@ import rw.lexora.portal.PortalDtos.*;
 @PreAuthorize("hasAuthority('PORTAL_ACCESS')")
 public class PortalController {
     private final PortalService service;
+    private final rw.lexora.billing.InvoiceService invoices;
+    private final rw.lexora.billing.StatementService statements;
+    private final DocumentRequestService docRequests;
 
-    public PortalController(PortalService service) {
+    public PortalController(PortalService service, rw.lexora.billing.InvoiceService invoices,
+                            rw.lexora.billing.StatementService statements, DocumentRequestService docRequests) {
         this.service = service;
+        this.invoices = invoices;
+        this.statements = statements;
+        this.docRequests = docRequests;
+    }
+
+    @GetMapping("/invoices/{id}/pdf")
+    public ResponseEntity<byte[]> invoicePdf(@PathVariable UUID id) {
+        return pdf(invoices.pdfForClient(id, service.currentClientId()), "invoice.pdf");
+    }
+
+    /** Invoices issued in a period (default: the last 12 months) with what was paid and what is still owed. */
+    @GetMapping("/statement.pdf")
+    public ResponseEntity<byte[]> statement(@RequestParam(required = false) java.time.LocalDate from,
+                                            @RequestParam(required = false) java.time.LocalDate to) {
+        return pdf(statements.forClient(service.currentClientId(), from, to), "account-statement.pdf");
+    }
+
+    private static ResponseEntity<byte[]> pdf(byte[] bytes, String filename) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store").header("X-Content-Type-Options", "nosniff")
+                .contentLength(bytes.length).body(bytes);
+    }
+
+    /** Documents the firm has asked this client for. */
+    @GetMapping("/document-requests")
+    public ApiResponse<List<DocumentRequestService.Item>> documentRequests() {
+        return ApiResponse.ok(docRequests.openFor(service.currentClientId()));
     }
 
     @GetMapping("/me")
     public ApiResponse<Me> me() { return ApiResponse.ok(service.me()); }
 
+    @GetMapping("/funds")
+    public ApiResponse<Funds> funds() { return ApiResponse.ok(service.funds()); }
+
+    @GetMapping("/home")
+    public ApiResponse<Home> home() { return ApiResponse.ok(service.home()); }
+
     @GetMapping("/matters")
     public ApiResponse<List<PortalMatter>> matters() { return ApiResponse.ok(service.matters()); }
+
+    @GetMapping("/matters/{id}/progress")
+    public ApiResponse<List<ClientUpdateService.ProgressItem>> progress(@PathVariable UUID id) {
+        return ApiResponse.ok(service.progress(id));
+    }
 
     @GetMapping("/documents")
     public ApiResponse<List<PortalDocument>> documents() { return ApiResponse.ok(service.documents()); }
@@ -51,6 +94,27 @@ public class PortalController {
         List<Message> list = service.messages();
         service.markRead();
         return ApiResponse.ok(list);
+    }
+
+    @PostMapping(value = "/messages/{messageId}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<Attachment> attach(@PathVariable UUID messageId, @RequestPart("file") org.springframework.web.multipart.MultipartFile file) {
+        return ApiResponse.ok(service.attach(messageId, file));
+    }
+
+    @GetMapping("/messages/attachments/{id}")
+    public ResponseEntity<InputStreamResource> attachment(@PathVariable UUID id) {
+        return file(service.attachment(id));
+    }
+
+    static ResponseEntity<InputStreamResource> file(rw.lexora.documents.DocumentService.FileContent c) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(c.filename(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .contentLength(c.size())
+                .body(new InputStreamResource(c.stream()));
     }
 
     @PostMapping("/messages")

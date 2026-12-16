@@ -6,16 +6,17 @@ import { DocumentPreview, previewable } from './document-preview';
 
 @Component({
   imports: [DocumentPreview],
-  template: `<lx-document-preview docId="d1" [version]="2" [filename]="name" [contentType]="type" (closed)="closed = true" />`,
+  template: `<lx-document-preview docId="d1" [version]="2" [filename]="name" [contentType]="type" [officeConversion]="office" (closed)="closed = true" />`,
 })
-class Host { name = 'note.txt'; type = 'text/plain'; closed = false; }
+class Host { name = 'note.txt'; type = 'text/plain'; office = false; closed = false; }
 
-function setup(name: string, type: string) {
+function setup(name: string, type: string, office = false) {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
   const f = TestBed.createComponent(Host);
   f.componentInstance.name = name;
   f.componentInstance.type = type;
+  f.componentInstance.office = office;
   f.detectChanges();
   return { f, el: f.nativeElement as HTMLElement, ctl: TestBed.inject(HttpTestingController) };
 }
@@ -27,6 +28,21 @@ describe('DocumentPreview', () => {
     expect(previewable('image/png')).toBe(true);
     expect(previewable('text/plain')).toBe(true);
     expect(previewable('application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe(false);
+    expect(previewable('application/vnd.openxmlformats-officedocument.wordprocessingml.document', true)).toBe(true);
+    expect(previewable('application/vnd.ms-excel', true)).toBe(true);
+    expect(previewable('application/zip', true)).toBe(false);
+  });
+
+  it('shows a Word file as a PDF when the server can convert it, and downloads the original', async () => {
+    URL.createObjectURL = () => 'blob:test';
+    URL.revokeObjectURL = () => undefined;
+    const { f, el, ctl } = setup('brief.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true);
+    await f.whenStable();
+    ctl.expectOne('/api/v1/documents/d1/preview?version=2').flush(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+    await settle(f);
+    expect(el.querySelector('iframe')).not.toBeNull();
+    (el.querySelector('button.lx-btn-ghost') as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/documents/d1/download?version=2');
   });
 
   it('shows a text file as plain text, never as markup', async () => {

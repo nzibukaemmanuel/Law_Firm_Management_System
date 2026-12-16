@@ -25,7 +25,9 @@ Pull the new code, then `docker compose -f docker-compose.prod.yml --env-file .e
 ## Health, logs and monitoring
 - `GET /actuator/health/liveness` and `/readiness` (no details are shown). The containers have health checks.
 - Logs go to stdout (`docker compose logs backend`). Every request carries an `X-Correlation-Id` that also appears in error responses and logs. Security events and data changes are in the `audit_log` table, readable by users with `AUDIT_READ`.
-- Add external uptime monitoring against `/healthz` and alerting on container restarts and low disk space (documents and database volumes).
+- **Inside the application:** Administration > System status shows whether the database, virus scanner, document disk space, email, the Office preview converter and quarantine are fine. Every 5 minutes the application runs the same checks and emails every administrator (anyone with the settings permission) when one goes wrong, once when it is fixed, and again every 6 hours while a problem stays. Alerts say what is wrong and where to look, never client or matter details. They need email to be set up (Administration > Email delivery), and are recorded in the audit log as `SYSTEM_ALERT` and `SYSTEM_RECOVERED`. Turn them off with `lexora.monitor.enabled=false`.
+- **From outside:** an application that is down cannot email anyone, so also run `scripts/monitor.sh` every 5 minutes from cron on the server. It checks that the web page and API answer, that every container of the stack is running and that the disk is under 85% used, and tells you once when something breaks and once when it is fixed. Set `ALERT_WEBHOOK_URL` to a chat webhook (Slack, Teams, Mattermost style) to be messaged; without it the result is printed and cron mails it. Example: `*/5 * * * * cd /opt/lexora && LEXORA_URL=https://lexora.example.rw ALERT_WEBHOOK_URL=... ./scripts/monitor.sh`.
+- Also watch an uptime service against `/healthz` from a different network if you can, since the server itself may be what is down. Database volume space is not visible to the application: `monitor.sh` covers the disk the server runs on.
 
 ## Go-live checklist
 - [ ] HTTPS in front of the web container, certificate renewal automated
@@ -76,11 +78,31 @@ Both are optional and switched on by configuration in `.env.prod`:
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LEXORA_MAIL_FROM` | SMTP server and the sender address. All of host and from address are needed. |
 | `SMS_USERNAME`, `SMS_API_KEY`, `SMS_SENDER_ID` | Africa's Talking account. Use username `sandbox` and `SMS_BASE_URL=https://api.sandbox.africastalking.com` to test without sending real messages. |
 
-Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets will not arrive. A delivery failure is logged without the address or text. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.
+Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets will not arrive. When it is set, every message is stored in the `email_outbox` table first. If the mail server is down or refuses it, it is retried after 1, 5, 15 and 60 minutes, then every few hours, for about a day, then marked failed. The text of a message is erased from the table as soon as it is sent or given up on. Administration > Email delivery lists messages that are retrying or failed (recipient and subject only), and the System status page turns amber when one is stuck for over an hour or has failed. A delivery failure is logged without the address or text.
+
+### Choosing and setting up an email provider
+
+Use an address on the firm's own domain as the sender (for example `no-reply@yourfirm.rw`), never a personal Gmail. Any SMTP service works; the usual choices are:
+
+| Provider | `SPRING_MAIL_HOST` | Port | Username / password |
+|---|---|---|---|
+| Microsoft 365 | `smtp.office365.com` | 587 | the mailbox, with SMTP AUTH enabled for it by the Microsoft admin |
+| Google Workspace | `smtp.gmail.com` | 587 | the mailbox, with an App Password (needs 2-step verification) |
+| Amazon SES | `email-smtp.<region>.amazonaws.com` | 587 | SMTP credentials created in SES (not the AWS keys); verify the domain first |
+| Brevo, Mailgun, SendGrid | the host shown in the provider's SMTP page | 587 | the SMTP login the provider gives |
+
+Then, on the sending domain's DNS (the provider shows the exact records; without them mail lands in spam):
+1. **SPF**: a TXT record that lists the provider as an allowed sender.
+2. **DKIM**: the CNAME or TXT records the provider gives you, so each message is signed.
+3. **DMARC**: a TXT record at `_dmarc` such as `v=DMARC1; p=none; rua=mailto:postmaster@yourfirm.rw`. Start with `p=none`, read the reports for two weeks, then move to `quarantine`.
+
+Finally open Administration > Email delivery and send a test to an outside address (Gmail or Outlook), and check it arrives in the inbox, not in spam. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.
 
 ## Virus scanning
 
-The production stack runs ClamAV (`clamav` service, internal network only) and the backend refuses to start without it (`ANTIVIRUS_HOST=clamav` is set in `docker-compose.prod.yml`). Plan for about 1.5 GB of memory for the scanner. The first start downloads the signature database and the backend waits until the scanner is healthy; signatures are kept in the `clamav-db` volume and refreshed automatically, which needs outbound internet access from that container. If the scanner is down, uploads fail with 503 until it is back. To check it by hand, upload the standard EICAR test file: it must be refused with `FILE_INFECTED`. Do not keep the EICAR file on a machine with desktop antivirus, which will quarantine it.
+The production stack runs ClamAV (`clamav` service, internal network only) and the backend refuses to start without it (`ANTIVIRUS_HOST=clamav` is set in `docker-compose.prod.yml`). Plan for about 1.5 GB of memory for the scanner. The first start downloads the signature database and the backend waits until the scanner is healthy; signatures are kept in the `clamav-db` volume and refreshed automatically, which needs outbound internet access from that container. If the scanner is down, uploads fail with 503 until it is back.
+
+Word, Excel and PowerPoint previews use a `converter` service (Gotenberg, which runs LibreOffice). It sits on a private network with no internet access and only the backend can reach it; it keeps nothing (the PDF is made when someone opens the preview and is not stored). Plan for about 1 GB of memory. Files over 20 MB are not previewed. If the converter is stopped, the preview shows a short message and the file can still be downloaded. To switch the preview off, set `PREVIEW_CONVERTER_URL=` (empty) in `.env.prod`. To check it by hand, upload the standard EICAR test file: it must be refused with `FILE_INFECTED`. Do not keep the EICAR file on a machine with desktop antivirus, which will quarantine it.
 
 ## Staff mobile app
 1. Set `CORS_ALLOWED_ORIGINS` in `.env.prod` to include the web URL plus `https://localhost,capacitor://localhost`, then recreate the backend.

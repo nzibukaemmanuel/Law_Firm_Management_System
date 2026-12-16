@@ -20,9 +20,11 @@ public class NotificationService {
     public record Inbox(long unread, List<Item> items) {}
 
     private final JdbcTemplate jdbc;
+    private final rw.lexora.portal.ClientAlertService alerts;
 
-    public NotificationService(JdbcTemplate jdbc) {
+    public NotificationService(JdbcTemplate jdbc, @org.springframework.context.annotation.Lazy rw.lexora.portal.ClientAlertService alerts) {
         this.jdbc = jdbc;
+        this.alerts = alerts;
     }
 
     /** Creates a notification for someone else; never notifies the person who caused it. */
@@ -37,6 +39,7 @@ public class NotificationService {
     public void create(UUID userId, String kind, String title, String link) {
         jdbc.update("insert into notifications (user_id, kind, title, link) values (?, ?, ?, ?)",
                 userId, kind, title, link);
+        alerts.onNotification(userId, kind); // a portal client also gets a short, generic email if they want one
     }
 
     @Transactional(readOnly = true)

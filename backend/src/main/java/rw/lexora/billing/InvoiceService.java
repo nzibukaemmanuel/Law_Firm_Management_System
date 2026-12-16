@@ -39,7 +39,13 @@ public class InvoiceService {
     private final AuditService audit;
     private final ApprovalService approvals;
 
-    public InvoiceService(JdbcTemplate jdbc, MatterAccessService matters, AuditService audit, ApprovalService approvals) {
+    private final rw.lexora.portal.ClientAlertService alerts;
+    private final rw.lexora.notification.NotificationService notifications;
+
+    public InvoiceService(JdbcTemplate jdbc, MatterAccessService matters, AuditService audit, ApprovalService approvals,
+                          rw.lexora.portal.ClientAlertService alerts, rw.lexora.notification.NotificationService notifications) {
+        this.alerts = alerts;
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.matters = matters;
         this.audit = audit;
@@ -132,6 +138,8 @@ public class InvoiceService {
         jdbc.update("update invoices set status = 'ISSUED', invoice_number = ?, issued_on = ?, updated_at = now() where id = ?",
                 number, Date.valueOf(today), id);
         audit.record("INVOICE_ISSUED", "INVOICE", id.toString(), Map.of("number", number));
+        alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from invoices where id = ?", java.util.UUID.class, id),
+                "INVOICE_ISSUED", "Your law firm sent you an invoice", "/portal");
         return detail(id);
     }
 
@@ -369,6 +377,27 @@ public class InvoiceService {
         try {
             byte[] bytes = InvoicePdf.render(d);
             audit.record("INVOICE_DOWNLOADED", "INVOICE", id.toString(), Map.of("number", d.summary().invoiceNumber()));
+            return bytes;
+        } catch (java.io.IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "PDF_FAILED", "The invoice could not be produced");
+        }
+    }
+
+    /**
+     * The client's own printable invoice, for the portal. The caller passes the client taken from the signed-in
+     * portal user; an invoice of anyone else, or one that is not issued yet, is "not found". The download is audited.
+     */
+    @Transactional
+    public byte[] pdfForClient(UUID id, UUID clientId) {
+        Boolean mine = jdbc.queryForObject("""
+                select exists (select 1 from invoices where id = ? and client_id = ?
+                               and status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED'))
+                """, Boolean.class, id, clientId);
+        if (!Boolean.TRUE.equals(mine)) throw ApiException.notFound("Invoice");
+        try {
+            InvoiceDetail d = detail(id);
+            byte[] bytes = InvoicePdf.render(d);
+            audit.record("PORTAL_INVOICE_DOWNLOADED", "INVOICE", id.toString(), Map.of("number", d.summary().invoiceNumber()));
             return bytes;
         } catch (java.io.IOException e) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "PDF_FAILED", "The invoice could not be produced");

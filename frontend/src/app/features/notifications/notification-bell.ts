@@ -2,12 +2,13 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { TPipe } from '../../core/i18n/i18n';
 import { Inbox, NotificationItem } from '../../core/legal-models';
 
 /** Header bell: unread count, recent notifications, mark read. Polls politely; notifications carry no case detail. */
 @Component({
   selector: 'lx-notification-bell',
-  imports: [DatePipe],
+  imports: [DatePipe, TPipe],
   template: `
     <div class="relative">
       <button class="lx-btn-ghost relative" type="button" (click)="toggle()" [attr.aria-expanded]="open()" aria-haspopup="true"
@@ -16,10 +17,10 @@ import { Inbox, NotificationItem } from '../../core/legal-models';
         @if (unread() > 0) { <span class="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-gold px-1 text-center text-xs font-semibold text-navy">{{ unread() > 99 ? '99+' : unread() }}</span> }
       </button>
       @if (open()) {
-        <div class="absolute right-0 z-20 mt-2 w-80 rounded-xl border border-navy/10 bg-white shadow-lg" role="region" aria-label="Notifications">
+        <div class="absolute right-0 z-20 mt-2 w-80 rounded-xl border border-navy/10 bg-white shadow-lg" role="region" [attr.aria-label]="'Notifications' | t">
           <div class="flex items-center justify-between border-b border-navy/10 px-4 py-2">
-            <h2 class="text-sm font-semibold text-navy">Notifications</h2>
-            @if (unread() > 0) { <button class="text-xs text-navy underline" type="button" (click)="readAll()">Mark all read</button> }
+            <h2 class="text-sm font-semibold text-navy">{{ 'Notifications' | t }}</h2>
+            @if (unread() > 0) { <button class="text-xs text-navy underline" type="button" (click)="readAll()">{{ 'Mark all read' | t }}</button> }
           </div>
           <ul class="max-h-80 divide-y divide-navy/5 overflow-y-auto">
             @for (n of items(); track n.id) {

@@ -113,3 +113,19 @@ describe('Shell', () => {
     f.nativeElement.remove();
   });
 });
+
+describe('Shell language', () => {
+  afterEach(() => localStorage.removeItem('lexora.lang'));
+
+  it('shows the sidebar, group headings and collapse button in French and in Kinyarwanda', () => {
+    localStorage.setItem('lexora.lang', 'fr');
+    let el = setup().nativeElement as HTMLElement;
+    expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent!.trim())).toEqual(expect.arrayContaining(['Tableau de bord', 'Dossiers', 'Mes accès']));
+    expect(el.querySelector('nav')!.textContent).toContain('Espace de travail');
+    expect(el.textContent).toContain('Réduire');
+    TestBed.resetTestingModule();
+    localStorage.setItem('lexora.lang', 'rw');
+    el = setup().nativeElement as HTMLElement;
+    expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent!.trim())).toEqual(expect.arrayContaining(['Ikibaho', 'Abakiliya']));
+  });
+});

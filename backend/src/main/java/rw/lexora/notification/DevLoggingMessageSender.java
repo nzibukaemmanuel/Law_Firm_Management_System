@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("dev")
 @ConditionalOnExpression("'${spring.mail.host:}' == ''")
-public class DevLoggingMessageSender implements MessageSender {
+public class DevLoggingMessageSender implements MailTransport {
     private static final Logger log = LoggerFactory.getLogger(DevLoggingMessageSender.class);
 
     @Override
-    public Status status() {
-        return new Status("DEV_LOG", "Development mode: emails are printed in the backend console and are not sent.");
+    public MessageSender.Status status() {
+        return new MessageSender.Status("DEV_LOG", "Development mode: emails are printed in the backend console and are not sent.");
     }
 
     @Override

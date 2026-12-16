@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("!dev")
 @ConditionalOnExpression("'${spring.mail.host:}' == ''")
-public class NoopMessageSender implements MessageSender {
+public class NoopMessageSender implements MailTransport {
     private static final Logger log = LoggerFactory.getLogger(NoopMessageSender.class);
 
     @Override
-    public Status status() {
-        return new Status("OFF", "No email server is configured, so no email is sent. Set spring.mail.host and lexora.mail.from.");
+    public MessageSender.Status status() {
+        return new MessageSender.Status("OFF", "No email server is configured, so no email is sent. Set spring.mail.host and lexora.mail.from.");
     }
 
     @Override

@@ -11,6 +11,8 @@ describe('AuthService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
+    localStorage.clear(); // other specs (language choice) may have left a setting behind
+    sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     auth = TestBed.inject(AuthService);
     http = TestBed.inject(HttpTestingController);

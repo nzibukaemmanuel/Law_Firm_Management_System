@@ -1,4 +1,5 @@
 import { PasswordToggle } from '../../core/ui/password-toggle';
+import { StaffDigest } from './staff-digest';
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -12,7 +13,7 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
 
 @Component({
   selector: 'lx-account',
-  imports: [ReactiveFormsModule, PasswordToggle],
+  imports: [ReactiveFormsModule, PasswordToggle, StaffDigest],
   template: `
     <section class="mx-auto max-w-3xl space-y-6">
       <h1 class="font-serif text-3xl font-semibold text-navy">Account & security</h1>
@@ -72,6 +73,8 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
         }
         @if (mfaError()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ mfaError() }}</p> }
       </div>
+
+      <lx-staff-digest />
 
       <div class="lx-card">
         <h2 class="text-lg font-semibold">Sessions</h2>

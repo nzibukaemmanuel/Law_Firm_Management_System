@@ -1,12 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { ClientPaging } from '../../core/ui/client-paging';
 import { TableSearch } from '../../core/ui/table-search';
 import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
-import { AppointmentItem, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
+import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
 
 interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
@@ -227,7 +228,10 @@ interface PortalHome {
                 @for (m of messages(); track m.id) {
                   <li [class]="m.senderKind === 'CLIENT' ? 'ml-8 rounded-lg bg-navy/5 p-3' : 'mr-8 rounded-lg bg-soft p-3'">
                     <span class="font-medium">{{ m.senderName }}</span> <span class="text-xs text-navy/70">{{ m.createdAt | date: 'medium' }} {{ m.matterReference }}</span>
-                    <p class="mt-1 whitespace-pre-line">{{ m.body }}</p></li>
+                    <p class="mt-1 whitespace-pre-line">{{ m.body }}</p>
+                    @for (f of m.attachments ?? []; track f.id) {
+                      <button type="button" class="mt-1 block text-left text-xs text-slate underline" (click)="downloadAttachment(f)">{{ f.filename }} ({{ (f.sizeBytes / 1024).toFixed(0) }} KB)</button>
+                    }</li>
                 } @empty { <li class="text-navy/70">No messages yet.</li> }
               </ul>
               <form [formGroup]="msgForm" (ngSubmit)="send()" class="mt-3 flex gap-2" novalidate>
@@ -235,6 +239,10 @@ interface PortalHome {
                 <input id="pm-b" class="lx-input flex-1" formControlName="body" placeholder="Write to your law firm" />
                 <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send</button>
               </form>
+              <div class="mt-2">
+                <label class="lx-label" for="pm-f">Attach files (optional, up to 5)</label>
+                <input id="pm-f" type="file" multiple class="lx-input" (change)="pickAttachments($event)" />
+              </div>
               <p class="mt-2 text-xs text-navy/70">For urgent matters, please phone your lawyer. Messages are not monitored around the clock.</p>
             </div>
           }
@@ -391,6 +399,12 @@ export class PortalPage {
     });
   }
 
+  protected pickAttachments(e: Event): void { this.attachFiles = Array.from((e.target as HTMLInputElement).files ?? []).slice(0, 5); }
+
+  protected downloadAttachment(f: MessageAttachment): void {
+    this.api.blob(`/portal/messages/attachments/${f.id}`).subscribe({ next: (r) => saveBlob(r.body as Blob, f.filename), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
   protected sendContact(): void {
     this.busy.set(true);
     this.error.set(null);
@@ -407,9 +421,20 @@ export class PortalPage {
   protected send(): void {
     if (this.msgForm.invalid) return;
     this.busy.set(true);
-    this.api.post('/portal/messages', this.msgForm.getRawValue()).subscribe({
-      next: () => { this.busy.set(false); this.msgForm.reset(); this.open('messages'); },
+    this.error.set(null);
+    const files = this.attachFiles;
+    const done = () => { this.busy.set(false); this.attachFiles = []; this.msgForm.reset(); this.open('messages'); };
+    this.api.post<{ id: string }>('/portal/messages', this.msgForm.getRawValue()).subscribe({
+      next: (m) => {
+        if (!files.length) { done(); return; }
+        forkJoin(files.map((f) => { const form = new FormData(); form.append('file', f); return this.api.upload(`/portal/messages/${m.id}/attachments`, form); })).subscribe({
+          next: done,
+          error: (e) => { this.busy.set(false); this.error.set('Your message was sent, but a file could not be attached: ' + errorMessage(e)); this.open('messages'); },
+        });
+      },
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
     });
   }
+
+  private attachFiles: File[] = [];
 }

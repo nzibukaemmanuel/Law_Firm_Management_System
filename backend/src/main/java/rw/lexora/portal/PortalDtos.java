@@ -16,8 +16,19 @@ public final class PortalDtos {
     public record DeleteMessageRequest(@NotBlank @Size(max = 500) String reason) {}
     public record MessageRequest(@NotBlank @Size(max = 4000) String body, UUID matterId) {}
 
+    public record Attachment(UUID id, String filename, long sizeBytes) {}
+
     public record Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
-                          Instant createdAt, boolean read) {}
+                          Instant createdAt, boolean read, java.util.List<Attachment> attachments) {
+        public Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
+                       Instant createdAt, boolean read) {
+            this(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, java.util.List.of());
+        }
+
+        public Message withAttachments(java.util.List<Attachment> files) {
+            return new Message(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, files);
+        }
+    }
 
     public record CommunicationRequest(@NotBlank String channel, @NotBlank String direction,
                                        @NotBlank @Size(max = 2000) String summary, UUID matterId, Instant occurredAt) {}

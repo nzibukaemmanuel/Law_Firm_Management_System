@@ -116,6 +116,30 @@ describe('PortalPage', () => {
     ctl.verify();
   });
 
+  it('sends the message first, then each chosen file to it, and lists attachments', () => {
+    const { f, ctl } = setup();
+    const t = [...f.nativeElement.querySelectorAll('[role=tab]')].find((b: HTMLElement) => b.textContent?.includes('Messages')) as HTMLButtonElement;
+    t.click();
+    ctl.expectOne('/api/v1/portal/messages').flush(env([{ id: 'x', senderKind: 'STAFF', senderName: 'Jane Doe', body: 'Form attached', createdAt: '2026-12-14T08:00:00Z', read: false,
+      attachments: [{ id: 'a1', filename: 'form.pdf', sizeBytes: 2048 }] }]));
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('form.pdf');
+
+    const input = f.nativeElement.querySelector('#pm-b') as HTMLInputElement;
+    input.value = 'My ID';
+    input.dispatchEvent(new Event('input'));
+    const files = f.nativeElement.querySelector('#pm-f') as HTMLInputElement;
+    Object.defineProperty(files, 'files', { value: [new File(['%PDF'], 'id.pdf', { type: 'application/pdf' })] });
+    files.dispatchEvent(new Event('change'));
+    (f.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    ctl.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/portal/messages').flush(env({ id: 'm9' }));
+    const up = ctl.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/portal/messages/m9/attachments');
+    expect(up.request.body instanceof FormData).toBe(true);
+    up.flush(env({ id: 'a2', filename: 'id.pdf', sizeBytes: 4 }));
+    ctl.expectOne('/api/v1/portal/messages').flush(env([]));
+    ctl.verify();
+  });
+
   const tab = (f: { nativeElement: HTMLElement }, label: string) =>
     [...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
 

@@ -33,9 +33,12 @@ public class ClientCommsService {
     private final MatterAccessService matters;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final MessageAttachmentService attachments;
 
     public ClientCommsService(JdbcTemplate jdbc, UserAdminService userAdmin, MatterAccessService matters,
-                              NotificationService notifications, AuditService audit) {
+                              NotificationService notifications, AuditService audit,
+                              MessageAttachmentService attachments) {
+        this.attachments = attachments;
         this.jdbc = jdbc;
         this.userAdmin = userAdmin;
         this.matters = matters;
@@ -137,13 +140,26 @@ public class ClientCommsService {
     @Transactional(readOnly = true)
     public List<Message> messages(UUID clientId) {
         requireClient(clientId);
-        return jdbc.query("""
+        List<Message> visible = jdbc.query("""
                 select m.id, m.matter_id, x.reference, m.sender_kind, u.full_name, m.body, m.created_at, m.read_at is not null
                 from messages m join users u on u.id = m.sender_user_id left join matters x on x.id = m.matter_id
                 where m.client_id = ? order by m.created_at
                 """, (rs, i) -> new Message(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                 rs.getString(4), rs.getString(5), rs.getString(6), rs.getTimestamp(7).toInstant(), rs.getBoolean(8)), clientId)
                 .stream().filter(m -> m.matterId() == null || matters.canRead(m.matterId())).toList();
+        return attachments.enrich(visible);
+    }
+
+    public rw.lexora.portal.PortalDtos.Attachment attach(UUID clientId, UUID messageId, org.springframework.web.multipart.MultipartFile file) {
+        requireClient(clientId);
+        Message m = messages(clientId).stream().filter(x -> x.id().equals(messageId)).findFirst().orElseThrow(() -> ApiException.notFound("Message"));
+        if (m.matterId() != null) matters.requireWritable(m.matterId());
+        return attachments.attach(clientId, messageId, "STAFF", file);
+    }
+
+    public rw.lexora.documents.DocumentService.FileContent attachment(UUID clientId, UUID attachmentId) {
+        requireClient(clientId);
+        return attachments.open(clientId, attachmentId, matters::canRead);
     }
 
     public Message send(UUID clientId, MessageRequest req) {
@@ -169,7 +185,9 @@ public class ClientCommsService {
         Message m = messages(clientId).stream().filter(x -> x.id().equals(messageId)).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Message"));
         UUID sender = jdbc.queryForObject("select sender_user_id from messages where id = ?", UUID.class, messageId);
+        List<String> files = attachments.keysOf(messageId);
         jdbc.update("delete from messages where id = ? and client_id = ?", messageId, clientId);
+        attachments.removeFiles(files);
         Map<String, Object> details = new java.util.LinkedHashMap<>();
         details.put("messageId", messageId.toString());
         details.put("senderKind", m.senderKind());

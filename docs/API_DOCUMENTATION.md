@@ -208,6 +208,9 @@ Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the lo
 | GET | /portal-requests/contact-changes | Staff queue of pending changes (PORTAL_MANAGE) |
 | POST | /portal-requests/contact-changes/{id}/accept, /reject | Accept updates the client record; reject needs a reason the client sees. Audit stores field names only |
 | GET / POST | /portal/messages | The client's thread; posting to a matter requires it to be theirs; notifies the matter's lawyers |
+| POST | /portal/messages/{id}/attachments | Multipart `file` on a message the client wrote (max 5 per message; same type, size and virus checks as any upload) |
+| GET | /portal/messages/attachments/{id} | Downloads a file on a message in the client's own thread |
+| POST / GET | /clients/{clientId}/messages/{id}/attachments, /clients/{clientId}/messages/attachments/{id} | Staff side: attach to a message you wrote (COMMUNICATION_SEND, matter writable); download (CLIENT_READ, matter readable). Message lists include `attachments` |
 
 Other change: malformed JSON, missing parameters/parts and wrongly typed values now return 400 `BAD_REQUEST` instead of 500.
 

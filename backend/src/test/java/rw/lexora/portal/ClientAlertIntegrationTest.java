@@ -97,7 +97,7 @@ class ClientAlertIntegrationTest extends ApiTestBase {
         List<Message> got = waitFor(p.email(), 2);
         assertThat(got).hasSize(2);
         assertThat(got).allSatisfy(m -> assertThat(m.body()).doesNotContain("987654").doesNotContain("987,654").doesNotContain("merger").doesNotContain("passport"));
-        assertThat(got).extracting(Message::subject).anyMatch(s -> s.contains("invoices")).anyMatch(s -> s.contains("documents"));
+        assertThat(got).extracting(Message::subject).anyMatch(s -> s.contains("new invoice")).anyMatch(s -> s.contains("documents"));
     }
 
     @Test

@@ -78,7 +78,25 @@ Both are optional and switched on by configuration in `.env.prod`:
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `LEXORA_MAIL_FROM` | SMTP server and the sender address. All of host and from address are needed. |
 | `SMS_USERNAME`, `SMS_API_KEY`, `SMS_SENDER_ID` | Africa's Talking account. Use username `sandbox` and `SMS_BASE_URL=https://api.sandbox.africastalking.com` to test without sending real messages. |
 
-Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets will not arrive. A delivery failure is logged without the address or text. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.
+Without `SPRING_MAIL_HOST` no email is sent, so invitations and password resets will not arrive. When it is set, every message is stored in the `email_outbox` table first. If the mail server is down or refuses it, it is retried after 1, 5, 15 and 60 minutes, then every few hours, for about a day, then marked failed. The text of a message is erased from the table as soon as it is sent or given up on. Administration > Email delivery lists messages that are retrying or failed (recipient and subject only), and the System status page turns amber when one is stuck for over an hour or has failed. A delivery failure is logged without the address or text.
+
+### Choosing and setting up an email provider
+
+Use an address on the firm's own domain as the sender (for example `no-reply@yourfirm.rw`), never a personal Gmail. Any SMTP service works; the usual choices are:
+
+| Provider | `SPRING_MAIL_HOST` | Port | Username / password |
+|---|---|---|---|
+| Microsoft 365 | `smtp.office365.com` | 587 | the mailbox, with SMTP AUTH enabled for it by the Microsoft admin |
+| Google Workspace | `smtp.gmail.com` | 587 | the mailbox, with an App Password (needs 2-step verification) |
+| Amazon SES | `email-smtp.<region>.amazonaws.com` | 587 | SMTP credentials created in SES (not the AWS keys); verify the domain first |
+| Brevo, Mailgun, SendGrid | the host shown in the provider's SMTP page | 587 | the SMTP login the provider gives |
+
+Then, on the sending domain's DNS (the provider shows the exact records; without them mail lands in spam):
+1. **SPF**: a TXT record that lists the provider as an allowed sender.
+2. **DKIM**: the CNAME or TXT records the provider gives you, so each message is signed.
+3. **DMARC**: a TXT record at `_dmarc` such as `v=DMARC1; p=none; rua=mailto:postmaster@yourfirm.rw`. Start with `p=none`, read the reports for two weeks, then move to `quarantine`.
+
+Finally open Administration > Email delivery and send a test to an outside address (Gmail or Outlook), and check it arrives in the inbox, not in spam. SMS goes only to staff with a phone number, in Rwandan format, and carries no case detail. Sender-ID registration with the network operators is the firm's task.
 
 ## Virus scanning
 

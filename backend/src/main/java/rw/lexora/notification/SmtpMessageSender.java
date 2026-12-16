@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @ConditionalOnExpression("'${spring.mail.host:}' != ''")
-public class SmtpMessageSender implements MessageSender {
+public class SmtpMessageSender implements MailTransport {
     private static final Logger log = LoggerFactory.getLogger(SmtpMessageSender.class);
 
     private final JavaMailSender mail;
@@ -33,6 +33,9 @@ public class SmtpMessageSender implements MessageSender {
         this.server = host + ":" + port;
         log.info("Email sending is on: server {}:{}, sent from {}", host, port, from);
     }
+
+    @Override
+    public boolean queued() { return true; }
 
     @Override
     public void send(String toEmail, String subject, String body) {
@@ -56,8 +59,8 @@ public class SmtpMessageSender implements MessageSender {
     }
 
     @Override
-    public Status status() {
-        return new Status("SMTP", "Sending through " + server + " as " + from);
+    public MessageSender.Status status() {
+        return new MessageSender.Status("SMTP", "Sending through " + server + " as " + from);
     }
 
     /**

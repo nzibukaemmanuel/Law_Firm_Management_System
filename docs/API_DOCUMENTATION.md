@@ -182,6 +182,8 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
 | Method | Path | Notes |
 |---|---|---|
+| GET | /portal/help | The firm's contact card and the lead lawyer (name, email, matter) on each of the client's open matters |
+| GET / PUT | /portal-requests/contact-card | PORTAL_MANAGE. Read and edit the contact card (phone, email, address, hours, urgent note) |
 | GET | /portal/signature-requests | Documents the firm asked the client to accept online (newest pending first) |
 | GET | /portal/signature-requests/{id}/document | The exact version that was sent, whatever the document says today |
 | POST | /portal/signature-requests/{id}/sign | `{typedName (3+ chars), confirm: true}`. Records name, time, IP, user agent and the version checksum; 409 `DOCUMENT_CHANGED` if the stored version no longer matches. A simple online acceptance, not a qualified electronic signature |

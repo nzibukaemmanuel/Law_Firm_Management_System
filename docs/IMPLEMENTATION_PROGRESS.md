@@ -164,7 +164,7 @@
 | Unauthorized document downloads blocked | Pending (Phase 3) |
 | No duplicate payments | Pending (Phase 5) |
 | Reports respect permissions | Pending (Phase 7) |
-| Backup restore verified | Pending (Phase 8) |
+| Backup restore verified | Verified on the production stack in Phase 8 (back up, change data, restore). Re-checked 2026-12-16 on a throwaway PostgreSQL 17 with all 28 migrations: `pg_dump --format=custom`, drop the database, `pg_restore --no-owner`, 58 tables and role, permission and audit data identical. Repeat on the real stack before go-live and every quarter |
 
 **Known limitations**: no email provider yet (dev logs messages); MFA not yet enforced by policy for privileged roles; no QR image for MFA; rate limiter is in-memory; access-token revocation relies on the 10-minute lifetime plus per-request user status/permission lookup.
 

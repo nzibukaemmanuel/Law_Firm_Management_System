@@ -32,8 +32,11 @@ public class PortalService {
     private final DocumentStorage storage;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final ClientUpdateService updates;
 
-    public PortalService(JdbcTemplate jdbc, DocumentStorage storage, NotificationService notifications, AuditService audit) {
+    public PortalService(JdbcTemplate jdbc, DocumentStorage storage, NotificationService notifications, AuditService audit,
+                         ClientUpdateService updates) {
+        this.updates = updates;
         this.jdbc = jdbc;
         this.storage = storage;
         this.notifications = notifications;
@@ -86,6 +89,37 @@ public class PortalService {
     }
 
     @Transactional(readOnly = true)
+    public Home home() {
+        UUID c = clientId();
+        NextAppointment next = jdbc.query("""
+                select a.topic, a.preferred_start, a.duration_minutes, e.location from appointment_requests a
+                left join calendar_events e on e.id = a.event_id
+                where a.client_id = ? and a.status = 'CONFIRMED' and a.preferred_start >= now()
+                  and (e.id is null or e.status = 'SCHEDULED')
+                order by a.preferred_start limit 1
+                """, rs -> rs.next() ? new NextAppointment(rs.getString(1), rs.getTimestamp(2).toInstant(), rs.getInt(3),
+                rs.getString(4)) : null, c);
+        return new Home(next,
+                count("select count(*) from messages where client_id = ? and sender_kind = 'STAFF' and read_at is null", c),
+                count("select count(*) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID') and balance > 0", c),
+                count("select count(*) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID') and balance > 0 and due_date < current_date", c),
+                jdbc.queryForObject("select coalesce(sum(balance), 0) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID')", Long.class, c),
+                jdbc.queryForObject("""
+                        select count(*) from documents d where d.shared_with_client and d.status = 'ACTIVE'
+                          and d.confidentiality <> 'HIGHLY_CONFIDENTIAL' and d.updated_at > now() - interval '14 days'
+                          and (d.client_id = ? or d.matter_id in (select id from matters where client_id = ?))
+                        """, Integer.class, c, c),
+                count("select count(*) from portal_uploads where client_id = ? and status = 'PENDING'", c),
+                count("select count(*) from appointment_requests where client_id = ? and status = 'PENDING'", c),
+                count("select count(*) from matters where client_id = ? and status not in ('CLOSED','ARCHIVED')", c));
+    }
+
+    private int count(String sql, UUID clientId) {
+        Integer n = jdbc.queryForObject(sql, Integer.class, clientId);
+        return n == null ? 0 : n;
+    }
+
+    @Transactional(readOnly = true)
     public List<PortalMatter> matters() {
         return jdbc.query("""
                 select m.id, m.reference, m.title, m.status, cat.name, m.opened_on,
@@ -97,6 +131,16 @@ public class PortalService {
                 rs.getString(5), rs.getDate(6).toLocalDate(), rs.getString(7)), clientId());
     }
 
+
+    /** What the firm has told the client about one of their own matters. Someone else's matter is "not found". */
+    @Transactional(readOnly = true)
+    public List<ClientUpdateService.ProgressItem> progress(UUID matterId) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from matters where id = ? and client_id = ?)",
+                Boolean.class, matterId, clientId()))) {
+            throw ApiException.notFound("Matter");
+        }
+        return updates.progressFor(matterId);
+    }
 
     @Transactional(readOnly = true)
     public List<PortalDocument> documents() {

@@ -28,8 +28,16 @@ public class PortalController {
     @GetMapping("/funds")
     public ApiResponse<Funds> funds() { return ApiResponse.ok(service.funds()); }
 
+    @GetMapping("/home")
+    public ApiResponse<Home> home() { return ApiResponse.ok(service.home()); }
+
     @GetMapping("/matters")
     public ApiResponse<List<PortalMatter>> matters() { return ApiResponse.ok(service.matters()); }
+
+    @GetMapping("/matters/{id}/progress")
+    public ApiResponse<List<ClientUpdateService.ProgressItem>> progress(@PathVariable UUID id) {
+        return ApiResponse.ok(service.progress(id));
+    }
 
     @GetMapping("/documents")
     public ApiResponse<List<PortalDocument>> documents() { return ApiResponse.ok(service.documents()); }

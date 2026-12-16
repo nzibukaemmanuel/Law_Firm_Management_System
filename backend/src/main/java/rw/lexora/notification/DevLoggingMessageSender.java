@@ -14,6 +14,11 @@ public class DevLoggingMessageSender implements MessageSender {
     private static final Logger log = LoggerFactory.getLogger(DevLoggingMessageSender.class);
 
     @Override
+    public Status status() {
+        return new Status("DEV_LOG", "Development mode: emails are printed in the backend console and are not sent.");
+    }
+
+    @Override
     public void send(String toEmail, String subject, String body) {
         log.info("[DEV EMAIL] to={} subject={}\n{}", toEmail, subject, body);
     }

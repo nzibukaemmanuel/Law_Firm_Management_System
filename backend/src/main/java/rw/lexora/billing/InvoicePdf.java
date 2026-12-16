@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.text.NumberFormat;
 import java.util.Locale;
 import rw.lexora.billing.BillingDtos.InvoiceDetail;
+import rw.lexora.firm.FirmProfile;
 import rw.lexora.billing.BillingDtos.Item;
 import rw.lexora.billing.BillingDtos.Payment;
 
@@ -27,7 +28,7 @@ final class InvoicePdf {
 
     private InvoicePdf() {}
 
-    static byte[] render(InvoiceDetail d) throws IOException {
+    static byte[] render(InvoiceDetail d, FirmProfile firm) throws IOException {
         var s = d.summary();
         NumberFormat n = NumberFormat.getIntegerInstance(Locale.ENGLISH);
         Font brand = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, GOLD);
@@ -40,9 +41,10 @@ final class InvoicePdf {
             Document doc = new Document(PageSize.A4, 40, 40, 48, 48);
             PdfWriter.getInstance(doc, out);
             doc.addTitle("Invoice " + s.invoiceNumber());
-            doc.addCreator("LEXORA");
+            doc.addCreator(firm.name());
             doc.open();
-            doc.add(new Paragraph("LEXORA", brand));
+            doc.add(new Paragraph(firm.name(), brand));
+            for (String line : firm.lines()) doc.add(new Paragraph(line, small));
             doc.add(new Paragraph("Invoice " + s.invoiceNumber(), title));
             String status = "VOID".equals(s.status()) ? "VOID" : s.status().replace('_', ' ');
             Paragraph meta = new Paragraph("Status: " + status, small);

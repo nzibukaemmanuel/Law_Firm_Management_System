@@ -41,9 +41,12 @@ public class InvoiceService {
 
     private final rw.lexora.portal.ClientAlertService alerts;
     private final rw.lexora.notification.NotificationService notifications;
+    private final rw.lexora.firm.FirmProfileService firm;
 
     public InvoiceService(JdbcTemplate jdbc, MatterAccessService matters, AuditService audit, ApprovalService approvals,
-                          rw.lexora.portal.ClientAlertService alerts, rw.lexora.notification.NotificationService notifications) {
+                          rw.lexora.portal.ClientAlertService alerts, rw.lexora.notification.NotificationService notifications,
+                          rw.lexora.firm.FirmProfileService firm) {
+        this.firm = firm;
         this.alerts = alerts;
         this.notifications = notifications;
         this.jdbc = jdbc;
@@ -375,7 +378,7 @@ public class InvoiceService {
         InvoiceDetail d = get(id);
         if ("DRAFT".equals(d.summary().status())) throw invalid("Issue the invoice before downloading it");
         try {
-            byte[] bytes = InvoicePdf.render(d);
+            byte[] bytes = InvoicePdf.render(d, firm.get());
             audit.record("INVOICE_DOWNLOADED", "INVOICE", id.toString(), Map.of("number", d.summary().invoiceNumber()));
             return bytes;
         } catch (java.io.IOException e) {
@@ -396,7 +399,7 @@ public class InvoiceService {
         if (!Boolean.TRUE.equals(mine)) throw ApiException.notFound("Invoice");
         try {
             InvoiceDetail d = detail(id);
-            byte[] bytes = InvoicePdf.render(d);
+            byte[] bytes = InvoicePdf.render(d, firm.get());
             audit.record("PORTAL_INVOICE_DOWNLOADED", "INVOICE", id.toString(), Map.of("number", d.summary().invoiceNumber()));
             return bytes;
         } catch (java.io.IOException e) {

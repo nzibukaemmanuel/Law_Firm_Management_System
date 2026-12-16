@@ -54,6 +54,37 @@ public class PortalService {
                 """, (rs, i) -> new Me(rs.getString(1), rs.getString(2), CurrentUser.require().fullName()), clientId());
     }
 
+    /**
+     * What the firm holds for this client, newest first, with the balance after each line. Only system wording is shown:
+     * the description staff type on an entry can hold internal remarks, so it is not sent to the client.
+     */
+    @Transactional(readOnly = true)
+    public Funds funds() {
+        UUID c = clientId();
+        record Raw(LocalDate date, String kind, long amount, String method, String reference, String invoice) {}
+        List<Raw> rows = jdbc.query("""
+                select e.entry_date, e.kind, e.signed_amount, e.method, e.reference, i.invoice_number
+                from trust_entries e left join invoices i on i.id = e.invoice_id
+                where e.client_id = ? order by e.entry_date, e.created_at, e.id
+                """, (rs, n) -> new Raw(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getLong(3), rs.getString(4),
+                rs.getString(5), rs.getString(6)), c);
+        long running = 0;
+        List<FundsEntry> out = new java.util.ArrayList<>();
+        for (Raw r : rows) {
+            running += r.amount();
+            String label = switch (r.kind()) {
+                case "DEPOSIT" -> "Money received from you";
+                case "WITHDRAWAL" -> "Money paid out";
+                case "INVOICE_TRANSFER" -> "Paid towards invoice " + r.invoice();
+                default -> "Correction";
+            };
+            out.add(new FundsEntry(r.date(), label, r.amount(), running, r.reference()));
+        }
+        java.util.Collections.reverse(out);
+        Long held = jdbc.query("select balance from trust_accounts where client_id = ?", rs -> rs.next() ? rs.getLong(1) : 0L, c);
+        return new Funds(held == null ? 0 : held, out);
+    }
+
     @Transactional(readOnly = true)
     public List<PortalMatter> matters() {
         return jdbc.query("""

@@ -182,6 +182,7 @@ Payment rules: methods CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, CHEQUE; the invo
 Requires `PORTAL_ACCESS` (the CLIENT role only). The client is taken from the login (`client_users`), never from a parameter. Staff roles get 403 here, and portal users get 403 on every staff endpoint.
 | Method | Path | Notes |
 |---|---|---|
+| GET | /portal/funds | Money the firm holds for the client: `{balance, entries[{date, label, amount (negative = paid out), balanceAfter, reference}]}`, newest first. Labels are the system's own wording; the description staff typed on the entry is never sent to the client |
 | GET | /portal/me | Client name and reference |
 | GET | /portal/matters | Reference, title, status, category, opened date, lead lawyer only (no notes, parties, timeline) |
 | GET | /portal/documents | Only `shared_with_client`, ACTIVE, not HIGHLY_CONFIDENTIAL, belonging to the client or the client's matters |

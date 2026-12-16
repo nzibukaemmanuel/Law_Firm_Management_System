@@ -9,7 +9,7 @@ import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
 
-type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+type Tab = 'funds' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 @Component({
@@ -105,6 +105,24 @@ type Tab = 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'mes
             </ul>
             <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number.</p>
           }
+          @case ('funds') {
+            <div class="lx-card">
+              <p class="text-sm text-navy/70">Money your law firm holds for you, for example an advance towards fees.</p>
+              <p class="mt-1 text-3xl font-semibold text-navy" role="status">{{ rwf(funds()?.balance ?? 0) }}</p>
+              <p class="text-sm text-navy/70">held for you today</p>
+            </div>
+            <ul class="mt-3 space-y-2">
+              @for (e of funds()?.entries ?? []; track $index) {
+                <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span><span class="font-medium">{{ e.label }}</span>
+                    <span class="block text-xs text-navy/70">{{ e.date | date: 'mediumDate' }}@if (e.reference) { - ref {{ e.reference }} }</span></span>
+                  <span class="text-right"><span [class]="e.amount < 0 ? 'font-semibold text-danger' : 'font-semibold text-success'">{{ e.amount < 0 ? '-' : '+' }}{{ rwf(e.amount < 0 ? -e.amount : e.amount) }}</span>
+                    <span class="block text-xs text-navy/70">balance {{ rwf(e.balanceAfter) }}</span></span>
+                </li>
+              } @empty { <li class="lx-card text-center text-navy/70">No money is held for you.</li> }
+            </ul>
+            <p class="mt-3 text-xs text-navy/70">If something here looks wrong, please contact your lawyer.</p>
+          }
           @case ('messages') {
             <div class="lx-card">
               <ul class="max-h-96 space-y-2 overflow-y-auto text-sm" aria-live="polite">
@@ -132,7 +150,7 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages']];
+  protected readonly tabs: [Tab, string][] = [['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['funds', 'Money held for you'], ['messages', 'Messages']];
   protected readonly tab = signal<Tab>('matters');
   protected readonly me = signal<PortalMe | null>(null);
   protected readonly matters = signal<PortalMatter[]>([]);
@@ -141,6 +159,7 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly funds = signal<{ balance: number; entries: { date: string; label: string; amount: number; balanceAfter: number; reference: string | null }[] } | null>(null);
   protected readonly appointments = signal<AppointmentItem[]>([]);
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
@@ -166,6 +185,7 @@ export class PortalPage {
     if (t === 'send') this.api.get<UploadItem[]>('/portal/uploads').subscribe({ next: (r) => this.uploads.set(r), error: fail });
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
+    if (t === 'funds') this.api.get<{ balance: number; entries: { date: string; label: string; amount: number; balanceAfter: number; reference: string | null }[] }>('/portal/funds').subscribe({ next: (r) => this.funds.set(r), error: fail });
     if (t === 'messages') this.api.get<MessageItem[]>('/portal/messages').subscribe({ next: (r) => this.messages.set(r), error: fail });
   }
 

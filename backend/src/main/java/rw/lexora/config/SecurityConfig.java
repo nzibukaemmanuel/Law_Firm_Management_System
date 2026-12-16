@@ -36,7 +36,9 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, JwtService jwt, UserRepository users, SecurityProperties props,
-                                    rw.lexora.identity.security.MfaPolicy mfaPolicy)
+                                    rw.lexora.identity.security.MfaPolicy mfaPolicy,
+                                    rw.lexora.identity.security.ResilientRateCounter rateCounter, rw.lexora.identity.security.ClientAddress clientAddress,
+                                    @Value("${lexora.security.account-rate-limit-per-minute:10}") int accountLimit)
             throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable) // stateless bearer-token API; no cookie sessions
@@ -59,7 +61,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/sms/inbound").permitAll() // the provider's STOP reply; guarded by a secret key
                 .requestMatchers("/api/v1/docs/**", "/api/v1/swagger-ui/**", "/api/v1/swagger-ui.html").permitAll()
                 .anyRequest().authenticated())
-            .addFilterBefore(new RateLimitFilter(props.rateLimitPerMinute()), UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(new RateLimitFilter(rateCounter, clientAddress, props.rateLimitPerMinute(), accountLimit), UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(new JwtAuthenticationFilter(jwt, users, mfaPolicy), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

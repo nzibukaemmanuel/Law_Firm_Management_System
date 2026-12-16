@@ -24,17 +24,19 @@ public class SystemStatusService {
     private final VirusScanner scanner;
     private final MessageSender mail;
     private final OfficePreviewConverter converter;
+    private final rw.lexora.identity.security.ResilientRateCounter limiter;
     private final String storageType;
     private final String storagePath;
 
     public SystemStatusService(JdbcTemplate jdbc, VirusScanner scanner, MessageSender mail,
-                               OfficePreviewConverter converter,
+                               OfficePreviewConverter converter, rw.lexora.identity.security.ResilientRateCounter limiter,
                                @Value("${lexora.storage.type:local}") String storageType,
                                @Value("${lexora.storage.local-path:./data/documents}") String storagePath) {
         this.jdbc = jdbc;
         this.scanner = scanner;
         this.mail = mail;
         this.converter = converter;
+        this.limiter = limiter;
         this.storageType = storageType;
         this.storagePath = storagePath;
     }
@@ -46,6 +48,7 @@ public class SystemStatusService {
         out.add(disk());
         out.add(email());
         out.add(converter());
+        out.add(rateLimiter());
         out.add(quarantine());
         return out;
     }
@@ -127,6 +130,14 @@ public class SystemStatusService {
         return converter.reachable()
                 ? new Check("converter", "Office preview", State.OK, "The preview converter answers. Word, Excel and PowerPoint files can be previewed.")
                 : new Check("converter", "Office preview", State.WARN, "The preview converter does not answer. Office files can still be downloaded, but not previewed, until it is back.");
+    }
+
+    /** Sign-in limits are counted in Redis; when Redis is down they fall back to this server's memory, which is weaker. */
+    private Check rateLimiter() {
+        if (limiter == null || !limiter.usesRedis()) return new Check("ratelimit", "Sign-in limits", State.OFF, "Counted in this server's memory (no Redis). Fine for one server.");
+        return limiter.degraded()
+                ? new Check("ratelimit", "Sign-in limits", State.WARN, "Redis is not answering, so sign-in limits are counted in this server's memory only.")
+                : new Check("ratelimit", "Sign-in limits", State.OK, "Counted in Redis, shared by every server.");
     }
 
     private Check quarantine() {

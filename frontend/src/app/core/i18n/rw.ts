@@ -1,5 +1,15 @@
 /** Kinyarwanda wording, keyed by the English text. A draft: have a native speaker check it before go-live. */
 export const RW: Record<string, string> = {
+  'Email notifications': 'Ubutumwa kuri imeri',
+  'We email you when something is waiting. The email never contains details: sign in to see them. It is sent in the language you are using now.': "Tukwandikira kuri imeri iyo hari ikigutegereje. Imeri ntabwo iba irimo amakuru arambuye: injira ugire ngo uyabone. Yoherezwa mu rurimi ukoresha ubu.",
+  'Saved.': 'Byabitswe.',
+  'Save': 'Bika',
+  'Documents and requests': 'Inyandiko n\'ibyifuzo',
+  'Invoices and payments': 'Inyemezabwishyu n\'ubwishyu',
+  'A new message from your law firm': 'Ubutumwa bushya buturutse ku kigo cyawe cy\'abanyamategeko',
+  'A document to send or accept, or a reply to something you sent': 'Inyandiko yo kohereza cyangwa kwemera, cyangwa igisubizo ku cyo wohereje',
+  'An answer about an appointment you asked for': 'Igisubizo ku kiganiro wasabye',
+  'A new invoice, or an answer about a payment you reported': 'Inyemezabwishyu nshya, cyangwa igisubizo ku bwishyu wamenyesheje',
   'Language': 'Ururimi',
   'Welcome': 'Murakaza neza',
   'client': 'umukiliya',

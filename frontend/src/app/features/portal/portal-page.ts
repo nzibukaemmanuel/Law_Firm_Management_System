@@ -10,6 +10,7 @@ import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
 import { PortalHelp } from './portal-help';
+import { PortalAlerts } from './portal-alerts';
 import { PortalPay, PaymentClaim } from './portal-pay';
 import { TPipe } from '../../core/i18n/i18n';
 import { LangSwitch } from '../../core/i18n/lang-switch';
@@ -30,7 +31,7 @@ interface PortalHome {
 
 @Component({
   selector: 'lx-portal',
-  imports: [PortalHelp, PortalPay, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [PortalHelp, PortalAlerts, PortalPay, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">{{ 'Welcome' | t }}{{ me() ? ', ' + me()!.fullName : '' }}</h1>
@@ -249,6 +250,7 @@ interface PortalHome {
                 <button class="lx-btn-primary" type="submit" [disabled]="busy() || !!contact()?.pending">Send for review</button>
               </form>
             </div>
+            <lx-portal-alerts />
           }
           @case ('help') { <lx-portal-help /> }
           @case ('sign') { <lx-portal-sign /> }

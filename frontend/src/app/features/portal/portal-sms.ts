@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, errorMessage } from '../../core/api.service';
-import { TPipe } from '../../core/i18n/i18n';
+import { I18n, TPipe } from '../../core/i18n/i18n';
 
 interface Groups { messages: boolean; documents: boolean; appointments: boolean; invoices: boolean }
 interface SmsView { available: boolean; phone: string | null; confirmed: boolean; stopped: boolean; groups: Groups }
@@ -47,6 +47,7 @@ const GROUPS: [keyof Groups, string][] = [['messages', 'Messages'], ['documents'
 })
 export class PortalSms {
   private readonly api = inject(ApiService);
+  private readonly i18n = inject(I18n);
   protected readonly groups = GROUPS;
   protected readonly view = signal<SmsView | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -66,19 +67,19 @@ export class PortalSms {
   }
 
   protected sendCode(phone: string): void {
-    if (!phone.trim()) { this.error.set('Enter your mobile number.'); return; }
+    if (!phone.trim()) { this.error.set(this.i18n.t('Enter your mobile number.')); return; }
     this.run(this.api.post<void>('/portal/sms/phone', { phone }), () => this.codeSent.set(true));
   }
 
   protected confirm(code: string): void {
-    if (!/^\d{6}$/.test(code.trim())) { this.error.set('Enter the 6-digit code.'); return; }
+    if (!/^\d{6}$/.test(code.trim())) { this.error.set(this.i18n.t('Enter the 6-digit code.')); return; }
     this.run(this.api.post<void>('/portal/sms/phone/confirm', { code: code.trim() }), () => { this.codeSent.set(false); this.load(); });
   }
 
   protected save(): void {
     const v = this.view();
     if (!v) return;
-    this.run(this.api.put<void>('/portal/sms/preferences', v.groups), () => this.notice.set('Saved.'));
+    this.run(this.api.put<void>('/portal/sms/preferences', v.groups), () => this.notice.set(this.i18n.t('Saved.')));
   }
 
   protected remove(): void {

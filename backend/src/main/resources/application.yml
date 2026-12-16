@@ -1,16 +1,19 @@
 spring:
   application:
     name: lexora-backend
+
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/lexora}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/lexora_db}
     username: ${DB_USERNAME:lexora}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:75@6600!}
+
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -22,8 +25,8 @@ spring:
       password: ${REDIS_PASSWORD:}
   servlet:
     multipart:
-      max-file-size: 25MB
-      max-request-size: 26MB
+      max-file-size: 8MB
+      max-request-size: 8MB
   jackson:
     default-property-inclusion: non_null
 

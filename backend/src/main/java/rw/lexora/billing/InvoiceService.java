@@ -39,7 +39,13 @@ public class InvoiceService {
     private final AuditService audit;
     private final ApprovalService approvals;
 
-    public InvoiceService(JdbcTemplate jdbc, MatterAccessService matters, AuditService audit, ApprovalService approvals) {
+    private final rw.lexora.portal.ClientAlertService alerts;
+    private final rw.lexora.notification.NotificationService notifications;
+
+    public InvoiceService(JdbcTemplate jdbc, MatterAccessService matters, AuditService audit, ApprovalService approvals,
+                          rw.lexora.portal.ClientAlertService alerts, rw.lexora.notification.NotificationService notifications) {
+        this.alerts = alerts;
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.matters = matters;
         this.audit = audit;
@@ -132,6 +138,8 @@ public class InvoiceService {
         jdbc.update("update invoices set status = 'ISSUED', invoice_number = ?, issued_on = ?, updated_at = now() where id = ?",
                 number, Date.valueOf(today), id);
         audit.record("INVOICE_ISSUED", "INVOICE", id.toString(), Map.of("number", number));
+        alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from invoices where id = ?", java.util.UUID.class, id),
+                "INVOICE_ISSUED", "Your law firm sent you an invoice", "/portal");
         return detail(id);
     }
 

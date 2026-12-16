@@ -9,9 +9,10 @@ import { Pager } from '../../core/ui/pager';
 import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
+import { I18n, TPipe } from '../../core/i18n/i18n';
 import { PortalHelp } from './portal-help';
+import { PortalAlerts } from './portal-alerts';
 import { PortalPay, PaymentClaim } from './portal-pay';
-import { TPipe } from '../../core/i18n/i18n';
 import { LangSwitch } from '../../core/i18n/lang-switch';
 import { PortalSurvey } from './portal-survey';
 import { PortalSign } from './portal-sign';
@@ -30,7 +31,7 @@ interface PortalHome {
 
 @Component({
   selector: 'lx-portal',
-  imports: [PortalHelp, PortalPay, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [PortalHelp, PortalAlerts, PortalPay, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">{{ 'Welcome' | t }}{{ me() ? ', ' + me()!.fullName : '' }}</h1>
@@ -116,139 +117,140 @@ interface PortalHome {
           @case ('send') {
             @if (docRequests().length) {
               <div class="lx-card mb-4">
-                <h2 class="text-lg font-semibold">Documents your law firm asked you for</h2>
+                <h2 class="text-lg font-semibold">{{ 'Documents your law firm asked you for' | t }}</h2>
                 <ul class="mt-2 divide-y divide-navy/5 text-sm">
                   @for (r of docRequests(); track r.id) {
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
                       <span><span class="font-medium">{{ r.title }}</span>
-                        <span class="block text-xs text-navy/70">@if (r.description) { {{ r.description }} - }@if (r.dueDate) { needed by {{ r.dueDate | date: 'mediumDate' }} }@if (r.overdue) { <strong class="text-danger"> - overdue</strong> }</span></span>
+                        <span class="block text-xs text-navy/70">@if (r.description) { {{ r.description }} - }@if (r.dueDate) { {{ 'needed by' | t }} {{ r.dueDate | date: 'mediumDate' }} }@if (r.overdue) { <strong class="text-danger"> - {{ 'overdue' | t }}</strong> }</span></span>
                       @if (r.status === 'OPEN') {
-                        <button type="button" [class]="requestId() === r.id ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="chooseRequest(r.id)">{{ requestId() === r.id ? 'Selected' : 'Send this' }}</button>
-                      } @else { <span class="lx-badge-warn">Sent, waiting for review</span> }
+                        <button type="button" [class]="requestId() === r.id ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="chooseRequest(r.id)">{{ (requestId() === r.id ? 'Selected' : 'Send this') | t }}</button>
+                      } @else { <span class="lx-badge-warn">{{ 'Sent, waiting for review' | t }}</span> }
                     </li>
                   }
                 </ul>
-                @if (requestId()) { <p class="mt-2 text-sm text-navy/70">Pick the file below and press Send: it will be sent for the document you selected.</p> }
+                @if (requestId()) { <p class="mt-2 text-sm text-navy/70">{{ 'Pick the file below and press Send: it will be sent for the document you selected.' | t }}</p> }
               </div>
             }
             <div class="lx-card">
               <h2 class="text-lg font-semibold">{{ 'Send a document to your law firm' | t }}</h2>
-              <p class="mt-1 text-sm text-navy/70">Your lawyer reviews it before it is added to your file. PDF, Word, Excel, PowerPoint, text and image files up to 25 MB.</p>
+              <p class="mt-1 text-sm text-navy/70">{{ 'Your lawyer reviews it before it is added to your file. PDF, Word, Excel, PowerPoint, text and image files up to 25 MB.' | t }}</p>
               <form class="mt-3 space-y-3" [formGroup]="uploadForm" (ngSubmit)="sendFile()" novalidate>
-                <div><label class="lx-label" for="up-f">File</label><input id="up-f" type="file" class="lx-input" (change)="pick($event)" /></div>
-                <div><label class="lx-label" for="up-m">Matter (optional)</label>
-                  <select id="up-m" class="lx-input" formControlName="matterId"><option value="">Not for a particular matter</option>
+                <div><label class="lx-label" for="up-f">{{ 'File' | t }}</label><input id="up-f" type="file" class="lx-input" (change)="pick($event)" /></div>
+                <div><label class="lx-label" for="up-m">{{ 'Matter (optional)' | t }}</label>
+                  <select id="up-m" class="lx-input" formControlName="matterId"><option value="">{{ 'Not for a particular matter' | t }}</option>
                     @for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
-                <div><label class="lx-label" for="up-n">Note (optional)</label><input id="up-n" class="lx-input" formControlName="note" maxlength="500" /></div>
-                <button class="lx-btn-primary" type="submit" [disabled]="busy() || !file()">Send</button>
+                <div><label class="lx-label" for="up-n">{{ 'Note (optional)' | t }}</label><input id="up-n" class="lx-input" formControlName="note" maxlength="500" /></div>
+                <button class="lx-btn-primary" type="submit" [disabled]="busy() || !file()">{{ 'Send' | t }}</button>
               </form>
             </div>
             <ul class="mt-4 space-y-2">
               @for (u of uploads(); track u.id) {
                 <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm"><span><span class="font-medium">{{ u.filename }}</span>
-                    <span class="block text-xs text-navy/70">Sent {{ u.createdAt | date: 'medium' }}@if (u.reviewNote) { - {{ u.reviewNote }} }</span></span>
-                  <span [class]="u.status === 'ACCEPTED' ? 'lx-badge-ok' : u.status === 'REJECTED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ u.status === 'PENDING' ? 'Waiting for review' : pretty(u.status) }}</span></li>
-              } @empty { <li class="text-sm text-navy/70">You have not sent any documents.</li> }
+                    <span class="block text-xs text-navy/70">{{ 'Sent' | t }} {{ u.createdAt | date: 'medium' }}@if (u.reviewNote) { - {{ u.reviewNote }} }</span></span>
+                  <span [class]="u.status === 'ACCEPTED' ? 'lx-badge-ok' : u.status === 'REJECTED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ (u.status === 'PENDING' ? 'Waiting for review' : pretty(u.status)) | t }}</span></li>
+              } @empty { <li class="text-sm text-navy/70">{{ 'You have not sent any documents.' | t }}</li> }
             </ul>
           }
           @case ('appointments') {
             @if (slots().length) {
               <div class="lx-card mb-4">
                 <h2 class="text-lg font-semibold">{{ 'Book a time that suits you' | t }}</h2>
-                <p class="mt-1 text-sm text-navy/70">Pick a time and it is booked straight away. Please do not put confidential details in the topic.</p>
+                <p class="mt-1 text-sm text-navy/70">{{ 'Pick a time and it is booked straight away. Please do not put confidential details in the topic.' | t }}</p>
                 <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   @for (s of slots(); track s.id) {
                     <li><button type="button" [class]="slotChoice()?.id === s.id ? 'lx-btn-primary w-full' : 'lx-btn-ghost w-full'" (click)="chooseSlot(s)">
-                      {{ s.startsAt | date: 'EEE d MMM, HH:mm' }}@if (s.location) { <span class="block text-xs font-normal">{{ s.location }}</span> }@if (s.with) { <span class="block text-xs font-normal">with {{ s.with }}</span> }</button></li>
+                      {{ s.startsAt | date: 'EEE d MMM, HH:mm' }}@if (s.location) { <span class="block text-xs font-normal">{{ s.location }}</span> }@if (s.with) { <span class="block text-xs font-normal">{{ 'with' | t }} {{ s.with }}</span> }</button></li>
                   }
                 </ul>
                 @if (slotChoice(); as c) {
                   <form class="mt-3 flex flex-wrap gap-2" [formGroup]="bookForm" (ngSubmit)="book()" novalidate>
-                    <label class="sr-only" for="bk-t">What is it about</label>
-                    <input id="bk-t" class="lx-input flex-1" formControlName="topic" maxlength="200" placeholder="What is it about?" />
-                    <button class="lx-btn-primary" type="submit" [disabled]="busy()">Book {{ c.startsAt | date: 'EEE d MMM, HH:mm' }}</button>
+                    <label class="sr-only" for="bk-t">{{ 'What is it about?' | t }}</label>
+                    <input id="bk-t" class="lx-input flex-1" formControlName="topic" maxlength="200" [placeholder]="'What is it about?' | t" />
+                    <button class="lx-btn-primary" type="submit" [disabled]="busy()">{{ 'Book' | t }} {{ c.startsAt | date: 'EEE d MMM, HH:mm' }}</button>
                   </form>
                 }
               </div>
             }
             <div class="lx-card">
               <h2 class="text-lg font-semibold">{{ 'Ask for an appointment' | t }}</h2>
-              <p class="mt-1 text-sm text-navy/70">The firm will confirm a time or suggest another. Please do not put confidential details in the topic.</p>
+              <p class="mt-1 text-sm text-navy/70">{{ 'The firm will confirm a time or suggest another. Please do not put confidential details in the topic.' | t }}</p>
               <form class="mt-3 grid gap-3 sm:grid-cols-2" [formGroup]="apptForm" (ngSubmit)="requestAppointment()" novalidate>
-                <div><label class="lx-label" for="ap-s">Preferred date and time</label><input id="ap-s" type="datetime-local" class="lx-input" formControlName="start" /></div>
-                <div><label class="lx-label" for="ap-d">Length</label><select id="ap-d" class="lx-input" formControlName="durationMinutes">
-                  <option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">90 minutes</option></select></div>
-                <div class="sm:col-span-2"><label class="lx-label" for="ap-t">Topic</label><input id="ap-t" class="lx-input" formControlName="topic" maxlength="200" /></div>
-                <div class="sm:col-span-2"><label class="lx-label" for="ap-m">Matter (optional)</label>
-                  <select id="ap-m" class="lx-input" formControlName="matterId"><option value="">Not for a particular matter</option>
+                <div><label class="lx-label" for="ap-s">{{ 'Preferred date and time' | t }}</label><input id="ap-s" type="datetime-local" class="lx-input" formControlName="start" /></div>
+                <div><label class="lx-label" for="ap-d">{{ 'Length' | t }}</label><select id="ap-d" class="lx-input" formControlName="durationMinutes">
+                  <option value="30">{{ '30 minutes' | t }}</option><option value="45">{{ '45 minutes' | t }}</option><option value="60">{{ '1 hour' | t }}</option><option value="90">{{ '90 minutes' | t }}</option></select></div>
+                <div class="sm:col-span-2"><label class="lx-label" for="ap-t">{{ 'Topic' | t }}</label><input id="ap-t" class="lx-input" formControlName="topic" maxlength="200" /></div>
+                <div class="sm:col-span-2"><label class="lx-label" for="ap-m">{{ 'Matter (optional)' | t }}</label>
+                  <select id="ap-m" class="lx-input" formControlName="matterId"><option value="">{{ 'Not for a particular matter' | t }}</option>
                     @for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
-                <div class="sm:col-span-2"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Send request</button></div>
+                <div class="sm:col-span-2"><button class="lx-btn-primary" type="submit" [disabled]="busy()">{{ 'Send request' | t }}</button></div>
               </form>
             </div>
             <ul class="mt-4 space-y-2">
               @for (a of appointments(); track a.id) {
                 <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm"><span><span class="font-medium">{{ a.topic }}</span>
-                    <span class="block text-xs text-navy/70">{{ a.preferredStart | date: 'medium' }}, {{ a.durationMinutes }} minutes@if (a.responseNote) { - {{ a.responseNote }} }</span></span>
-                  <span class="flex items-center gap-2"><span [class]="a.status === 'CONFIRMED' ? 'lx-badge-ok' : a.status === 'DECLINED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ a.status === 'PENDING' ? 'Waiting for the firm' : pretty(a.status) }}</span>
-                    @if (a.status === 'CONFIRMED' && isFuture(a.preferredStart)) { <button type="button" class="text-xs underline" (click)="cancelAppointment(a)">Cancel</button> }</span></li>
-              } @empty { <li class="text-sm text-navy/70">You have not asked for any appointments.</li> }
+                    <span class="block text-xs text-navy/70">{{ a.preferredStart | date: 'medium' }}, {{ a.durationMinutes }} {{ 'minutes' | t }}@if (a.responseNote) { - {{ a.responseNote }} }</span></span>
+                  <span class="flex items-center gap-2"><span [class]="a.status === 'CONFIRMED' ? 'lx-badge-ok' : a.status === 'DECLINED' ? 'lx-badge-bad' : 'lx-badge-warn'">{{ (a.status === 'PENDING' ? 'Waiting for the firm' : pretty(a.status)) | t }}</span>
+                    @if (a.status === 'CONFIRMED' && isFuture(a.preferredStart)) { <button type="button" class="text-xs underline" (click)="cancelAppointment(a)">{{ 'Cancel' | t }}</button> }</span></li>
+              } @empty { <li class="text-sm text-navy/70">{{ 'You have not asked for any appointments.' | t }}</li> }
             </ul>
           }
           @case ('invoices') {
             <div class="lx-card mb-3 flex flex-wrap items-end gap-3">
-              <div><label class="lx-label" for="st-p">Account statement</label>
+              <div><label class="lx-label" for="st-p">{{ 'Account statement' | t }}</label>
                 <select id="st-p" class="lx-input" [value]="statementPeriod()" (change)="statementPeriod.set($any($event.target).value)">
-                  <option value="12m">Last 12 months</option>
+                  <option value="12m">{{ 'Last 12 months' | t }}</option>
                   <option [value]="thisYear">{{ thisYear }}</option>
                   <option [value]="thisYear - 1">{{ thisYear - 1 }}</option></select></div>
-              <button type="button" class="lx-btn-ghost" [disabled]="busy()" (click)="downloadStatement()">Download statement (PDF)</button>
+              <button type="button" class="lx-btn-ghost" [disabled]="busy()" (click)="downloadStatement()">{{ 'Download statement (PDF)' | t }}</button>
             </div>
             <ul class="space-y-3">
               @for (i of invoices(); track i.id) {
                 <li class="lx-card"><div class="flex flex-wrap items-center justify-between gap-2"><p class="font-medium text-navy">{{ i.invoiceNumber }} <span class="text-sm font-normal text-navy/70">{{ i.matterReference }}</span></p>
-                    <span class="flex items-center gap-2"><span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) }}</span>
-                      <button type="button" class="text-sm font-medium text-navy underline" [attr.aria-label]="'Download PDF of invoice ' + i.invoiceNumber" (click)="downloadInvoice(i)">PDF</button></span></div>
+                    <span class="flex items-center gap-2"><span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) | t }}</span>
+                      <button type="button" class="text-sm font-medium text-navy underline" [attr.aria-label]="('Download PDF of invoice' | t) + ' ' + i.invoiceNumber" (click)="downloadInvoice(i)">PDF</button></span></div>
                   <ul class="mt-2 text-sm">@for (l of i.lines; track $index) { <li class="flex justify-between"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
-                  <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>Total {{ rwf(i.total) }}</span><span>Balance {{ rwf(i.balance) }}{{ i.dueDate ? ', due ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p>
+                  <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>{{ 'Total' | t }} {{ rwf(i.total) }}</span><span>{{ 'Balance' | t }} {{ rwf(i.balance) }}{{ i.dueDate ? ', ' + ('due' | t) + ' ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p>
                   <lx-portal-pay [invoiceId]="i.id" [invoiceNumber]="i.invoiceNumber" [balance]="i.balance" [payable]="i.balance > 0 && (i.status === 'ISSUED' || i.status === 'PARTIALLY_PAID')" [claim]="claimFor(i.id)" (changed)="loadClaims()" /></li>
               } @empty { <li class="lx-card text-center text-navy/70">{{ 'No invoices.' | t }}</li> }
             </ul>
-            <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number. Then press "I have paid" on the invoice and attach your receipt.</p>
+            <p class="mt-3 text-xs text-navy/70">{{ 'To pay, use the details your law firm gave you and quote the invoice number.' | t }} {{ 'Then press "I have paid" on the invoice and attach your receipt.' | t }}</p>
           }
           @case ('funds') {
             <div class="lx-card">
-              <p class="text-sm text-navy/70">Money your law firm holds for you, for example an advance towards fees.</p>
+              <p class="text-sm text-navy/70">{{ 'Money your law firm holds for you, for example an advance towards fees.' | t }}</p>
               <p class="mt-1 text-3xl font-semibold text-navy" role="status">{{ rwf(funds()?.balance ?? 0) }}</p>
-              <p class="text-sm text-navy/70">held for you today</p>
+              <p class="text-sm text-navy/70">{{ 'held for you today' | t }}</p>
             </div>
             <ul class="mt-3 space-y-2">
               @for (e of funds()?.entries ?? []; track $index) {
                 <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span><span class="font-medium">{{ e.label }}</span>
-                    <span class="block text-xs text-navy/70">{{ e.date | date: 'mediumDate' }}@if (e.reference) { - ref {{ e.reference }} }</span></span>
+                  <span><span class="font-medium">{{ fundsLabel(e.label) }}</span>
+                    <span class="block text-xs text-navy/70">{{ e.date | date: 'mediumDate' }}@if (e.reference) { - {{ 'ref' | t }} {{ e.reference }} }</span></span>
                   <span class="text-right"><span [class]="e.amount < 0 ? 'font-semibold text-danger' : 'font-semibold text-success'">{{ e.amount < 0 ? '-' : '+' }}{{ rwf(e.amount < 0 ? -e.amount : e.amount) }}</span>
-                    <span class="block text-xs text-navy/70">balance {{ rwf(e.balanceAfter) }}</span></span>
+                    <span class="block text-xs text-navy/70">{{ 'balance' | t }} {{ rwf(e.balanceAfter) }}</span></span>
                 </li>
-              } @empty { <li class="lx-card text-center text-navy/70">No money is held for you.</li> }
+              } @empty { <li class="lx-card text-center text-navy/70">{{ 'No money is held for you.' | t }}</li> }
             </ul>
-            <p class="mt-3 text-xs text-navy/70">If something here looks wrong, please contact your lawyer.</p>
+            <p class="mt-3 text-xs text-navy/70">{{ 'If something here looks wrong, please contact your lawyer.' | t }}</p>
           }
           @case ('details') {
             <div class="lx-card max-w-xl">
-              <h2 class="text-lg font-semibold">Your contact details</h2>
-              <p class="mt-1 text-sm text-navy/70">Tell us if your phone, email or address has changed. Your law firm checks the change before your record is updated.</p>
+              <h2 class="text-lg font-semibold">{{ 'Your contact details' | t }}</h2>
+              <p class="mt-1 text-sm text-navy/70">{{ 'Tell us if your phone, email or address has changed. Your law firm checks the change before your record is updated.' | t }}</p>
               @if (contact()?.pending; as p) {
-                <p class="mt-3 rounded-lg bg-gold/15 p-3 text-sm">Sent {{ p.createdAt | date: 'medium' }} - waiting for your law firm to review.
-                  <button type="button" class="lx-btn-ghost ml-2" (click)="withdrawContact()">Withdraw</button></p>
+                <p class="mt-3 rounded-lg bg-gold/15 p-3 text-sm">{{ 'Sent' | t }} {{ p.createdAt | date: 'medium' }} - {{ 'waiting for your law firm to review.' | t }}
+                  <button type="button" class="lx-btn-ghost ml-2" (click)="withdrawContact()">{{ 'Withdraw' | t }}</button></p>
               }
               <form class="mt-3 space-y-3" [formGroup]="contactForm" (ngSubmit)="sendContact()" novalidate>
-                <div><label class="lx-label" for="cd-p">Phone</label><input id="cd-p" class="lx-input" formControlName="phone" inputmode="tel" maxlength="30" /></div>
-                <div><label class="lx-label" for="cd-e">Email</label><input id="cd-e" class="lx-input" formControlName="email" type="email" maxlength="254" /></div>
-                <div><label class="lx-label" for="cd-a">Address</label><input id="cd-a" class="lx-input" formControlName="address" maxlength="255" /></div>
-                <div><label class="lx-label" for="cd-c">City</label><input id="cd-c" class="lx-input" formControlName="city" maxlength="100" /></div>
-                <button class="lx-btn-primary" type="submit" [disabled]="busy() || !!contact()?.pending">Send for review</button>
+                <div><label class="lx-label" for="cd-p">{{ 'Phone' | t }}</label><input id="cd-p" class="lx-input" formControlName="phone" inputmode="tel" maxlength="30" /></div>
+                <div><label class="lx-label" for="cd-e">{{ 'Email' | t }}</label><input id="cd-e" class="lx-input" formControlName="email" type="email" maxlength="254" /></div>
+                <div><label class="lx-label" for="cd-a">{{ 'Address' | t }}</label><input id="cd-a" class="lx-input" formControlName="address" maxlength="255" /></div>
+                <div><label class="lx-label" for="cd-c">{{ 'City' | t }}</label><input id="cd-c" class="lx-input" formControlName="city" maxlength="100" /></div>
+                <button class="lx-btn-primary" type="submit" [disabled]="busy() || !!contact()?.pending">{{ 'Send for review' | t }}</button>
               </form>
             </div>
+            <lx-portal-alerts />
           }
           @case ('help') { <lx-portal-help /> }
           @case ('sign') { <lx-portal-sign /> }
@@ -283,6 +285,7 @@ interface PortalHome {
 })
 export class PortalPage {
   private readonly api = inject(ApiService);
+  private readonly i18n = inject(I18n);
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
@@ -351,7 +354,7 @@ export class PortalPage {
   protected book(): void {
     const c = this.slotChoice();
     if (!c) return;
-    if (this.bookForm.invalid) { this.error.set('Say what the appointment is about.'); return; }
+    if (this.bookForm.invalid) { this.error.set(this.i18n.t('Say what the appointment is about.')); return; }
     this.busy.set(true);
     this.error.set(null);
     this.api.post(`/portal/slots/${c.id}/book`, { topic: this.bookForm.getRawValue().topic.trim() }).subscribe({
@@ -410,6 +413,12 @@ export class PortalPage {
 
   protected chooseRequest(id: string): void { this.requestId.set(this.requestId() === id ? null : id); }
 
+  /** Money-held lines come from the server in English; "Paid towards invoice X" carries a number. */
+  protected fundsLabel(label: string): string {
+    const prefix = 'Paid towards invoice ';
+    return label.startsWith(prefix) ? this.i18n.t('Paid towards invoice {n}', { n: label.slice(prefix.length) }) : this.i18n.t(label);
+  }
+
   protected pick(e: Event): void { this.file.set((e.target as HTMLInputElement).files?.[0] ?? null); }
 
   protected sendFile(): void {
@@ -430,7 +439,7 @@ export class PortalPage {
   }
 
   protected requestAppointment(): void {
-    if (this.apptForm.invalid) { this.apptForm.markAllAsTouched(); this.error.set('Choose a date and time and say what it is about.'); return; }
+    if (this.apptForm.invalid) { this.apptForm.markAllAsTouched(); this.error.set(this.i18n.t('Choose a date and time and say what it is about.')); return; }
     const v = this.apptForm.getRawValue();
     this.busy.set(true);
     this.error.set(null);

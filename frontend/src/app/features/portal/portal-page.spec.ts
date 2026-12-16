@@ -5,6 +5,11 @@ import { PortalPage } from './portal-page';
 
 const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
 
+const HOME = {
+  nextAppointment: { topic: 'Lease review', startsAt: '2027-01-05T08:00:00Z', durationMinutes: 30, location: 'Kigali office' },
+  unreadMessages: 2, unpaidInvoices: 1, overdueInvoices: 1, balanceDue: 50000, newDocuments: 0, pendingUploads: 0, pendingAppointments: 0, activeMatters: 1,
+};
+
 describe('PortalPage', () => {
   function setup() {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
@@ -12,13 +17,36 @@ describe('PortalPage', () => {
     const f = TestBed.createComponent(PortalPage);
     f.detectChanges();
     ctl.expectOne('/api/v1/portal/me').flush(env({ clientName: 'Acme Ltd', clientReference: 'CL-2026-00001', fullName: 'Aline' }));
-    ctl.expectOne('/api/v1/portal/matters').flush(env([{ id: 'm1', reference: 'MT-2026-00001', title: 'Lease dispute', status: 'ACTIVE', category: 'Litigation', openedOn: '2026-11-01', leadLawyer: 'Jane Doe' }]));
+    ctl.expectOne('/api/v1/portal/home').flush(env(HOME));
     f.detectChanges();
     return { f, ctl };
   }
 
-  it('shows the client their matter and lawyer, with no internal fields', () => {
+  /** Opens the matters tab (the page starts on Home). */
+  function openMatters(f: { nativeElement: HTMLElement; detectChanges(): void }, ctl: HttpTestingController) {
+    ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes('My matters')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/matters').flush(env([{ id: 'm1', reference: 'MT-2026-00001', title: 'Lease dispute', status: 'ACTIVE', category: 'Litigation', openedOn: '2026-11-01', leadLawyer: 'Jane Doe' }]));
+    f.detectChanges();
+  }
+
+  it('starts on a home screen that says what needs attention', () => {
     const { f } = setup();
+    const text = f.nativeElement.textContent as string;
+    expect(text).toContain('Lease review');
+    expect(text).toContain('Kigali office');
+    expect(text).toMatch(/2\s*new messages/);
+    expect(text).toContain('1 overdue');
+  });
+
+  it('opens the right section from a home tile', () => {
+    const { f, ctl } = setup();
+    ([...f.nativeElement.querySelectorAll('button.lx-card')].find((b) => b.textContent?.includes('new messages')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/messages').flush(env([]));
+  });
+
+  it('shows the client their matter and lawyer, with no internal fields', () => {
+    const { f, ctl } = setup();
+    openMatters(f, ctl);
     const text = f.nativeElement.textContent as string;
     expect(text).toContain('Acme Ltd');
     expect(text).toContain('Lease dispute');

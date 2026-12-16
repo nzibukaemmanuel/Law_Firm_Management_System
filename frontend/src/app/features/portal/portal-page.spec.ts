@@ -55,6 +55,7 @@ describe('PortalPage', () => {
 
   it('shows the progress of a matter when the client asks for it', () => {
     const { f, ctl } = setup();
+    openMatters(f, ctl);
     ([...f.nativeElement.querySelectorAll('button')].find((b) => b.textContent?.includes('See progress')) as HTMLButtonElement).click();
     ctl.expectOne('/api/v1/portal/matters/m1/progress').flush(env([{ kind: 'UPDATE', title: 'Court date set', body: 'In January.', at: '2026-12-01T08:00:00Z' }]));
     f.detectChanges();
@@ -88,9 +89,13 @@ describe('PortalPage', () => {
     const { f, ctl } = setup();
     tab(f, 'Send a document').click();
     ctl.expectOne('/api/v1/portal/matters').flush(env([]));
+    ctl.expectOne('/api/v1/portal/document-requests').flush(env([{ id: 'r1', title: 'Title deed', description: 'A scan is fine', dueDate: null, status: 'OPEN', overdue: false }]));
     ctl.expectOne('/api/v1/portal/uploads').flush(env([{ id: 'u0', filename: 'old.pdf', status: 'PENDING', createdAt: '2026-12-14T08:00:00Z' }]));
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Waiting for review');
+    expect(f.nativeElement.textContent).toContain('Title deed');
+    ([...f.nativeElement.querySelectorAll('button')].find((b) => b.textContent?.includes('Send this')) as HTMLButtonElement).click();
+    f.detectChanges();
 
     const input = f.nativeElement.querySelector('#up-f') as HTMLInputElement;
     const file = new File(['%PDF-1.4'], 'lease.pdf', { type: 'application/pdf' });
@@ -102,8 +107,10 @@ describe('PortalPage', () => {
     expect(post.request.body instanceof FormData).toBe(true);
     expect((post.request.body as FormData).get('file')).toBeTruthy();
     expect((post.request.body as FormData).has('matterId')).toBe(false);
+    expect((post.request.body as FormData).get('requestId')).toBe('r1');
     post.flush(env({}));
     ctl.expectOne('/api/v1/portal/matters').flush(env([]));
+    ctl.expectOne('/api/v1/portal/document-requests').flush(env([]));
     ctl.expectOne('/api/v1/portal/uploads').flush(env([]));
   });
 

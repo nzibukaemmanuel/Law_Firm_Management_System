@@ -53,6 +53,19 @@ describe('PortalPage', () => {
     expect(text).toContain('Jane Doe');
   });
 
+  it('shows the money held for the client with a running balance', () => {
+    const { f, ctl } = setup();
+    ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes('Money held')) as HTMLButtonElement).click();
+    ctl.expectOne('/api/v1/portal/funds').flush(env({ balance: 150000, entries: [
+      { date: '2026-12-02', label: 'Money received from you', amount: 50000, balanceAfter: 150000, reference: 'REF-1' },
+      { date: '2026-12-01', label: 'Paid towards invoice LEX-2026-0001', amount: -20000, balanceAfter: 100000, reference: null }] }));
+    f.detectChanges();
+    const text = f.nativeElement.textContent as string;
+    expect(text).toContain('Money received from you');
+    expect(text).toContain('Paid towards invoice LEX-2026-0001');
+    expect(text).toContain('ref REF-1');
+  });
+
   it('books an open time with a topic', () => {
     const { f, ctl } = setup();
     ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes('Appointments')) as HTMLButtonElement).click();

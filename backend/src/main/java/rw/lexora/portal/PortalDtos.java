@@ -50,6 +50,11 @@ public final class PortalDtos {
 
     public record Line(String description, long amount) {}
 
+    /** Money the firm holds for the client. The wording of each line is fixed by the system, never the staff's own notes. */
+    public record FundsEntry(LocalDate date, String label, long amount, long balanceAfter, String reference) {}
+
+    public record Funds(long balance, List<FundsEntry> entries) {}
+
     /** The client's home screen: what needs their attention, in numbers. Nothing here is detail of a case. */
     public record NextAppointment(String topic, Instant startsAt, int durationMinutes, String location) {}
 

@@ -57,6 +57,9 @@ public class PortalController {
     @GetMapping("/me")
     public ApiResponse<Me> me() { return ApiResponse.ok(service.me()); }
 
+    @GetMapping("/funds")
+    public ApiResponse<Funds> funds() { return ApiResponse.ok(service.funds()); }
+
     @GetMapping("/home")
     public ApiResponse<Home> home() { return ApiResponse.ok(service.home()); }
 

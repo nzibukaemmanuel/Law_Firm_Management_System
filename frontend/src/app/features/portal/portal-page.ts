@@ -13,7 +13,7 @@ import { LxSelect } from '../../core/ui/lx-select';
 interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
 interface ContactMine { current: ContactDetails; pending: { id: string; createdAt: string } | null }
 
-type Tab = 'home' | 'details' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+type Tab = 'home' | 'details' | 'funds' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 interface PortalHome {
@@ -205,6 +205,24 @@ interface PortalHome {
             </ul>
             <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number.</p>
           }
+          @case ('funds') {
+            <div class="lx-card">
+              <p class="text-sm text-navy/70">Money your law firm holds for you, for example an advance towards fees.</p>
+              <p class="mt-1 text-3xl font-semibold text-navy" role="status">{{ rwf(funds()?.balance ?? 0) }}</p>
+              <p class="text-sm text-navy/70">held for you today</p>
+            </div>
+            <ul class="mt-3 space-y-2">
+              @for (e of funds()?.entries ?? []; track $index) {
+                <li class="lx-card flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span><span class="font-medium">{{ e.label }}</span>
+                    <span class="block text-xs text-navy/70">{{ e.date | date: 'mediumDate' }}@if (e.reference) { - ref {{ e.reference }} }</span></span>
+                  <span class="text-right"><span [class]="e.amount < 0 ? 'font-semibold text-danger' : 'font-semibold text-success'">{{ e.amount < 0 ? '-' : '+' }}{{ rwf(e.amount < 0 ? -e.amount : e.amount) }}</span>
+                    <span class="block text-xs text-navy/70">balance {{ rwf(e.balanceAfter) }}</span></span>
+                </li>
+              } @empty { <li class="lx-card text-center text-navy/70">No money is held for you.</li> }
+            </ul>
+            <p class="mt-3 text-xs text-navy/70">If something here looks wrong, please contact your lawyer.</p>
+          }
           @case ('details') {
             <div class="lx-card max-w-xl">
               <h2 class="text-lg font-semibold">Your contact details</h2>
@@ -256,7 +274,7 @@ export class PortalPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly pretty = pretty;
   protected readonly rwf = rwf;
-  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['messages', 'Messages'], ['details', 'My details']];
+  protected readonly tabs: [Tab, string][] = [['home', 'Home'], ['matters', 'My matters'], ['documents', 'Documents'], ['send', 'Send a document'], ['appointments', 'Appointments'], ['invoices', 'Invoices'], ['funds', 'Money held for you'], ['messages', 'Messages'], ['details', 'My details']];
   protected readonly tab = signal<Tab>('home');
   protected readonly home = signal<PortalHome | null>(null);
   protected readonly me = signal<PortalMe | null>(null);
@@ -266,6 +284,7 @@ export class PortalPage {
   protected readonly invoices = signal<PortalInvoice[]>([]);
   protected readonly messages = signal<MessageItem[]>([]);
   protected readonly uploads = signal<UploadItem[]>([]);
+  protected readonly funds = signal<{ balance: number; entries: { date: string; label: string; amount: number; balanceAfter: number; reference: string | null }[] } | null>(null);
   protected readonly slots = signal<{ id: string; startsAt: string; endsAt: string; location: string | null; with: string | null }[]>([]);
   protected readonly slotChoice = signal<{ id: string; startsAt: string } | null>(null);
   protected readonly bookForm = this.fb.group({ topic: ['', [Validators.required, Validators.maxLength(200)]] });
@@ -305,6 +324,7 @@ export class PortalPage {
     if (t === 'appointments') this.api.get<{ id: string; startsAt: string; endsAt: string; location: string | null; with: string | null }[]>('/portal/slots').subscribe({ next: (r) => this.slots.set(r), error: fail });
     if (t === 'appointments') this.api.get<AppointmentItem[]>('/portal/appointments').subscribe({ next: (r) => this.appointments.set(r), error: fail });
     if (t === 'invoices') this.api.get<PortalInvoice[]>('/portal/invoices').subscribe({ next: (r) => this.invoices.set(r), error: fail });
+    if (t === 'funds') this.api.get<{ balance: number; entries: { date: string; label: string; amount: number; balanceAfter: number; reference: string | null }[] }>('/portal/funds').subscribe({ next: (r) => this.funds.set(r), error: fail });
     if (t === 'details') this.api.get<ContactMine>('/portal/contact').subscribe({
       next: (r) => { this.contact.set(r); this.contactForm.reset({ phone: r.current.phone ?? '', email: r.current.email ?? '', address: r.current.address ?? '', city: r.current.city ?? '' }); }, error: fail,
     });

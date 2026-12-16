@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, errorMessage } from '../../core/api.service';
+import { TPipe } from '../../core/i18n/i18n';
 
 interface Card { phone: string | null; email: string | null; address: string | null; hours: string | null; urgentNote: string | null }
 interface Lawyer { name: string; email: string; matterReference: string }
@@ -17,22 +18,23 @@ export const FAQ: [string, string][] = [
 /** Help page: the firm's contact card, the client's own lawyers and the most common questions. */
 @Component({
   selector: 'lx-portal-help',
+  imports: [TPipe],
   template: `
     @if (error()) { <p class="mb-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
     <div class="grid gap-4 lg:grid-cols-2">
       <section class="lx-card" aria-labelledby="hp-c">
-        <h2 id="hp-c" class="text-lg font-semibold">Contact your law firm</h2>
+        <h2 id="hp-c" class="text-lg font-semibold">{{ 'Contact your law firm' | t }}</h2>
         @if (help(); as h) {
           <dl class="mt-3 space-y-2 text-sm">
-            @if (h.card.phone) { <div><dt class="text-navy/70">Phone</dt><dd><a class="text-slate underline" [href]="'tel:' + h.card.phone">{{ h.card.phone }}</a></dd></div> }
-            @if (h.card.email) { <div><dt class="text-navy/70">Email</dt><dd><a class="text-slate underline" [href]="'mailto:' + h.card.email">{{ h.card.email }}</a></dd></div> }
-            @if (h.card.address) { <div><dt class="text-navy/70">Visit us</dt><dd>{{ h.card.address }}</dd></div> }
-            @if (h.card.hours) { <div><dt class="text-navy/70">Opening hours</dt><dd>{{ h.card.hours }}</dd></div> }
-            @if (!h.card.phone && !h.card.email && !h.card.address) { <p class="text-navy/70">Your law firm has not added its contact details yet. Please use the Messages tab.</p> }
+            @if (h.card.phone) { <div><dt class="text-navy/70">{{ 'Phone' | t }}</dt><dd><a class="text-slate underline" [href]="'tel:' + h.card.phone">{{ h.card.phone }}</a></dd></div> }
+            @if (h.card.email) { <div><dt class="text-navy/70">{{ 'Email' | t }}</dt><dd><a class="text-slate underline" [href]="'mailto:' + h.card.email">{{ h.card.email }}</a></dd></div> }
+            @if (h.card.address) { <div><dt class="text-navy/70">{{ 'Visit us' | t }}</dt><dd>{{ h.card.address }}</dd></div> }
+            @if (h.card.hours) { <div><dt class="text-navy/70">{{ 'Opening hours' | t }}</dt><dd>{{ h.card.hours }}</dd></div> }
+            @if (!h.card.phone && !h.card.email && !h.card.address) { <p class="text-navy/70">{{ 'Your law firm has not added its contact details yet. Please use the Messages tab.' | t }}</p> }
           </dl>
           @if (h.card.urgentNote) { <p class="mt-3 rounded-lg bg-gold/15 p-3 text-sm">{{ h.card.urgentNote }}</p> }
           @if (h.lawyers.length) {
-            <h3 class="mt-4 text-sm font-semibold uppercase tracking-wide text-navy/70">Your lawyers</h3>
+            <h3 class="mt-4 text-sm font-semibold uppercase tracking-wide text-navy/70">{{ 'Your lawyers' | t }}</h3>
             <ul class="mt-2 space-y-1 text-sm">
               @for (l of h.lawyers; track l.matterReference) {
                 <li>{{ l.name }} <span class="text-navy/70">({{ l.matterReference }})</span> - <a class="text-slate underline" [href]="'mailto:' + l.email">{{ l.email }}</a></li>
@@ -42,10 +44,10 @@ export const FAQ: [string, string][] = [
         }
       </section>
       <section class="lx-card" aria-labelledby="hp-f">
-        <h2 id="hp-f" class="text-lg font-semibold">Common questions</h2>
+        <h2 id="hp-f" class="text-lg font-semibold">{{ 'Common questions' | t }}</h2>
         <div class="mt-3 divide-y divide-navy/10">
           @for (q of faq; track q[0]) {
-            <details class="py-2"><summary class="cursor-pointer text-sm font-medium text-navy">{{ q[0] }}</summary><p class="mt-1 text-sm text-navy/80">{{ q[1] }}</p></details>
+            <details class="py-2"><summary class="cursor-pointer text-sm font-medium text-navy">{{ q[0] | t }}</summary><p class="mt-1 text-sm text-navy/80">{{ q[1] | t }}</p></details>
           }
         </div>
       </section>

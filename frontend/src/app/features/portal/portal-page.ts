@@ -10,6 +10,8 @@ import { RowMenu } from '../../core/ui/row-menu';
 import { AppointmentItem, MessageAttachment, MessageItem, PortalDocument, PortalInvoice, PortalMatter, PortalMe, UploadItem, pretty, rwf } from '../../core/legal-models';
 import { LxSelect } from '../../core/ui/lx-select';
 import { PortalHelp } from './portal-help';
+import { TPipe } from '../../core/i18n/i18n';
+import { LangSwitch } from '../../core/i18n/lang-switch';
 import { PortalSurvey } from './portal-survey';
 import { PortalSign } from './portal-sign';
 
@@ -27,19 +29,19 @@ interface PortalHome {
 
 @Component({
   selector: 'lx-portal',
-  imports: [PortalHelp, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
-  imports: [PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [PortalHelp, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
-      <h1 class="font-serif text-3xl font-semibold text-navy">Welcome{{ me() ? ', ' + me()!.fullName : '' }}</h1>
-      @if (me(); as m) { <p class="text-navy/70">{{ m.clientName }} - client {{ m.clientReference }}</p> }
+      <h1 class="font-serif text-3xl font-semibold text-navy">{{ 'Welcome' | t }}{{ me() ? ', ' + me()!.fullName : '' }}</h1>
+      <lx-lang-switch class="mt-2 block" />
+      @if (me(); as m) { <p class="text-navy/70">{{ m.clientName }} - {{ 'client' | t }} {{ m.clientReference }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <lx-portal-survey />
 
-      <div class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Portal sections">
+      <div class="mt-5 flex flex-wrap gap-2" role="tablist" [attr.aria-label]="'Portal sections' | t">
         @for (t of tabs; track t[0]) {
-          <button type="button" role="tab" [attr.aria-selected]="tab() === t[0]" [class]="tab() === t[0] ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open(t[0])">{{ t[1] }}</button>
+          <button type="button" role="tab" [attr.aria-selected]="tab() === t[0]" [class]="tab() === t[0] ? 'lx-btn-primary' : 'lx-btn-ghost'" (click)="open(t[0])">{{ t[1] | t }}</button>
         }
       </div>
 
@@ -49,35 +51,35 @@ interface PortalHome {
             @if (home(); as h) {
               <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div class="lx-card sm:col-span-2 lg:col-span-3">
-                  <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">Your next appointment</h2>
+                  <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">{{ 'Your next appointment' | t }}</h2>
                   @if (h.nextAppointment; as a) {
                     <p class="mt-2 text-lg font-semibold text-navy">{{ a.topic }}</p>
-                    <p class="text-sm">{{ a.startsAt | date: 'fullDate' }} at {{ a.startsAt | date: 'shortTime' }}, {{ a.durationMinutes }} minutes@if (a.location) { - {{ a.location }} }</p>
+                    <p class="text-sm">{{ a.startsAt | date: 'fullDate' }} at {{ a.startsAt | date: 'shortTime' }}, {{ a.durationMinutes }} {{ 'minutes' | t }}@if (a.location) { - {{ a.location }} }</p>
                   } @else {
-                    <p class="mt-2 text-sm text-navy/70">No appointment is booked.
-                      <button type="button" class="font-medium text-navy underline" (click)="open('appointments')">Ask for one</button></p>
+                    <p class="mt-2 text-sm text-navy/70">{{ 'No appointment is booked.' | t }}
+                      <button type="button" class="font-medium text-navy underline" (click)="open('appointments')">{{ 'Ask for one' | t }}</button></p>
                   }
                 </div>
                 <button type="button" class="lx-card text-left" (click)="open('messages')">
                   <span class="text-3xl font-semibold text-navy">{{ h.unreadMessages }}</span>
-                  <span class="block text-sm text-navy/70">{{ h.unreadMessages === 1 ? 'new message' : 'new messages' }} from your law firm</span></button>
+                  <span class="block text-sm text-navy/70">{{ (h.unreadMessages === 1 ? 'new message from your law firm' : 'new messages from your law firm') | t }}</span></button>
                 <button type="button" class="lx-card text-left" (click)="open('invoices')">
                   <span class="text-3xl font-semibold text-navy">{{ rwf(h.balanceDue) }}</span>
-                  <span class="block text-sm text-navy/70">{{ h.unpaidInvoices }} unpaid {{ h.unpaidInvoices === 1 ? 'invoice' : 'invoices' }}@if (h.overdueInvoices > 0) { <strong class="text-danger"> - {{ h.overdueInvoices }} overdue</strong> }</span></button>
+                  <span class="block text-sm text-navy/70">{{ (h.unpaidInvoices === 1 ? '{n} unpaid invoice' : '{n} unpaid invoices') | t: { n: h.unpaidInvoices } }}@if (h.overdueInvoices > 0) { <strong class="text-danger"> - {{ '{n} overdue' | t: { n: h.overdueInvoices } }}</strong> }</span></button>
                 <button type="button" class="lx-card text-left" (click)="open('documents')">
                   <span class="text-3xl font-semibold text-navy">{{ h.newDocuments }}</span>
-                  <span class="block text-sm text-navy/70">{{ h.newDocuments === 1 ? 'document' : 'documents' }} shared with you in the last 2 weeks</span></button>
+                  <span class="block text-sm text-navy/70">{{ (h.newDocuments === 1 ? 'document shared with you in the last 2 weeks' : 'documents shared with you in the last 2 weeks') | t }}</span></button>
                 <button type="button" class="lx-card text-left" (click)="open('matters')">
                   <span class="text-3xl font-semibold text-navy">{{ h.activeMatters }}</span>
-                  <span class="block text-sm text-navy/70">open {{ h.activeMatters === 1 ? 'matter' : 'matters' }}</span></button>
+                  <span class="block text-sm text-navy/70">{{ (h.activeMatters === 1 ? 'open matter' : 'open matters') | t }}</span></button>
                 <button type="button" class="lx-card text-left" (click)="open('send')">
                   <span class="text-3xl font-semibold text-navy">{{ h.pendingUploads }}</span>
-                  <span class="block text-sm text-navy/70">{{ h.pendingUploads === 1 ? 'document' : 'documents' }} you sent, waiting for review</span></button>
+                  <span class="block text-sm text-navy/70">{{ (h.pendingUploads === 1 ? 'document you sent, waiting for review' : 'documents you sent, waiting for review') | t }}</span></button>
                 <button type="button" class="lx-card text-left" (click)="open('appointments')">
                   <span class="text-3xl font-semibold text-navy">{{ h.pendingAppointments }}</span>
-                  <span class="block text-sm text-navy/70">appointment {{ h.pendingAppointments === 1 ? 'request' : 'requests' }} waiting for the firm</span></button>
+                  <span class="block text-sm text-navy/70">{{ (h.pendingAppointments === 1 ? 'appointment request waiting for the firm' : 'appointment requests waiting for the firm') | t }}</span></button>
               </div>
-            } @else { <p class="lx-card text-center text-navy/70" role="status">Loading...</p> }
+            } @else { <p class="lx-card text-center text-navy/70" role="status">{{ 'Loading...' | t }}</p> }
           }
           @case ('matters') {
             <ul class="space-y-3">
@@ -87,27 +89,27 @@ interface PortalHome {
                   <p class="mt-2 text-sm"><span class="lx-badge-neutral">{{ pretty(m.status) }}</span>
                     @if (m.leadLawyer) { <span class="ml-2 text-navy/70">Your lawyer: {{ m.leadLawyer }}</span> }</p>
                   <button type="button" class="mt-2 text-sm font-medium text-navy underline" [attr.aria-expanded]="progressFor() === m.id" (click)="toggleProgress(m.id)">
-                    {{ progressFor() === m.id ? 'Hide progress' : 'See progress' }}</button>
+                    {{ (progressFor() === m.id ? 'Hide progress' : 'See progress') | t }}</button>
                   @if (progressFor() === m.id) {
                     <ol class="mt-2 space-y-2 border-l-2 border-gold pl-3 text-sm" aria-label="Progress of this matter">
                       @for (p of progress(); track $index) {
                         <li><p class="font-medium">{{ p.title }}</p>@if (p.body) { <p class="whitespace-pre-line text-navy/80">{{ p.body }}</p> }
                           <p class="text-xs text-navy/70">{{ p.at | date: 'mediumDate' }}</p></li>
-                      } @empty { <li class="text-navy/70">Nothing to show yet.</li> }
+                      } @empty { <li class="text-navy/70">{{ 'Nothing to show yet.' | t }}</li> }
                     </ol>
                   }</li>
-              } @empty { <li class="lx-card text-center text-navy/70">You have no matters yet.</li> }
+              } @empty { <li class="lx-card text-center text-navy/70">{{ 'You have no matters yet.' | t }}</li> }
             </ul>
           }
           @case ('documents') {
             <lx-table-search [paging]="docPaging" />
             <div class="lx-card overflow-x-auto p-0"><table class="lx-table">
-              <thead><tr><th class="px-4 py-3">Document</th><th class="px-4 py-3">Matter</th><th class="px-4 py-3">Updated</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th class="px-4 py-3">{{ 'Document' | t }}</th><th class="px-4 py-3">{{ 'Matter' | t }}</th><th class="px-4 py-3">{{ 'Updated' | t }}</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>@for (d of docPaging.rows(); track d.id) {
                 <tr class="border-b border-navy/5 last:border-0"><td class="px-4 py-3 font-medium">{{ d.title }}<span class="block text-xs text-navy/70">{{ d.category }}</span></td>
                   <td class="px-4 py-3">{{ d.matterReference || '-' }}</td><td class="px-4 py-3">{{ d.updatedAt | date: 'mediumDate' }}</td>
                   <td class="lx-actions"><lx-row-menu [actions]="[{ id: 'download', label: 'Download', icon: 'download' }]" [label]="'Actions for ' + d.title" (selected)="download(d)" /></td></tr>
-              } @empty { <tr><td colspan="4" class="px-4 py-10 text-center text-navy/70">Your lawyer has not shared any documents yet.</td></tr> }</tbody></table>
+              } @empty { <tr><td colspan="4" class="px-4 py-10 text-center text-navy/70">{{ 'Your lawyer has not shared any documents yet.' | t }}</td></tr> }</tbody></table>
               <lx-pager [page]="docPaging.page()" [size]="docPaging.size()" [total]="docPaging.total()" (pageChange)="docPaging.goto($event)" (sizeChange)="docPaging.setSize($event)" /></div>
           }
           @case ('send') {
@@ -129,7 +131,7 @@ interface PortalHome {
               </div>
             }
             <div class="lx-card">
-              <h2 class="text-lg font-semibold">Send a document to your law firm</h2>
+              <h2 class="text-lg font-semibold">{{ 'Send a document to your law firm' | t }}</h2>
               <p class="mt-1 text-sm text-navy/70">Your lawyer reviews it before it is added to your file. PDF, Word, Excel, PowerPoint, text and image files up to 25 MB.</p>
               <form class="mt-3 space-y-3" [formGroup]="uploadForm" (ngSubmit)="sendFile()" novalidate>
                 <div><label class="lx-label" for="up-f">File</label><input id="up-f" type="file" class="lx-input" (change)="pick($event)" /></div>
@@ -151,7 +153,7 @@ interface PortalHome {
           @case ('appointments') {
             @if (slots().length) {
               <div class="lx-card mb-4">
-                <h2 class="text-lg font-semibold">Book a time that suits you</h2>
+                <h2 class="text-lg font-semibold">{{ 'Book a time that suits you' | t }}</h2>
                 <p class="mt-1 text-sm text-navy/70">Pick a time and it is booked straight away. Please do not put confidential details in the topic.</p>
                 <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   @for (s of slots(); track s.id) {
@@ -169,7 +171,7 @@ interface PortalHome {
               </div>
             }
             <div class="lx-card">
-              <h2 class="text-lg font-semibold">Ask for an appointment</h2>
+              <h2 class="text-lg font-semibold">{{ 'Ask for an appointment' | t }}</h2>
               <p class="mt-1 text-sm text-navy/70">The firm will confirm a time or suggest another. Please do not put confidential details in the topic.</p>
               <form class="mt-3 grid gap-3 sm:grid-cols-2" [formGroup]="apptForm" (ngSubmit)="requestAppointment()" novalidate>
                 <div><label class="lx-label" for="ap-s">Preferred date and time</label><input id="ap-s" type="datetime-local" class="lx-input" formControlName="start" /></div>
@@ -207,7 +209,7 @@ interface PortalHome {
                       <button type="button" class="text-sm font-medium text-navy underline" [attr.aria-label]="'Download PDF of invoice ' + i.invoiceNumber" (click)="downloadInvoice(i)">PDF</button></span></div>
                   <ul class="mt-2 text-sm">@for (l of i.lines; track $index) { <li class="flex justify-between"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
                   <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>Total {{ rwf(i.total) }}</span><span>Balance {{ rwf(i.balance) }}{{ i.dueDate ? ', due ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p></li>
-              } @empty { <li class="lx-card text-center text-navy/70">No invoices.</li> }
+              } @empty { <li class="lx-card text-center text-navy/70">{{ 'No invoices.' | t }}</li> }
             </ul>
             <p class="mt-3 text-xs text-navy/70">To pay, use the details your law firm gave you and quote the invoice number.</p>
           }
@@ -258,18 +260,18 @@ interface PortalHome {
                     @for (f of m.attachments ?? []; track f.id) {
                       <button type="button" class="mt-1 block text-left text-xs text-slate underline" (click)="downloadAttachment(f)">{{ f.filename }} ({{ (f.sizeBytes / 1024).toFixed(0) }} KB)</button>
                     }</li>
-                } @empty { <li class="text-navy/70">No messages yet.</li> }
+                } @empty { <li class="text-navy/70">{{ 'No messages yet.' | t }}</li> }
               </ul>
               <form [formGroup]="msgForm" (ngSubmit)="send()" class="mt-3 flex gap-2" novalidate>
-                <label class="sr-only" for="pm-b">Message to your law firm</label>
-                <input id="pm-b" class="lx-input flex-1" formControlName="body" placeholder="Write to your law firm" />
-                <button class="lx-btn-primary" type="submit" [disabled]="busy()">Send</button>
+                <label class="sr-only" for="pm-b">{{ 'Message to your law firm' | t }}</label>
+                <input id="pm-b" class="lx-input flex-1" formControlName="body" [placeholder]="'Write to your law firm' | t" />
+                <button class="lx-btn-primary" type="submit" [disabled]="busy()">{{ 'Send' | t }}</button>
               </form>
               <div class="mt-2">
-                <label class="lx-label" for="pm-f">Attach files (optional, up to 5)</label>
+                <label class="lx-label" for="pm-f">{{ 'Attach files (optional, up to 5)' | t }}</label>
                 <input id="pm-f" type="file" multiple class="lx-input" (change)="pickAttachments($event)" />
               </div>
-              <p class="mt-2 text-xs text-navy/70">For urgent matters, please phone your lawyer. Messages are not monitored around the clock.</p>
+              <p class="mt-2 text-xs text-navy/70">{{ 'For urgent matters, please phone your lawyer. Messages are not monitored around the clock.' | t }}</p>
             </div>
           }
         }

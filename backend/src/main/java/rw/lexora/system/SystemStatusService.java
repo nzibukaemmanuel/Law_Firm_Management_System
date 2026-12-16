@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import rw.lexora.documents.DocumentStorage;
 import rw.lexora.documents.OfficePreviewConverter;
 import rw.lexora.documents.VirusScanner;
 import rw.lexora.notification.MessageSender;
@@ -24,17 +25,19 @@ public class SystemStatusService {
     private final VirusScanner scanner;
     private final MessageSender mail;
     private final OfficePreviewConverter converter;
+    private final DocumentStorage storage;
     private final String storageType;
     private final String storagePath;
 
     public SystemStatusService(JdbcTemplate jdbc, VirusScanner scanner, MessageSender mail,
-                               OfficePreviewConverter converter,
+                               OfficePreviewConverter converter, DocumentStorage storage,
                                @Value("${lexora.storage.type:local}") String storageType,
                                @Value("${lexora.storage.local-path:./data/documents}") String storagePath) {
         this.jdbc = jdbc;
         this.scanner = scanner;
         this.mail = mail;
         this.converter = converter;
+        this.storage = storage;
         this.storageType = storageType;
         this.storagePath = storagePath;
     }
@@ -83,7 +86,9 @@ public class SystemStatusService {
 
     private Check disk() {
         if (!"local".equalsIgnoreCase(storageType)) {
-            return new Check("disk", "Document storage", State.OFF, "Documents are kept in cloud storage; watch its usage in the provider's console.");
+            String problem = storage == null ? null : storage.check();
+            return problem != null ? new Check("disk", "Document storage", State.DOWN, problem)
+                    : new Check("disk", "Document storage", State.OK, "Documents are in cloud storage, and a test file was written and read back. Watch its usage in the provider's console.");
         }
         File dir = new File(storagePath);
         while (dir != null && !dir.exists()) dir = dir.getParentFile();

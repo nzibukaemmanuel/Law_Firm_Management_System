@@ -18,7 +18,7 @@ const LABEL: Record<State, { text: string; badge: string }> = {
   template: `
     <section class="mx-auto max-w-3xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">System status</h1>
-      <p class="text-navy/70">Whether the database, virus scanner, storage and email are working. Administrators are emailed when something goes wrong and again when it is fixed.</p>
+      <p class="text-navy/70">Whether the database, virus scanner, storage, email and Office previews are working. Administrators are emailed when something goes wrong and again when it is fixed.</p>
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
       <div class="lx-card mt-4">

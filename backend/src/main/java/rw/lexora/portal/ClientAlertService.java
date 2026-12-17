@@ -75,7 +75,7 @@ public class ClientAlertService {
             if (rows.isEmpty()) return;
             sms.onAlert(userId, group.name(), (String) rows.get(0)[1]); // a text, if the client confirmed a phone and wants one
             if (!(boolean) rows.get(0)[2]) return;
-            String[] text = Texts.of(group, (String) rows.get(0)[1], portalUrl, firmName);
+            String[] text = Texts.of(group, kind, (String) rows.get(0)[1], portalUrl, firmName);
             String to = (String) rows.get(0)[0];
             afterCommit(() -> executor.execute(() -> {
                 try { sender.send(to, text[0], text[1]); } catch (RuntimeException e) { log.warn("A client alert was not sent: {}", e.toString()); }
@@ -144,9 +144,26 @@ public class ClientAlertService {
                 "fr", new String[]{"Vous pouvez choisir les e-mails reçus dans Mes coordonnées, Notifications.", "Ce message ne contient volontairement aucun détail."},
                 "rw", new String[]{"Ushobora guhitamo imeri wifuza muri Amakuru yanjye, Ubutumwa bukumenyesha.", "Iyi mesaje ntirimo amakuru arambuye ku bushake."});
 
-        static String[] of(Group g, String lang, String url, String firm) {
+        /** Invoice events say what happened to the payment claim (never an amount or an invoice number). {kind -> en, fr, rw} */
+        private static final Map<String, String[][]> BY_KIND = Map.of(
+                "INVOICE_ISSUED", new String[][]{
+                        {"You have a new invoice from your law firm", "You have a new invoice from your law firm. Sign in to see it:"},
+                        {"Vous avez une nouvelle facture de votre cabinet", "Vous avez une nouvelle facture de votre cabinet. Connectez-vous pour la voir :"},
+                        {"Ufite inyemezabwishyu nshya ivuye ku kigo cyawe", "Ufite inyemezabwishyu nshya ivuye ku kigo cyawe. Injira uyirebe:"}},
+                "PAYMENT_CLAIM_ACCEPTED", new String[][]{
+                        {"Your law firm confirmed your payment", "Your law firm confirmed the payment you told us about. Sign in to see your updated invoice:"},
+                        {"Votre cabinet a confirmé votre paiement", "Votre cabinet a confirmé le paiement que vous avez signalé. Connectez-vous pour voir votre facture à jour :"},
+                        {"Ikigo cyawe cyemeje ubwishyu bwawe", "Ikigo cyawe cyemeje ubwishyu watubwiye. Injira urebe inyemezabwishyu yawe nshya:"}},
+                "PAYMENT_CLAIM_REJECTED", new String[][]{
+                        {"Your law firm could not confirm your payment", "Your law firm could not confirm the payment you told us about. Sign in to see the reason:"},
+                        {"Votre cabinet n'a pas pu confirmer votre paiement", "Votre cabinet n'a pas pu confirmer le paiement que vous avez signalé. Connectez-vous pour voir le motif :"},
+                        {"Ikigo cyawe nticyabashije kwemeza ubwishyu bwawe", "Ikigo cyawe nticyabashije kwemeza ubwishyu watubwiye. Injira urebe impamvu:"}});
+
+        static String[] of(Group g, String kind, String lang, String url, String firm) {
             Map<Group, String[]> m = "fr".equals(lang) ? FR : "rw".equals(lang) ? RW : EN;
             String[] t = m.get(g);
+            String[][] special = BY_KIND.get(kind);
+            if (special != null) t = special["fr".equals(lang) ? 1 : "rw".equals(lang) ? 2 : 0];
             String[] foot = OPT_OUT.getOrDefault(lang, OPT_OUT.get("en"));
             return new String[]{firm + ": " + t[0], t[1] + "\n" + url + "\n\n" + foot[0] + "\n" + foot[1] + "\n\n" + firm};
         }

@@ -5,7 +5,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/lexora_db}
     username: ${DB_USERNAME:lexora}
-    password: ${DB_PASSWORD:75@6600!}
+    password: ${DB_PASSWORD:}
 
   jpa:
     open-in-view: false
@@ -99,3 +99,12 @@ springdoc:
     path: /api/v1/docs
   swagger-ui:
     path: /api/v1/swagger-ui.html
+
+---
+# Local runs: read the repository's git-ignored .env (the same file docker compose uses), so DB_URL, BOOTSTRAP_ADMIN_* and the
+# rest reach the backend however it is started (IDE, mvn, java -jar). Not used in tests or production, which set their own environment.
+spring:
+  config:
+    activate:
+      on-profile: "!test & !prod"
+    import: optional:file:./.env[.properties],optional:file:../.env[.properties]

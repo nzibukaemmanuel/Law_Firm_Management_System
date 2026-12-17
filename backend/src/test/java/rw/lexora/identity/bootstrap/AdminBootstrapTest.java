@@ -22,6 +22,7 @@ class AdminBootstrapTest {
     static final String PW = "Str0ngPassw0rd!";
     UserRepository users = mock(UserRepository.class);
     RoleRepository roles = mock(RoleRepository.class);
+    org.springframework.transaction.PlatformTransactionManager txm = mock(org.springframework.transaction.PlatformTransactionManager.class);
     AuditService audit = mock(AuditService.class);
     PasswordEncoder encoder = new BCryptPasswordEncoder(4);
     Role admin = new Role();
@@ -37,7 +38,7 @@ class AdminBootstrapTest {
     }
 
     AdminBootstrap boot(boolean sync) {
-        return new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", sync, "jdbc:test", false);
+        return new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", sync, "jdbc:test", false, txm);
     }
 
     User damaged() {
@@ -91,14 +92,29 @@ class AdminBootstrapTest {
         admin.setCode("ADMINISTRATOR");
         when(users.findByEmailIgnoreCase("boss@firm.example")).thenReturn(Optional.of(boss));
         when(users.findAll()).thenReturn(java.util.List.of(boss, other));
-        new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", false, "jdbc:test", true).run(null);
+        when(users.findById(other.getId())).thenReturn(Optional.of(other));
+        new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", false, "jdbc:test", true, txm).run(null);
         assertThat(other.getRoles()).isEmpty();
         assertThat(boss.getRoles()).containsExactly(admin);
     }
 
     @Test
+    void aProblemWithAnotherAccountNeverStopsTheOwnerBeingCreated() throws Exception {
+        User other = new User();
+        other.setId(java.util.UUID.randomUUID());
+        other.setEmail("other@firm.example");
+        admin.setCode("ADMINISTRATOR");
+        other.setRoles(new java.util.HashSet<>(Set.of(admin)));
+        when(users.findByEmailIgnoreCase("boss@firm.example")).thenReturn(Optional.empty());
+        when(users.findAll()).thenReturn(java.util.List.of(other));
+        when(users.findById(other.getId())).thenThrow(new IllegalStateException("boom"));
+        new AdminBootstrap(users, roles, encoder, audit, "Boss@Firm.example", PW, "Boss", false, "jdbc:test", true, txm).run(null);
+        verify(users).save(argThat((User u) -> "boss@firm.example".equals(u.getEmail())));
+    }
+
+    @Test
     void doesNothingWithoutConfiguration() throws Exception {
-        new AdminBootstrap(users, roles, encoder, audit, "", "", "x", false, "", false).run(null);
+        new AdminBootstrap(users, roles, encoder, audit, "", "", "x", false, "", false, txm).run(null);
         verify(users, never()).save(any());
     }
 }

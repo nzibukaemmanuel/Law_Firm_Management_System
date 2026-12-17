@@ -141,6 +141,23 @@ class MatterApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void administratorCanAssignAnyMatterToAnyLawyerWithoutBeingOnIt() throws Exception {
+        User owner = user("LAWYER");
+        User other = user("LAWYER");
+        String ot = token(owner);
+        String id = createMatter(ot, createClient(ot, name(), "H"), "Admin assigns");
+        String at = token(user("ADMINISTRATOR"));
+        mvc.perform(as(get("/api/v1/matters/assignable-lawyers"), at)).andExpect(status().isOk());
+        mvc.perform(as(put("/api/v1/matters/" + id + "/lawyers"), at).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'leadUserId':'%s'}".formatted(other.getId()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.lawyers[0].userId").value(other.getId().toString()))
+                .andExpect(jsonPath("$.data.lawyers[0].role").value("LEAD"));
+        // and the newly assigned lawyer can now open it
+        mvc.perform(as(get("/api/v1/matters/" + id), token(other))).andExpect(status().isOk());
+    }
+
+    @Test
     void cannotAssignUserWhoCannotLead() throws Exception {
         User owner = user("LAWYER");
         String ot = token(owner);

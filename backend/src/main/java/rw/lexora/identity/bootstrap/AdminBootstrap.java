@@ -9,7 +9,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import rw.lexora.audit.AuditService;
 import rw.lexora.identity.auth.PasswordPolicy;
 import rw.lexora.identity.domain.User;
@@ -36,6 +35,7 @@ public class AdminBootstrap implements ApplicationRunner {
     private final boolean syncPassword;
     private final String dbUrl;
     private final boolean soleAdmin;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
 
     public AdminBootstrap(UserRepository users, RoleRepository roles, PasswordEncoder encoder, AuditService audit,
                           @Value("${lexora.bootstrap.admin-email:}") String email,
@@ -43,8 +43,10 @@ public class AdminBootstrap implements ApplicationRunner {
                           @Value("${lexora.bootstrap.admin-name:System Administrator}") String name,
                           @Value("${lexora.bootstrap.sync-password:false}") boolean syncPassword,
                           @Value("${spring.datasource.url:}") String dbUrl,
-                          @Value("${lexora.bootstrap.sole-administrator:false}") boolean soleAdmin) {
+                          @Value("${lexora.bootstrap.sole-administrator:false}") boolean soleAdmin,
+                          org.springframework.transaction.PlatformTransactionManager txManager) {
         this.soleAdmin = soleAdmin;
+        this.tx = new org.springframework.transaction.support.TransactionTemplate(txManager);
         this.syncPassword = syncPassword;
         this.dbUrl = dbUrl;
         this.users = users;
@@ -56,23 +58,40 @@ public class AdminBootstrap implements ApplicationRunner {
         this.name = name;
     }
 
+    /**
+     * Each step has its own transaction and its own error handling, so a problem with one account can never stop the
+     * configured administrator from being created, and any failure is written to the log with its reason.
+     */
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
-        ensure();
+        try {
+            tx.executeWithoutResult(status -> ensure());
+        } catch (RuntimeException e) {
+            log.error("The bootstrap administrator could not be created or repaired: {}", e.toString(), e);
+            return;
+        }
         if (soleAdmin && !email.isBlank() && !password.isBlank()) enforceSole();
     }
 
     /** With BOOTSTRAP_SOLE_ADMINISTRATOR=true, nobody else keeps the Administrator role: the configured person grants every other role. */
     private void enforceSole() {
         String owner = email.trim().toLowerCase();
-        for (User u : users.findAll()) {
-            if (u.getEmail().equalsIgnoreCase(owner) || u.getRoles() == null) continue;
-            if (u.getRoles().stream().noneMatch(r -> "ADMINISTRATOR".equals(r.getCode()))) continue;
-            u.setRoles(new java.util.HashSet<>(u.getRoles().stream().filter(r -> !"ADMINISTRATOR".equals(r.getCode())).toList()));
-            users.save(u);
-            audit.write(u.getId(), u.getEmail(), "ADMIN_ROLE_REMOVED_SOLE_ADMINISTRATOR", "USER", u.getId().toString(), "SUCCESS", Map.of());
-            log.info("Administrator role removed from {} (sole administrator is on)", u.getEmail());
+        java.util.List<java.util.UUID> others = tx.execute(status -> users.findAll().stream()
+                .filter(u -> !u.getEmail().equalsIgnoreCase(owner) && u.getRoles() != null
+                        && u.getRoles().stream().anyMatch(r -> "ADMINISTRATOR".equals(r.getCode())))
+                .map(User::getId).toList());
+        if (others == null) return;
+        for (java.util.UUID id : others) {
+            try {
+                tx.executeWithoutResult(status -> users.findById(id).ifPresent(u -> {
+                    u.setRoles(new java.util.HashSet<>(u.getRoles().stream().filter(r -> !"ADMINISTRATOR".equals(r.getCode())).toList()));
+                    users.save(u);
+                    audit.write(u.getId(), u.getEmail(), "ADMIN_ROLE_REMOVED_SOLE_ADMINISTRATOR", "USER", u.getId().toString(), "SUCCESS", Map.of());
+                    log.info("Administrator role removed from {} (sole administrator is on)", u.getEmail());
+                }));
+            } catch (RuntimeException e) {
+                log.error("The Administrator role could not be removed from account {}: {}", id, e.toString(), e);
+            }
         }
     }
 

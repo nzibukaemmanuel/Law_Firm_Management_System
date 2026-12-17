@@ -148,6 +148,7 @@ const NEXT: Record<string, string[]> = {
             <p class="lx-label mt-3">Supporting lawyers</p>
             <div class="max-h-40 space-y-1 overflow-y-auto">@for (l of lawyers(); track l.id) {
               <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="support().has(l.id)" [disabled]="l.id === lead()" (change)="toggleSupport(l.id)" />{{ l.fullName }}</label> }</div>
+            <label class="mt-3 flex items-center gap-2 text-sm"><input id="lw-move" type="checkbox" [checked]="moveTasks()" (change)="moveTasks.set($any($event.target).checked)" />Move open tasks of removed lawyers to the lead lawyer</label>
             @if (formError()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
             <div class="mt-4 flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="lawyersOpen.set(false)">Cancel</button><button class="lx-btn-primary" type="button" (click)="saveLawyers()">Save</button></div>
           </lx-modal>
@@ -179,6 +180,7 @@ export class MatterDetailPage {
   protected readonly formError = signal<string | null>(null);
   protected readonly statusOpen = signal(false);
   protected readonly lawyersOpen = signal(false);
+  protected readonly moveTasks = signal(true);
   protected readonly canNotes = computed(() => this.auth.hasAny(['LEGAL_NOTES_WRITE']));
 
   protected readonly partyForm = this.fb.group({ name: ['', Validators.required], type: ['OPPOSING_PARTY'] });
@@ -243,7 +245,7 @@ export class MatterDetailPage {
     this.support.set(s);
   }
   protected saveLawyers(): void {
-    this.api.put<MatterDetail>(`/matters/${this.id()}/lawyers`, { leadUserId: this.lead(), supportingUserIds: [...this.support()].filter((x) => x !== this.lead()) }).subscribe({
+    this.api.put<MatterDetail>(`/matters/${this.id()}/lawyers`, { leadUserId: this.lead(), supportingUserIds: [...this.support()].filter((x) => x !== this.lead()), moveOpenTasks: this.moveTasks() }).subscribe({
       next: (d) => { this.m.set(d); this.lawyersOpen.set(false); this.flash('Lawyers updated.'); }, error: (e) => this.formError.set(errorMessage(e)),
     });
   }

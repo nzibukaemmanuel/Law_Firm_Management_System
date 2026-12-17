@@ -141,6 +141,40 @@ class MatterApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void administratorReassigningMovesOpenTasksAndNotifiesEveryone() throws Exception {
+        User first = user("LAWYER");
+        User second = user("LAWYER");
+        User newLead = user("LAWYER");
+        String ft = token(first);
+        String id = createMatter(ft, createClient(ft, name(), "R"), "Reassign work");
+        mvc.perform(as(put("/api/v1/matters/" + id + "/lawyers"), ft).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'leadUserId':'%s','supportingUserIds':['%s']}".formatted(first.getId(), second.getId()))))
+                .andExpect(status().isOk());
+        for (String title : new String[] {"Open one", "Done one"}) {
+            mvc.perform(as(post("/api/v1/tasks"), ft).contentType(MediaType.APPLICATION_JSON)
+                    .content(json("{'title':'%s','assigneeId':'%s','matterId':'%s'}".formatted(title, second.getId(), id))))
+                    .andExpect(status().isCreated());
+        }
+        jdbc.update("update tasks set status = 'DONE' where title = 'Done one' and matter_id = ?::uuid", id);
+
+        String at = token(user("ADMINISTRATOR"));
+        mvc.perform(as(put("/api/v1/matters/" + id + "/lawyers"), at).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'leadUserId':'%s','moveOpenTasks':true}".formatted(newLead.getId()))))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("select assignee_id::text from tasks where title = 'Open one' and matter_id = ?::uuid",
+                String.class, id)).isEqualTo(newLead.getId().toString());
+        assertThat(jdbc.queryForObject("select assignee_id::text from tasks where title = 'Done one' and matter_id = ?::uuid",
+                String.class, id)).isEqualTo(second.getId().toString());
+        assertThat(jdbc.queryForObject("select count(*) from notifications where user_id = ? and kind = 'MATTER_ASSIGNED'",
+                Integer.class, newLead.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from notifications where user_id = ? and kind = 'MATTER_UNASSIGNED'",
+                Integer.class, second.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from notifications where user_id = ? and kind = 'MATTER_UNASSIGNED'",
+                Integer.class, first.getId())).isEqualTo(1);
+    }
+
+    @Test
     void cannotAssignUserWhoCannotLead() throws Exception {
         User owner = user("LAWYER");
         String ot = token(owner);

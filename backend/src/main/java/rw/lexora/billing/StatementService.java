@@ -19,8 +19,10 @@ import rw.lexora.matters.MatterService;
 public class StatementService {
     private final JdbcTemplate jdbc;
     private final AuditService audit;
+    private final rw.lexora.firm.FirmProfileService firm;
 
-    public StatementService(JdbcTemplate jdbc, AuditService audit) {
+    public StatementService(JdbcTemplate jdbc, AuditService audit, rw.lexora.firm.FirmProfileService firm) {
+        this.firm = firm;
         this.jdbc = jdbc;
         this.audit = audit;
     }
@@ -53,7 +55,7 @@ public class StatementService {
                 """, (rs, i) -> new StatementPdf.PaymentLine(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getLong(5)), clientId, Date.valueOf(start), Date.valueOf(end));
         try {
-            byte[] bytes = StatementPdf.render(who[0], who[1], start, end, today, invoices, payments);
+            byte[] bytes = StatementPdf.render(firm.get(), who[0], who[1], start, end, today, invoices, payments);
             audit.record("PORTAL_STATEMENT_DOWNLOADED", "CLIENT", clientId.toString(), Map.of("from", start.toString(), "to", end.toString()));
             return bytes;
         } catch (IOException e) {

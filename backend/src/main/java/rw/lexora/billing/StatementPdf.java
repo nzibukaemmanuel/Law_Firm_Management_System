@@ -30,7 +30,7 @@ final class StatementPdf {
 
     private StatementPdf() {}
 
-    static byte[] render(String clientName, String clientReference, LocalDate from, LocalDate to, LocalDate asAt,
+    static byte[] render(rw.lexora.firm.FirmProfile firm, String clientName, String clientReference, LocalDate from, LocalDate to, LocalDate asAt,
                          List<InvoiceLine> invoices, List<PaymentLine> payments) throws IOException {
         NumberFormat n = NumberFormat.getIntegerInstance(Locale.ENGLISH);
         Font brand = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, GOLD);
@@ -46,9 +46,10 @@ final class StatementPdf {
             Document doc = new Document(PageSize.A4, 40, 40, 48, 48);
             PdfWriter.getInstance(doc, out);
             doc.addTitle("Account statement " + clientReference);
-            doc.addCreator("LEXORA");
+            doc.addCreator(firm.name());
             doc.open();
-            doc.add(new Paragraph("LEXORA", brand));
+            doc.add(new Paragraph(firm.name(), brand));
+            for (String line : firm.lines()) doc.add(new Paragraph(line, small));
             doc.add(new Paragraph("Account statement", title));
             Paragraph meta = new Paragraph(clientName + " (" + clientReference + ")\nInvoices issued " + from + " to " + to
                     + ". Amounts as at " + asAt + ".", small);

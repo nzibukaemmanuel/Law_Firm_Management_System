@@ -45,8 +45,10 @@ class CalendarApiIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/calendar/events/" + id), st)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.eventType").value("HEARING"))
                 .andExpect(jsonPath("$.data.canEdit").value(true));
-        mvc.perform(as(get("/api/v1/notifications"), st)).andExpect(jsonPath("$.data.unread").value(1))
-                .andExpect(jsonPath("$.data.items[0].kind").value("EVENT_ADDED"));
+        // two notifications: being assigned to the matter, then being added to the hearing (newest first)
+        mvc.perform(as(get("/api/v1/notifications"), st)).andExpect(jsonPath("$.data.unread").value(2))
+                .andExpect(jsonPath("$.data.items[0].kind").value("EVENT_ADDED"))
+                .andExpect(jsonPath("$.data.items[1].kind").value("MATTER_ASSIGNED"));
     }
 
     @Test

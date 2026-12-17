@@ -3,6 +3,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { AuthLayout } from './auth-layout';
 import { PASSWORD_HINT, passwordPolicy } from './password-rules';
 
@@ -41,6 +42,7 @@ export class ResetPassword {
   readonly token = input<string>();
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   protected readonly hint = PASSWORD_HINT;
   protected readonly form = inject(FormBuilder).nonNullable.group(
     { newPassword: ['', [Validators.required, passwordPolicy]], confirm: [''] },
@@ -49,11 +51,18 @@ export class ResetPassword {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  constructor() {
+    // A set-password link belongs to whoever opens it. If this browser is still signed in as someone else (for
+    // example the administrator who sent the invitation), end that session first, so the new person never
+    // inherits it and lands in the staff area.
+    if (this.auth.isAuthenticated()) this.auth.logout().subscribe();
+  }
+
   protected submit(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.busy.set(true);
     this.api.post('/auth/reset-password', { token: this.token(), newPassword: this.form.getRawValue().newPassword }).subscribe({
-      next: () => this.router.navigate(['/login'], { queryParams: { reset: 1 } }),
+      next: () => this.auth.logout().subscribe(() => this.router.navigate(['/login'], { queryParams: { reset: 1 } })),
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
     });
   }

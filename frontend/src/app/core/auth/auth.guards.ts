@@ -12,8 +12,13 @@ export const authGuard: CanActivateFn = (_route, state) => {
   return true;
 };
 
-export const guestGuard: CanActivateFn = () =>
-  inject(AuthService).isAuthenticated() ? inject(Router).createUrlTree(['/']) : true;
+export const guestGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  if (!auth.isAuthenticated()) return true;
+  // A client with portal access only never belongs on the staff dashboard.
+  const portalOnly = auth.hasAny(['PORTAL_ACCESS']) && !auth.hasAny(['DASHBOARD_VIEW']);
+  return inject(Router).createUrlTree([portalOnly ? '/portal' : '/']);
+};
 
 /** Route data: { permissions: ['A','B'] } means the user needs at least one of them. */
 export const permissionGuard: CanActivateFn = (route) =>

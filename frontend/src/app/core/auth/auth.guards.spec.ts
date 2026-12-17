@@ -48,6 +48,12 @@ describe('route guards', () => {
     expect(TestBed.inject(Router).serializeUrl(run(guestGuard) as UrlTree)).toBe('/');
   });
 
+  it('guestGuard sends a signed-in client with portal access only to the portal', () => {
+    authenticated.set(true);
+    allowed = ['PORTAL_ACCESS'];
+    expect(TestBed.inject(Router).serializeUrl(run(guestGuard) as UrlTree)).toBe('/portal');
+  });
+
   it('permissionGuard requires at least one listed permission', () => {
     expect(TestBed.inject(Router).serializeUrl(run(permissionGuard, { permissions: ['USER_READ'] }) as UrlTree)).toBe('/');
     allowed = ['USER_READ'];

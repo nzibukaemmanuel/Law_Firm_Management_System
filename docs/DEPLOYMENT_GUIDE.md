@@ -129,3 +129,7 @@ While `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` are set, every star
 ## One owner account
 
 Set `BOOTSTRAP_SOLE_ADMINISTRATOR=true` (with `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`) to make that account the only Administrator. On every start the Administrator role is removed from any other account (the removal is written to the audit log), and the Users screen refuses to give the role to anyone else. The owner still creates users and gives them any other role (Managing Partner, Lawyer, Receptionist, Accountant, and so on).
+
+## Backup monitoring
+
+Every successful `scripts/backup.sh` run records itself in the database. Administration > System status then shows a "Backups" row: green when the last backup is under 36 hours old, a warning after 36 hours or when none was ever recorded, and red after 72 hours. The existing status alerts apply. This only proves a backup ran on this server; copying it off the server and testing a restore are still yours to do (see the go-live checklist).

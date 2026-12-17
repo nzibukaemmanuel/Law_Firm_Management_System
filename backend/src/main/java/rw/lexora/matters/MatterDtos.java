@@ -44,7 +44,8 @@ public final class MatterDtos {
 
     public record StatusChangeRequest(@NotNull MatterStatus status, @Size(max = 500) String reason) {}
 
-    public record LawyersRequest(@NotNull UUID leadUserId, List<UUID> supportingUserIds) {}
+    /** moveOpenTasks: open tasks of lawyers who leave the matter move to the new lead. */
+    public record LawyersRequest(@NotNull UUID leadUserId, List<UUID> supportingUserIds, Boolean moveOpenTasks) {}
 
     public record EventRequest(@NotNull EventType type, @NotBlank @Size(max = 250) String title,
                                @Size(max = 10000) String body, LocalDate eventDate, Boolean privileged) {}

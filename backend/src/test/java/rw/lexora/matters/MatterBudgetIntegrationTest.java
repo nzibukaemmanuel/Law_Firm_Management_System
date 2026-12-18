@@ -50,4 +50,24 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(20000, (int) com.jayway.jsonpath.JsonPath.read(s, "$.data.unbilled"));
         Assertions.assertEquals("OK", com.jayway.jsonpath.JsonPath.read(s, "$.data.level"));
     }
+
+    @Test
+    void theLeadIsToldOnceAt80AndOnceAt100() throws Exception {
+        User lead = user("LAWYER");
+        String t = token(lead);
+        String m = createMatter(t, createClient(t, name(), "Bud"), "Alert matter");
+        setBudget(t, m, "100000");
+        time(lead, m, 8, 10000);
+        budgets.runOnce();
+        Assertions.assertEquals(1, notices(lead, m));
+        budgets.runOnce();
+        Assertions.assertEquals(1, notices(lead, m), "once per level");
+        Assertions.assertEquals("WATCH", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        time(lead, m, 3, 10000);
+        budgets.runOnce();
+        Assertions.assertEquals(2, notices(lead, m));
+        Assertions.assertEquals("OVER", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        budgets.runOnce();
+        Assertions.assertEquals(2, notices(lead, m));
+    }
 }

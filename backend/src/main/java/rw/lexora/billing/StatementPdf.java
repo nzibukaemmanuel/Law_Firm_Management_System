@@ -58,11 +58,11 @@ final class StatementPdf {
             meta.setSpacingAfter(10);
             doc.add(meta);
 
-            PdfPTable inv = new PdfPTable(new float[] {2f, 2f, 1.6f, 1.6f, 1.5f, 1.6f, 1.6f});
+            PdfPTable inv = new PdfPTable(new float[] {2f, 1.8f, 1.5f, 1.5f, 1.5f, 1.3f, 1.5f, 1.3f, 1.5f});
             inv.setWidthPercentage(100);
             inv.setHeaderRows(1);
-            for (String h : new String[] {"Invoice", "Matter", "Issued", "Due", "Total", "Paid", "Balance"}) {
-                inv.addCell(cell(h, head, h.equals("Total") || h.equals("Paid") || h.equals("Balance") ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT, NAVY));
+            for (String h : new String[] {"Invoice", "Matter", "Issued", "Due", "Total", "Credits", "Paid", "Tax withheld", "Balance"}) {
+                inv.addCell(cell(h, head, h.equals("Invoice") || h.equals("Matter") || h.equals("Issued") || h.equals("Due") ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT, NAVY));
             }
             int row = 0;
             for (InvoiceLine l : invoices) {
@@ -72,12 +72,14 @@ final class StatementPdf {
                 inv.addCell(cell(String.valueOf(l.issuedOn()), body, Element.ALIGN_LEFT, bg));
                 inv.addCell(cell(l.dueDate() == null ? "-" : l.dueDate().toString(), body, Element.ALIGN_LEFT, bg));
                 inv.addCell(cell(n.format(l.total()), body, Element.ALIGN_RIGHT, bg));
+                inv.addCell(cell(l.credited() == 0 ? "-" : n.format(l.credited()), body, Element.ALIGN_RIGHT, bg));
                 inv.addCell(cell(n.format(l.paid()), body, Element.ALIGN_RIGHT, bg));
+                inv.addCell(cell(l.withheld() == 0 ? "-" : n.format(l.withheld()), body, Element.ALIGN_RIGHT, bg));
                 inv.addCell(cell(n.format(l.balance()), body, Element.ALIGN_RIGHT, bg));
             }
             if (invoices.isEmpty()) {
                 PdfPCell none = cell("No invoices were issued in this period.", body, Element.ALIGN_LEFT, Color.WHITE);
-                none.setColspan(7);
+                none.setColspan(9);
                 inv.addCell(none);
             }
             doc.add(inv);

@@ -87,5 +87,7 @@ public final class BillingDtos {
     /** Exactly one is set: the invoice when the action ran, or the approval request when it now awaits a second person. */
     public record Outcome(InvoiceDetail invoice, rw.lexora.approvals.ApprovalService.Request approval) {}
 
-    public record Summary(long outstanding, long overdue, long collectedThisMonth, long draftCount, long issuedCount) {}
+    /** collectedThisMonth is cash received less refunds; withheld and credited settle invoices without cash, so they are listed apart. */
+    public record Summary(long outstanding, long overdue, long collectedThisMonth, long draftCount, long issuedCount,
+                          long withheldThisMonth, long creditedThisMonth) {}
 }

@@ -38,4 +38,22 @@ describe('Closing a matter', () => {
     expect(text).toContain('Tasks not done: 2');
     expect(text).toContain('Invoices with a balance to pay (RWF): 118,000');
   });
+
+  it('does not send the close until the person ticks the confirmation', () => {
+    const { f, ctl, el } = chooseClose(items);
+    (el.querySelector('#st-r') as HTMLTextAreaElement).value = 'Done';
+    (el.querySelector('#st-r') as HTMLTextAreaElement).dispatchEvent(new Event('input'));
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    f.detectChanges();
+    expect(el.textContent).toContain('Tick the box to confirm');
+    ctl.expectNone('/api/v1/matters/m1/status');
+    (el.querySelector('#st-ack') as HTMLInputElement).click();
+    f.detectChanges();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const req = ctl.expectOne('/api/v1/matters/m1/status');
+    expect(req.request.body.status).toBe('CLOSED');
+    expect(req.request.body.acknowledgeOpenItems).toBe(true);
+    req.flush(env({ ...matter, status: 'CLOSED' }));
+    ctl.verify();
+  });
 });

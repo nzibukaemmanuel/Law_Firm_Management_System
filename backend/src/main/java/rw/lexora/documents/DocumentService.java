@@ -212,11 +212,54 @@ public class DocumentService {
         // lock the row so concurrent uploads cannot take the same version number
         Integer current = jdbc.queryForObject("select current_version_no from documents where id = ? for update",
                 Integer.class, id);
+        String same = jdbc.query("select sha256 from document_versions where document_id = ? and version_no = ?",
+                rs -> rs.next() ? rs.getString(1) : null, id, current);
+        if (same != null && same.equals(sha256(v.bytes()))) {
+            throw ApiException.conflict("This file is identical to the current version (v" + current + "), so no new version was added");
+        }
         int next = (current == null ? 0 : current) + 1;
         storeVersion(id, next, v, blank(comment), CurrentUser.require().id());
         jdbc.update("update documents set current_version_no = ?, updated_at = now() where id = ?", next, id);
         log(id, next, "NEW_VERSION");
         audit.record("DOCUMENT_VERSION_ADDED", DOCUMENT, id.toString(), Map.of("version", next));
+        return detail(load(id), canManagePermissions(load(id)));
+    }
+
+    /**
+     * Makes an earlier version the current one again by adding it as a new version (nothing is rewritten or removed, so the
+     * history still shows what happened). A version found to contain malware cannot be restored.
+     */
+    public DocumentDetail restoreVersion(UUID id, int versionNo, String comment) {
+        Doc d = writable(id);
+        if ("ARCHIVED".equals(d.status())) throw ApiException.conflict("Archived documents cannot receive new versions");
+        Integer current = jdbc.queryForObject("select current_version_no from documents where id = ? for update", Integer.class, id);
+        if (current != null && current == versionNo) throw ApiException.conflict("Version " + versionNo + " is already the current version");
+        var row = jdbc.query("""
+                select storage_key, original_filename, content_type, size_bytes, sha256, scan_status, scan_signature
+                from document_versions where document_id = ? and version_no = ?
+                """, rs -> rs.next() ? new String[]{rs.getString(1), rs.getString(2), rs.getString(3), String.valueOf(rs.getLong(4)),
+                rs.getString(5), rs.getString(6), rs.getString(7)} : null, id, versionNo);
+        if (row == null) throw ApiException.notFound("Document version");
+        if ("QUARANTINED".equals(row[5])) {
+            throw new ApiException(HttpStatus.LOCKED, "FILE_QUARANTINED", "That version was found to contain malware and cannot be restored");
+        }
+        String key = UUID.randomUUID().toString();
+        try (var in = storage.open(row[0])) {
+            storage.store(key, in.readAllBytes());
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "STORAGE_ERROR", "The file is currently unavailable");
+        }
+        int next = (current == null ? 0 : current) + 1;
+        String why = blank(comment);
+        jdbc.update("""
+                insert into document_versions (document_id, version_no, storage_key, original_filename, content_type,
+                                               size_bytes, sha256, comment, uploaded_by, scan_status, scanned_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, case when ? = 'CLEAN' then now() else null end)
+                """, id, next, key, row[1], row[2], Long.parseLong(row[3]), row[4],
+                why != null ? why : "Restored from version " + versionNo, CurrentUser.require().id(), row[5], row[5]);
+        jdbc.update("update documents set current_version_no = ?, updated_at = now() where id = ?", next, id);
+        log(id, next, "RESTORE_VERSION");
+        audit.record("DOCUMENT_VERSION_RESTORED", DOCUMENT, id.toString(), Map.of("from", versionNo, "version", next));
         return detail(load(id), canManagePermissions(load(id)));
     }
 

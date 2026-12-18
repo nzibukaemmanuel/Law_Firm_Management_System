@@ -80,13 +80,25 @@ const MAX = 25 * 1024 * 1024;
           @for (v of d.versions; track v.versionNo) {
             <li class="flex items-center justify-between gap-2 py-2">
               <span>v{{ v.versionNo }} - {{ v.filename }} <span class="text-navy/70">({{ size(v.sizeBytes) }}, {{ v.uploadedBy }}, {{ v.uploadedAt | date: 'medium' }})</span>
-                @if (v.comment) { <span class="block text-xs text-navy/70">{{ v.comment }}</span> }</span>
-              <lx-row-menu [actions]="versionActions(v.contentType)" [label]="'Actions for version ' + v.versionNo" (selected)="onVersion(d.id, v, $event)" />
+                @if (v.comment) { <span class="block text-xs text-navy/70">{{ v.comment }}</span> }
+                @if (v.versionNo === d.currentVersionNo) { <span class="lx-badge-ok ml-1">Current</span> }</span>
+              <lx-row-menu [actions]="versionActions(v.contentType, v.versionNo === d.currentVersionNo ? false : d.access.canWrite)" [label]="'Actions for version ' + v.versionNo" (selected)="onVersion(d.id, v, $event)" />
             </li>
           }
         </ul>
+        @if (restoring(); as r) {
+          <div class="mt-3 rounded-lg bg-navy/5 p-3 text-sm" role="group" aria-label="Restore version">
+            <p>Version {{ r }} becomes the newest version. Nothing is deleted; the history stays as it is.</p>
+            <label class="lx-label mt-2" for="rv-note">Why (optional)</label>
+            <input id="rv-note" class="lx-input" maxlength="500" [value]="restoreNote()" (input)="restoreNote.set($any($event.target).value)" />
+            <div class="mt-2 flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="restoring.set(null)">Cancel</button>
+              <button class="lx-btn-primary" type="button" (click)="restore(d.id, r)">Restore version {{ r }}</button></div>
+          </div>
+        }
         @if (d.access.canWrite) {
           <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            <div class="w-full"><label class="lx-label" for="nv-note">What changed in the new version? (optional)</label>
+              <input id="nv-note" class="lx-input" maxlength="500" [value]="changeNote()" (input)="changeNote.set($any($event.target).value)" /></div>
             <label class="lx-btn-ghost cursor-pointer">Upload new version<input type="file" class="sr-only" (change)="newVersion(d.id, $event)" /></label>
             @if (d.access.canShare && d.confidentiality !== 'HIGHLY_CONFIDENTIAL') {
               <button class="lx-btn-ghost" type="button" (click)="share(d)">{{ d.sharedWithClient ? 'Stop sharing with client' : 'Share with client' }}</button>
@@ -131,16 +143,29 @@ export class DocumentsPanel {
     return list;
   }
 
-  protected versionActions(contentType: string): RowAction[] {
+  protected readonly restoring = signal<number | null>(null);
+  protected readonly changeNote = signal('');
+  protected readonly restoreNote = signal('');
+
+  protected versionActions(contentType: string, canRestore = false): RowAction[] {
     const list: RowAction[] = [];
     if (previewable(contentType, this.officeConversion())) list.push({ id: 'view', label: 'Preview', icon: 'eye' });
     list.push({ id: 'download', label: 'Download', icon: 'download' });
+    if (canRestore) list.push({ id: 'restore', label: 'Restore this version', icon: 'refresh' });
     return list;
   }
 
   protected onVersion(docId: string, v: { versionNo: number; filename: string; contentType: string }, id: string): void {
     if (id === 'view') this.previewing.set({ id: docId, version: v.versionNo, filename: v.filename, contentType: v.contentType });
+    else if (id === 'restore') { this.restoreNote.set(''); this.formError.set(null); this.restoring.set(v.versionNo); }
     else this.download(docId, v.versionNo, v.filename);
+  }
+
+  protected restore(id: string, versionNo: number): void {
+    this.api.post<DocDetail>(`/documents/${id}/versions/${versionNo}/restore`, { comment: this.restoreNote().trim() }).subscribe({
+      next: (d) => { this.restoring.set(null); this.restoreNote.set(''); this.detail.set(d); this.flash(`Version ${versionNo} restored as the newest version.`); this.load(); },
+      error: (er) => this.formError.set(errorMessage(er)),
+    });
   }
 
   protected onDocAction(d: DocSummary, id: string): void {
@@ -235,8 +260,10 @@ export class DocumentsPanel {
     if (f.size > MAX) { this.formError.set('The file is larger than 25 MB.'); return; }
     const fd = new FormData();
     fd.append('file', f);
+    if (this.changeNote().trim()) fd.append('comment', this.changeNote().trim());
+    this.formError.set(null);
     this.api.upload<DocDetail>(`/documents/${id}/versions`, fd).subscribe({
-      next: (d) => { this.detail.set(d); this.flash('New version uploaded.'); this.load(); }, error: (er) => this.formError.set(errorMessage(er)),
+      next: (d) => { this.detail.set(d); this.changeNote.set(''); this.flash('New version uploaded.'); this.load(); }, error: (er) => this.formError.set(errorMessage(er)),
     });
   }
 

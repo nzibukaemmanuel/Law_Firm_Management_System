@@ -76,6 +76,14 @@ public class DocumentController {
         return ApiResponse.ok(service.addVersion(id, file, comment));
     }
 
+    @PostMapping("/documents/{id}/versions/{versionNo}/restore")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('DOCUMENT_WRITE')")
+    public ApiResponse<DocumentDetail> restore(@PathVariable UUID id, @PathVariable int versionNo,
+                                               @RequestBody(required = false) java.util.Map<String, String> body) {
+        return ApiResponse.ok(service.restoreVersion(id, versionNo, body == null ? null : body.get("comment")));
+    }
+
     @PutMapping("/documents/{id}")
     @PreAuthorize("hasAuthority('DOCUMENT_WRITE')")
     public ApiResponse<DocumentDetail> update(@PathVariable UUID id, @Valid @RequestBody UpdateRequest req) {

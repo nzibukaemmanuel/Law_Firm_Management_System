@@ -60,6 +60,8 @@ class MatterClosingCheckIntegrationTest extends ApiTestBase {
         jdbc.update("insert into time_entries (matter_id, user_id, work_date, hours, hourly_rate, billable, description) values (?::uuid, ?, current_date, 2, 10000, true, 'Drafting')", m, lead.getId());
         jdbc.update("insert into expenses (matter_id, incurred_on, amount, description, billable, created_by) values (?::uuid, current_date, 7000, 'Court fee', true, ?)", m, lead.getId());
         jdbc.update("insert into trust_entries (client_id, matter_id, kind, signed_amount, method, description, entry_date, recorded_by) values (?::uuid, ?::uuid, 'DEPOSIT', 50000, 'CASH', 'Advance', current_date, ?)", client, m, lead.getId());
+        // keep the account balance equal to its ledger, as the real service does, so the trust reconciliation tests stay true
+        jdbc.update("insert into trust_accounts (client_id, balance) values (?::uuid, 50000) on conflict (client_id) do update set balance = trust_accounts.balance + 50000", client);
         String body = check(t, m);
         org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<java.util.List<String>>read(body, "$.data.items[*].code"))
                 .containsExactly("UNBILLED_TIME", "UNBILLED_EXPENSES", "TRUST_HELD");

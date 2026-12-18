@@ -58,6 +58,30 @@ public class AuditController {
                 .body(body);
     }
 
+    /** PDF of the filtered entries (newest 2000), for reading or printing. Exporting is itself recorded. */
+    @GetMapping("/export.pdf")
+    @PreAuthorize("hasAuthority('AUDIT_READ')")
+    public ResponseEntity<byte[]> exportPdf(@RequestParam(required = false) String actor,
+                                            @RequestParam(required = false) String action,
+                                            @RequestParam(required = false) String entityType,
+                                            @RequestParam(required = false) String entityId,
+                                            @RequestParam(required = false) String outcome,
+                                            @RequestParam(required = false) LocalDate from,
+                                            @RequestParam(required = false) LocalDate to,
+                                            @RequestParam(required = false) String q) throws java.io.IOException {
+        var page = service.search(new Filter(actor, action, entityType, entityId, outcome, from, to, q), 0, 100);
+        var items = new java.util.ArrayList<>(page.items());
+        for (int pg = 1; items.size() < 2000 && (long) pg * 100 < page.total(); pg++) {
+            items.addAll(service.search(new Filter(actor, action, entityType, entityId, outcome, from, to, q), pg, 100).items());
+        }
+        var rows = items.stream().limit(2000).map(e -> java.util.List.of(e.occurredAt(), e.actorEmail() == null ? "System" : e.actorEmail(), e.action(),
+                e.entityType() == null ? "" : e.entityType(), e.entityId() == null ? "" : e.entityId(), e.outcome(), e.details() == null ? "" : e.details())).toList();
+        audit.record("AUDIT_EXPORTED", "AUDIT", null, Map.of("rows", rows.size(), "matching", page.total(), "format", "pdf"));
+        byte[] pdf = rw.lexora.common.api.TablePdf.build("Audit trail", page.total() > rows.size() ? "Showing the newest " + rows.size() + " of " + page.total() + " matching entries." : rows.size() + " entr(ies).",
+                java.util.List.of("When (UTC)", "Done by", "Action", "Record type", "Record", "Result", "Details"), rows);
+        return rw.lexora.common.api.TablePdf.download("audit-trail.pdf", pdf);
+    }
+
     @GetMapping("/facets")
     @PreAuthorize("hasAuthority('AUDIT_READ')")
     public ApiResponse<Facets> facets() { return ApiResponse.ok(service.facets()); }

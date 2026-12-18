@@ -65,6 +65,25 @@ class ListExportApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void everyListAlsoComesAsAPdf() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String n = name();
+        createClient(lawyer, n, "Pdf");
+        for (String path : new String[] {"clients", "matters"}) {
+            var res = mvc.perform(as(get("/api/v1/exports/" + path + ".pdf"), lawyer)).andExpect(status().isOk()).andReturn().getResponse();
+            Assertions.assertEquals("application/pdf", res.getContentType());
+            Assertions.assertTrue(new String(res.getContentAsByteArray(), 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF"));
+            Assertions.assertTrue(res.getHeader("Content-Disposition").contains(path + ".pdf"));
+        }
+        mvc.perform(as(get("/api/v1/exports/invoices.pdf"), token(user("ACCOUNTANT")))).andExpect(status().isOk());
+        mvc.perform(as(get("/api/v1/exports/invoices.pdf"), token(user("RECEPTIONIST")))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/exports/clients.pdf")).andExpect(status().isUnauthorized());
+        String details = jdbc.queryForObject("select details::text from audit_log where action = 'LIST_EXPORTED' and entity_type = 'CLIENT' order by id desc limit 1", String.class);
+        Assertions.assertTrue(details.contains("pdf"));
+        Assertions.assertFalse(details.contains(n));
+    }
+
+    @Test
     void permissionsAndBadFiltersAreEnforced() throws Exception {
         mvc.perform(get("/api/v1/exports/clients.csv")).andExpect(status().isUnauthorized());
         mvc.perform(as(get("/api/v1/exports/clients.csv"), token(user("ACCOUNTANT")))).andExpect(status().isOk()); // holds CLIENT_READ

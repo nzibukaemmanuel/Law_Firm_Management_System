@@ -62,11 +62,25 @@ describe('AuditTrail page', () => {
     c.filters.patchValue({ outcome: 'FAILURE' });
     URL.createObjectURL = () => 'blob:x';
     URL.revokeObjectURL = () => undefined;
-    c.exportCsv();
+    c.exportFile('csv');
     const req = http.expectOne((r) => r.url.includes('/audit/export.csv'));
     expect(req.request.url).toContain('outcome=FAILURE');
     expect(req.request.url).not.toContain('page=');
     req.flush(new Blob(['a']));
+    expect(c.exporting()).toBe(false);
+  });
+
+  it('downloads the filtered entries as a PDF', () => {
+    const { fixture, http } = open();
+    http.expectOne((r) => r.url.includes('/audit?')).flush({ success: true, data: { items: [], total: 0, page: 0, size: 25 } });
+    const c = fixture.componentInstance as any;
+    c.filters.patchValue({ action: 'MATTER_REASSIGNED' });
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => undefined;
+    c.exportFile('pdf');
+    const req = http.expectOne((r) => r.url.includes('/audit/export.pdf'));
+    expect(req.request.url).toContain('action=MATTER_REASSIGNED');
+    req.flush(new Blob(['%PDF']));
     expect(c.exporting()).toBe(false);
   });
 

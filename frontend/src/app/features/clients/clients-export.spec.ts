@@ -17,11 +17,16 @@ describe('Clients list spreadsheet download', () => {
     const c = f.componentInstance as any;
     c.q.setValue('land', { emitEvent: false });
     c.status.setValue('ACTIVE', { emitEvent: false });
-    c.exportCsv();
+    c.exportFile('csv');
     const req = ctl.expectOne((r) => r.url.includes('/exports/clients.csv'));
     expect(req.request.url).toContain('q=land');
     expect(req.request.url).toContain('status=ACTIVE');
     req.flush(new Blob(['a']));
+    expect(c.exporting()).toBe(false);
+    c.exportFile('pdf');
+    const pdf = ctl.expectOne((r) => r.url.includes('/exports/clients.pdf'));
+    expect(pdf.request.url).toContain('q=land');
+    pdf.flush(new Blob(['%PDF']));
     expect(c.exporting()).toBe(false);
   });
 });

@@ -17,7 +17,7 @@ describe('Matters list spreadsheet download', () => {
     ctl.expectOne((r) => r.url.includes('/matters?')).flush({ success: true, data: { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 } });
     const c = f.componentInstance as any;
     c.priority.setValue('HIGH', { emitEvent: false });
-    c.exportCsv();
+    c.exportFile('csv');
     const req = ctl.expectOne((r) => r.url.includes('/exports/matters.csv'));
     expect(req.request.url).toContain('priority=HIGH');
     req.flush(new Blob(['x']), { status: 403, statusText: 'Forbidden' });

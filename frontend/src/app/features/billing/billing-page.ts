@@ -4,7 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { downloadCsv } from '../../core/ui/list-export';
+import { downloadFile } from '../../core/ui/list-export';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -39,7 +39,8 @@ const VOID_REASONS = [
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Billing</h1>
           <p class="text-navy/70">Invoices, payments, time and expenses. Amounts are in Rwandan francs.</p></div>
         <div class="flex flex-wrap gap-2">
-          <button class="lx-btn-ghost" type="button" (click)="exportInvoices()" [disabled]="exporting()">Download invoices</button>
+          <button class="lx-btn-ghost" type="button" (click)="exportInvoices('csv')" [disabled]="exporting()">Download invoices (spreadsheet)</button>
+          <button class="lx-btn-ghost" type="button" (click)="exportInvoices('pdf')" [disabled]="exporting()">Download invoices (PDF)</button>
           @if (canLogTime()) { <button class="lx-btn-ghost" type="button" (click)="openTime()">Log time</button> }
           @if (canExpense()) { <button class="lx-btn-ghost" type="button" (click)="openExpense()">Add expense</button> }
           @if (canInvoice()) { <button class="lx-btn-primary" type="button" (click)="openInvoice()">New invoice</button> }
@@ -419,9 +420,9 @@ export class BillingPage {
   protected setSize(n: number): void { this.paging.setSize(n); this.load(); }
 
   /** The invoices the status filter and search box match (up to 5000), as a spreadsheet. */
-  protected exportInvoices(): void {
+  protected exportInvoices(ext: 'csv' | 'pdf'): void {
     this.exporting.set(true);
-    downloadCsv(this.api, '/exports/invoices.csv', { status: this.status(), q: this.paging.query() }, 'invoices.csv',
+    downloadFile(this.api, `/exports/invoices.${ext}`, { status: this.status(), q: this.paging.query() }, `invoices.${ext}`,
       (e) => { this.exporting.set(false); this.error.set(e); });
   }
 

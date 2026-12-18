@@ -37,7 +37,8 @@ public final class TablePdf {
             doc.addTitle("LEXORA - " + title);
             doc.addCreator("LEXORA");
             doc.open();
-            doc.add(new Paragraph("LEXORA", FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, GOLD)));
+            PdfBrand.header(doc, "LEXORA", List.of("Law Firm Management System"), FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, NAVY),
+                    FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY), 34);
             doc.add(new Paragraph(title, FontFactory.getFont(FontFactory.HELVETICA_BOLD, 18, NAVY)));
             Paragraph meta = new Paragraph("Generated " + OffsetDateTime.now().format(DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm"))
                     + (note == null || note.isBlank() ? "" : ". " + note), FontFactory.getFont(FontFactory.HELVETICA, 9, Color.GRAY));

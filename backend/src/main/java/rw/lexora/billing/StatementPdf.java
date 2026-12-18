@@ -1,6 +1,7 @@
 package rw.lexora.billing;
 
 import com.lowagie.text.Document;
+import rw.lexora.common.api.PdfBrand;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
@@ -54,8 +55,7 @@ final class StatementPdf {
             doc.addTitle("Account statement " + clientReference);
             doc.addCreator(firm.name());
             doc.open();
-            doc.add(new Paragraph(firm.name(), brand));
-            for (String line : firm.lines()) doc.add(new Paragraph(line, small));
+            PdfBrand.header(doc, firm.name(), firm.lines(), brand, small, 44);
             doc.add(new Paragraph("Account statement", title));
             Paragraph meta = new Paragraph(clientName + " (" + clientReference + ")\nInvoices issued " + from + " to " + to
                     + ". Amounts as at " + asAt + ".", small);

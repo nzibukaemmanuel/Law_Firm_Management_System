@@ -1,6 +1,7 @@
 package rw.lexora.billing;
 
 import com.lowagie.text.Document;
+import rw.lexora.common.api.PdfBrand;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
@@ -43,8 +44,7 @@ final class InvoicePdf {
             doc.addTitle("Invoice " + s.invoiceNumber());
             doc.addCreator(firm.name());
             doc.open();
-            doc.add(new Paragraph(firm.name(), brand));
-            for (String line : firm.lines()) doc.add(new Paragraph(line, small));
+            PdfBrand.header(doc, firm.name(), firm.lines(), brand, small, 44);
             doc.add(new Paragraph("Invoice " + s.invoiceNumber(), title));
             String status = "VOID".equals(s.status()) ? "VOID" : s.status().replace('_', ' ');
             Paragraph meta = new Paragraph("Status: " + status, small);

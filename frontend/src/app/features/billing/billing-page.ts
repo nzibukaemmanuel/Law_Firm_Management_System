@@ -262,7 +262,7 @@ const VOID_REASONS = [
               <div class="grid gap-2 sm:grid-cols-2">
                 <div><label class="lx-label" for="iv-paid">Amount already paid (RWF)</label><input id="iv-paid" type="number" min="0" class="lx-input" formControlName="paidNow" /></div>
                 <div><label class="lx-label" for="iv-pm">How was it paid?</label><select id="iv-pm" class="lx-input" formControlName="paidMethod">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
-                <div><label class="lx-label" for="iv-pd">Date paid</label><input id="iv-pd" type="date" class="lx-input" formControlName="paidOn" /></div>
+                <div><label class="lx-label" for="iv-pd">Date paid</label><input id="iv-pd" type="date" class="lx-input" formControlName="paidOn" [max]="maxDate" /></div>
                 <div><label class="lx-label" for="iv-pr">Reference</label><input id="iv-pr" class="lx-input" formControlName="paidReference" placeholder="Transaction or receipt number" /></div>
               </div>
               <p class="mt-2 text-xs text-navy/70">If you enter an amount, the invoice is issued now and the payment is recorded, so it shows as partly paid with the balance left.</p>

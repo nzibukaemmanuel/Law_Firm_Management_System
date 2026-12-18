@@ -538,6 +538,14 @@ public class InvoiceService {
         return jdbc.query(ROW_SQL + " for update", InvoiceService::mapRow, id).get(0);
     }
 
+    /** The one payment report from the client that still waits for the firm, shown only to people who can confirm payments. */
+    private WaitingClaim waitingClaim(UUID invoiceId) {
+        return jdbc.query("""
+                select id, amount, method, reference, paid_on, created_at from payment_claims where invoice_id = ? and status = 'WAITING'
+                """, rs -> rs.next() ? new WaitingClaim(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4),
+                rs.getDate(5).toLocalDate(), rs.getTimestamp(6).toInstant()) : null, invoiceId);
+    }
+
     private boolean visible(Row r) {
         if (!CurrentUser.has("BILLING_READ")) return false;
         if ("DRAFT".equals(r.status()) && !CurrentUser.has("BILLING_WRITE")) return false;
@@ -600,6 +608,6 @@ public class InvoiceService {
                 write && !"VOID".equals(s.status()) && s.paidAmount() == 0 && row.credited() == 0 && row.withheld() == 0,
                 CurrentUser.has("PAYMENT_RECORD") && open, row.credited(), row.withheld(), row.refunded(), row.refundable(),
                 credits, refunds, write && !"DRAFT".equals(s.status()) && !"VOID".equals(s.status()) && row.charge() > 0,
-                CurrentUser.has("PAYMENT_RECORD") && row.refundable() > 0, entryLineCount(id));
+                CurrentUser.has("PAYMENT_RECORD") && row.refundable() > 0, entryLineCount(id), CurrentUser.has("PAYMENT_RECORD") ? waitingClaim(id) : null);
     }
 }

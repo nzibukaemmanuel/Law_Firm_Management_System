@@ -1,7 +1,7 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorCode, errorMessage } from '../../core/api.service';
-import { ClientDetail, DuplicateCandidate } from '../../core/legal-models';
+import { ClientDetail, DuplicateCandidate, QuickConflictMatch } from '../../core/legal-models';
 import { Modal } from '../../core/ui/modal';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LxSelect } from '../../core/ui/lx-select';
@@ -22,11 +22,11 @@ import { LxSelect } from '../../core/ui/lx-select';
         @if (form.controls.type.value === 'INDIVIDUAL') {
           <div class="grid gap-3 sm:grid-cols-2">
             <div><label class="lx-label" for="cf-first">First name</label><input id="cf-first" class="lx-input" formControlName="firstName" /></div>
-            <div><label class="lx-label" for="cf-last">Last name</label><input id="cf-last" class="lx-input" formControlName="lastName" /></div>
+            <div><label class="lx-label" for="cf-last">Last name</label><input id="cf-last" class="lx-input" formControlName="lastName" (blur)="lookUp()" /></div>
           </div>
           <div><label class="lx-label" for="cf-nid">National ID (optional)</label><input id="cf-nid" class="lx-input" formControlName="nationalId" /></div>
         } @else {
-          <div><label class="lx-label" for="cf-co">Company name</label><input id="cf-co" class="lx-input" formControlName="companyName" /></div>
+          <div><label class="lx-label" for="cf-co">Company name</label><input id="cf-co" class="lx-input" formControlName="companyName" (blur)="lookUp()" /></div>
           <div><label class="lx-label" for="cf-reg">Registration number (optional)</label><input id="cf-reg" class="lx-input" formControlName="registrationNumber" /></div>
         }
         <div class="grid gap-3 sm:grid-cols-2">
@@ -44,6 +44,14 @@ import { LxSelect } from '../../core/ui/lx-select';
           </select>
         </div>
 
+        @if (possibleConflicts().length) {
+          <div class="rounded-lg bg-warning/10 p-3 text-sm" role="status" data-testid="conflict-notice">
+            <p class="font-medium">This name resembles records the firm already holds. Run a conflict check before opening a matter.</p>
+            <ul class="mt-1 list-disc pl-5">
+              @for (m of possibleConflicts(); track $index) { <li>{{ m.matchedName }} - {{ kind(m.entityType) }} ({{ m.matterReference || m.clientReference }})</li> }
+            </ul>
+          </div>
+        }
         @if (duplicates().length) {
           <div class="rounded-lg border border-gold bg-gold/10 p-3 text-sm" role="alert">
             <p class="font-semibold text-navy">This looks like an existing client:</p>
@@ -76,6 +84,22 @@ export class ClientForm {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly duplicates = signal<DuplicateCandidate[]>([]);
+  protected readonly possibleConflicts = signal<QuickConflictMatch[]>([]);
+
+  protected kind(t: string): string {
+    return t === 'CLIENT' ? 'existing client' : t === 'CLIENT_CONTACT' ? 'client contact' : 'party on a matter';
+  }
+
+  /** Looks the typed name up among clients, contacts and matter parties. Advice only; a missing permission or an error shows nothing. */
+  protected lookUp(): void {
+    if (this.client()) return;
+    const v = this.form.getRawValue();
+    const name = (v.type === 'INDIVIDUAL' ? v.firstName + ' ' + v.lastName : v.companyName).trim();
+    if (name.length < 3) { this.possibleConflicts.set([]); return; }
+    this.api.get<QuickConflictMatch[]>('/conflicts/checks/quick?name=' + encodeURIComponent(name)).subscribe({
+      next: (m) => this.possibleConflicts.set(m), error: () => this.possibleConflicts.set([]),
+    });
+  }
 
   protected readonly form = this.fb.group({
     type: ['INDIVIDUAL' as 'INDIVIDUAL' | 'CORPORATE', Validators.required],

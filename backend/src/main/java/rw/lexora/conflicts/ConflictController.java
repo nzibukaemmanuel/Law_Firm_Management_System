@@ -31,6 +31,12 @@ public class ConflictController {
         return ApiResponse.ok(service.list());
     }
 
+    @GetMapping("/quick")
+    @PreAuthorize("hasAnyAuthority('CONFLICT_CHECK','CONFLICT_REVIEW')")
+    public ApiResponse<List<QuickMatch>> quick(@RequestParam String name) {
+        return ApiResponse.ok(service.quick(name));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('CONFLICT_CHECK','CONFLICT_REVIEW')")
     public ApiResponse<CheckDetail> get(@PathVariable UUID id) {

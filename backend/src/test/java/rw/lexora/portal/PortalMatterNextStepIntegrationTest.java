@@ -81,4 +81,18 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         String m = createMatter(lawyer, createClient(lawyer, name(), "Mine"), "Not theirs");
         assertThat(put(other, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':'x'}").getResponse().getStatus()).isEqualTo(404);
     }
+    @Test
+    void theNextHearingShowsDateAndCourtButNotTheInternalTitle() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String c = createClient(lawyer, name(), "Hear");
+        String m = createMatter(lawyer, c, "Hearing matter");
+        String portal = portalLogin(lawyer, c);
+        hearing(lawyer, m, 20, "Settle if they offer 50 percent", "Commercial Court");
+        hearing(lawyer, m, 6, "Secret strategy session", "High Court");
+        MvcResult list = mvc.perform(as(get("/api/v1/portal/matters"), portal)).andExpect(jsonPath("$.data[0].nextHearing.court").value("High Court")).andReturn();
+        MvcResult progress = mvc.perform(as(get("/api/v1/portal/matters/" + m + "/progress"), portal)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.kind=='HEARING')]", org.hamcrest.Matchers.hasSize(2))).andReturn();
+        assertThat(progress.getResponse().getContentAsString()).contains("Court hearing at High Court").doesNotContain("Secret").doesNotContain("Settle if");
+        assertThat(list.getResponse().getContentAsString()).doesNotContain("Secret");
+    }
 }

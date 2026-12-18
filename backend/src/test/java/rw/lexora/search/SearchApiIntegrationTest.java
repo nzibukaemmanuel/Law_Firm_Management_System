@@ -84,4 +84,22 @@ class SearchApiIntegrationTest extends ApiTestBase {
         Assertions.assertFalse(types.contains("MATTER"));
         Assertions.assertFalse(types.contains("INVOICE"));
     }
+    @Test
+    void aPortalClientAndAnonymousCallersAreRefused() throws Exception {
+        String staff = token(user("LAWYER"));
+        String c = createClient(staff, word(), "Portal");
+        MvcResult r = postJson(staff, "/api/v1/clients/" + c + "/portal-users", "{'email':'c-%s@client.rw','fullName':'Portal Person'}".formatted(UUID.randomUUID()));
+        UUID uid = UUID.fromString(read(r, "$.data.userId"));
+        jdbc.update("update users set status = 'ACTIVE', password_hash = ? where id = ?", encoder.encode(PW), uid);
+        String portal = token(users.findById(uid).orElseThrow());
+        mvc.perform(as(get("/api/v1/search?q=anything"), portal)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/search?q=anything")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void percentAndUnderscoreAreNotWildcards() throws Exception {
+        String t = token(user("LAWYER"));
+        createClient(t, word(), "Plain");
+        Assertions.assertTrue(types(t, "%25%25%25").isEmpty());
+    }
 }

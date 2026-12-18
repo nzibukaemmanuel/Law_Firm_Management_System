@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { Icon, IconName } from '../../core/ui/icon';
+import { Logo } from '../../core/ui/logo';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { I18n, LANGS, Lang, TPipe } from '../../core/i18n/i18n';
 import { NotificationBell } from '../notifications/notification-bell';
@@ -56,7 +57,7 @@ const DESKTOP = '(min-width: 1024px)';
 
 @Component({
   selector: 'lx-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, GlobalSearch, Icon, RowMenu, TPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, GlobalSearch, Icon, Logo, RowMenu, TPipe],
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
     <!-- Skip links: hidden until the first one is reached with Tab, then they show together as one bar. -->
@@ -80,9 +81,9 @@ const DESKTOP = '(min-width: 1024px)';
              [class.translate-x-0]="menuOpen()" [class.-translate-x-full]="!menuOpen()" [attr.inert]="drawerHidden() ? '' : null">
         <div class="flex h-16 shrink-0 items-center border-b border-navy/10 bg-white" [class]="rail() ? 'justify-center px-2' : 'px-4'">
           @if (rail()) {
-            <img src="brand/lexora-icon.png" alt="LEXORA" class="h-10 w-10 rounded-lg" />
+            <lx-logo variant="icon" size="sm" />
           } @else {
-            <img src="brand/lexora-logo-wide.png" alt="LEXORA Law Firm Management System" class="h-11 w-auto" />
+            <lx-logo variant="compact" size="sm" />
           }
           <button type="button" class="ml-auto rounded-lg p-2 text-navy hover:bg-soft lg:hidden" [attr.aria-label]="'Close menu' | t" (click)="menuOpen.set(false)">
             <lx-icon name="close" />

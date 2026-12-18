@@ -48,7 +48,10 @@ const VOID_REASONS = [
         <div class="mt-5 grid gap-4 sm:grid-cols-3">
           <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Outstanding</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.outstanding) }}</p><p class="text-xs text-navy/70">{{ s.issuedCount }} open invoices</p></div>
           <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Overdue</p><p class="mt-2 font-serif text-3xl font-semibold" [class.text-danger]="s.overdue > 0">{{ rwf(s.overdue) }}</p></div>
-          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Collected this month</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.collectedThisMonth) }}</p></div>
+          <div class="lx-card"><p class="text-xs font-semibold uppercase tracking-wide text-navy/70">Collected this month</p><p class="mt-2 font-serif text-3xl font-semibold text-navy">{{ rwf(s.collectedThisMonth) }}</p><p class="text-xs text-navy/70">Cash received, less refunds</p></div>
+          @if (s.withheldThisMonth > 0 || s.creditedThisMonth > 0) {
+            <div class="lx-card sm:col-span-3" data-testid="non-cash"><p class="text-xs text-navy/70">Settled without cash this month: <strong>{{ rwf(s.withheldThisMonth) }}</strong> tax withheld by clients, <strong>{{ rwf(s.creditedThisMonth) }}</strong> credit notes.</p></div>
+          }
         </div>
       }
       @if (flash()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ flash() }}</p> }

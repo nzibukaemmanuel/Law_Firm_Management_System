@@ -108,7 +108,8 @@ const VOID_REASONS = [
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
           @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5" [class.opacity-60]="p.reversed"><span [class.line-through]="p.reversed">{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/70">by {{ p.recordedBy }}</span></span>
             @if (p.reversed) { <span class="text-xs text-danger">Reversed: {{ p.reversalReason }}</span> }
-            @else if (canReverse() && p.method !== 'TRUST' && d.summary.status !== 'VOID') { <button type="button" class="text-xs underline" [attr.aria-label]="'Reverse payment of ' + rwf(p.amount)" (click)="startReverse(p.id)">Reverse</button> }
+            @else { <button type="button" class="text-xs underline" [attr.aria-label]="'Receipt for payment of ' + rwf(p.amount)" (click)="receipt(d, p)">Receipt</button> }
+            @if (!p.reversed && canReverse() && p.method !== 'TRUST' && d.summary.status !== 'VOID') { <button type="button" class="text-xs underline" [attr.aria-label]="'Reverse payment of ' + rwf(p.amount)" (click)="startReverse(p.id)">Reverse</button> }
             <span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
           } @empty { <li class="py-1.5 text-navy/70">No payments yet.</li> }
         </ul>
@@ -603,6 +604,12 @@ export class BillingPage {
     this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/credit-notes`, { amount: Math.round(v.amount), reason: v.reason.trim() }).subscribe({
       next: (r) => { this.outcome(r); this.adjust.set(null); this.creditForm.reset({ amount: 0, reason: '' }); },
       error: (e) => this.fail(e),
+    });
+  }
+
+  protected receipt(d: InvoiceDetail, p: { id: string; receiptNumber?: string }): void {
+    this.api.blob(`/billing/invoices/${d.summary.id}/payments/${p.id}/receipt.pdf`).subscribe({
+      next: (r) => saveBlob(r.body as Blob, `${p.receiptNumber ?? 'receipt'}.pdf`), error: (e) => this.fail(e),
     });
   }
 

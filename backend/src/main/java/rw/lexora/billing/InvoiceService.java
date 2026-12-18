@@ -283,7 +283,9 @@ public class InvoiceService {
         refreshStatus(id);
         audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "withheld", withheld, "method", method));
         // An accepted payment claim already tells the client in its own words; every other payment is told here.
-        if (req.idempotencyKey() == null || !req.idempotencyKey().startsWith("claim-")) tellClientOfPayment(id, req.amount() + withheld);
+        boolean fromClaim = req.idempotencyKey() != null && req.idempotencyKey().startsWith("claim-");
+        boolean matched = !fromClaim && matchWaitingClaim(id, req.reference(), req.amount(), req.paidOn());
+        if (!fromClaim && !matched) tellClientOfPayment(id, req.amount() + withheld); // a matched report was already answered above
         return detail(id);
     }
 

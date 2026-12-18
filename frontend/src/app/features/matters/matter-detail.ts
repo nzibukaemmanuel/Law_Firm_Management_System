@@ -1,10 +1,11 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterDetail, Party, pretty, STATUS_BADGE, TimelineEntry } from '../../core/legal-models';
+import { MatterBudget } from './matter-budget';
 import { Modal } from '../../core/ui/modal';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { DocumentsPanel } from '../documents/documents-panel';
@@ -19,7 +20,7 @@ const NEXT: Record<string, string[]> = {
 
 @Component({
   selector: 'lx-matter-detail',
-  imports: [LxSelect, RowMenu, RouterLink, DatePipe, ReactiveFormsModule, Modal, DocumentsPanel, ClientUpdatesPanel],
+  imports: [LxSelect, RowMenu, RouterLink, DatePipe, DecimalPipe, ReactiveFormsModule, Modal, DocumentsPanel, ClientUpdatesPanel, MatterBudget],
   template: `
     <section class="mx-auto max-w-5xl">
       <a routerLink="/matters" class="text-sm text-navy/70 hover:text-navy">&larr; All matters</a>
@@ -60,6 +61,7 @@ const NEXT: Record<string, string[]> = {
                 <dt class="text-navy/70">Conflict check</dt><dd>{{ d.conflictCheck ? d.conflictCheck.reference + ' (' + pretty(d.conflictCheck.decision || 'no matches') + ')' : 'Not linked' }}</dd>
               </dl>
               @if (d.description) { <p class="mt-4 whitespace-pre-line border-t border-navy/10 pt-3 text-sm">{{ d.description }}</p> }</div>
+              @if (canSeeBudget()) { <lx-matter-budget [matterId]="d.id" [canEdit]="d.access.canWrite" /> }
             }
             @case ('parties') {
               <div class="lx-card">
@@ -139,7 +141,14 @@ const NEXT: Record<string, string[]> = {
           <lx-modal heading="Change status" (closed)="statusOpen.set(false)">
             <form [formGroup]="statusForm" (ngSubmit)="changeStatus()" class="space-y-3" novalidate>
               <div><label class="lx-label" for="st-s">New status</label>
-                <select id="st-s" class="lx-input" formControlName="status">@for (s of next(d.status); track s) { <option [value]="s">{{ pretty(s) }}</option> }</select></div>
+                <select id="st-s" class="lx-input" formControlName="status" (change)="loadClosing($any($event.target).value)">@for (s of next(d.status); track s) { <option [value]="s">{{ pretty(s) }}</option> }</select></div>
+              @if (closing().length) {
+                <div class="rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm" role="group" aria-label="Still open on this matter">
+                  <p class="font-medium">Still open on this matter</p>
+                  <ul class="mt-1 list-disc pl-5">@for (i of closing(); track i.code) { <li>{{ i.label }}: {{ i.amount ? (i.amount | number) : i.count }}</li> }</ul>
+                  <label class="mt-2 flex items-start gap-2"><input type="checkbox" id="st-ack" [checked]="acknowledged()" (change)="acknowledged.set($any($event.target).checked)" /><span>I have seen these and want to close the matter anyway.</span></label>
+                </div>
+              }
               <div><label class="lx-label" for="st-r">Reason (required to close, archive or reopen)</label><textarea id="st-r" class="lx-input" rows="3" formControlName="reason"></textarea></div>
               @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
               <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="statusOpen.set(false)">Cancel</button><button class="lx-btn-primary" type="submit">Save</button></div>
@@ -196,8 +205,11 @@ export class MatterDetailPage {
   protected readonly notice = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
   protected readonly statusOpen = signal(false);
+  protected readonly closing = signal<{ code: string; label: string; count: number; amount: number }[]>([]);
+  protected readonly acknowledged = signal(false);
   protected readonly lawyersOpen = signal(false);
   protected readonly moveTasks = signal(true);
+  protected readonly canSeeBudget = computed(() => this.auth.hasAny(['MATTER_WRITE', 'BILLING_READ']));
   protected readonly canNotes = computed(() => this.auth.hasAny(['LEGAL_NOTES_WRITE']));
 
   protected readonly partyForm = this.fb.group({ name: ['', Validators.required], type: ['OPPOSING_PARTY'] });
@@ -221,10 +233,25 @@ export class MatterDetailPage {
 
   private flash(msg: string): void { this.notice.set(msg); this.error.set(null); setTimeout(() => this.notice.set(null), 4000); }
 
-  protected openStatus(): void { this.statusForm.reset({ status: this.next(this.m()!.status)[0], reason: '' }); this.formError.set(null); this.statusOpen.set(true); }
+  protected openStatus(): void {
+    const first = this.next(this.m()!.status)[0];
+    this.statusForm.reset({ status: first, reason: '' });
+    this.formError.set(null);
+    this.statusOpen.set(true);
+    this.loadClosing(first);
+  }
+  protected loadClosing(status: string): void {
+    this.closing.set([]);
+    this.acknowledged.set(false);
+    if (status !== 'CLOSED') return;
+    this.api.get<{ items: { code: string; label: string; count: number; amount: number }[] }>(`/matters/${this.id()}/closing-check`).subscribe({
+      next: (r) => this.closing.set(r.items), error: () => this.closing.set([]),
+    });
+  }
   protected changeStatus(): void {
     const v = this.statusForm.getRawValue();
-    this.api.post<MatterDetail>(`/matters/${this.id()}/status`, { status: v.status, reason: v.reason || null }).subscribe({
+    if (v.status === 'CLOSED' && this.closing().length && !this.acknowledged()) { this.formError.set('Tick the box to confirm you have seen what is still open.'); return; }
+    this.api.post<MatterDetail>(`/matters/${this.id()}/status`, { status: v.status, reason: v.reason || null, acknowledgeOpenItems: this.acknowledged() }).subscribe({
       next: (d) => { this.m.set(d); this.statusOpen.set(false); this.flash('Status updated.'); }, error: (e) => this.formError.set(errorMessage(e)),
     });
   }

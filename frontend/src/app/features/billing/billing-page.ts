@@ -3,7 +3,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -402,6 +402,9 @@ export class BillingPage {
 
   constructor() {
     this.load();
+    // Opened from the global search with ?invoice=<id>.
+    const wanted = inject(ActivatedRoute).snapshot.queryParamMap.get('invoice');
+    if (wanted) this.view(wanted);
     if (this.auth.hasAny(['REPORT_FINANCE', 'BILLING_WRITE'])) {
       this.api.get<BillingSummary>('/billing/summary').subscribe({ next: (s) => this.summary.set(s), error: () => undefined });
     }

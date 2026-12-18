@@ -291,6 +291,18 @@ public class InvoiceService {
         return detail(id);
     }
 
+    /** Where a payment reference has been used before: the invoice, the amount and the date. Case and spaces do not matter. */
+    public record ReferenceUse(String invoiceNumber, long amount, LocalDate paidOn) {}
+
+    @Transactional(readOnly = true)
+    public java.util.List<ReferenceUse> referenceUses(String reference) {
+        if (reference == null || reference.isBlank()) return java.util.List.of();
+        return jdbc.query("""
+                select i.invoice_number, p.amount, p.paid_on from payments p join invoices i on i.id = p.invoice_id
+                where lower(btrim(p.reference)) = lower(btrim(?)) order by p.paid_on desc, p.recorded_at desc limit 5
+                """, (rs, n) -> new ReferenceUse(rs.getString(1), rs.getLong(2), rs.getDate(3).toLocalDate()), reference);
+    }
+
     /** The client is told what was received and what is left, in the portal and (if they chose emails) by a short email without amounts. */
     private void tellClientOfPayment(UUID id, long received) {
         jdbc.query("select client_id, invoice_number, balance from invoices where id = ?", rs -> {

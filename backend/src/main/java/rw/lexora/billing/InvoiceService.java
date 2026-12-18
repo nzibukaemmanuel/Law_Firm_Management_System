@@ -252,6 +252,10 @@ public class InvoiceService {
     public InvoiceDetail recordPayment(UUID id, PaymentRequest req) {
         String method = req.method().toUpperCase();
         if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
+        String reference = req.reference() == null || req.reference().isBlank() ? null : req.reference().trim();
+        if (reference == null && TRACEABLE.contains(method)) {
+            throw ApiException.badRequest("REFERENCE_REQUIRED", "Enter the reference from the bank, card or mobile money receipt so the payment can be matched");
+        }
         long withheld = req.withheldAmount() == null ? 0 : req.withheldAmount();
         if (req.amount() + withheld <= 0) throw ApiException.badRequest("NOTHING_TO_RECORD", "Enter the amount received or the tax withheld");
         if (withheld > 0 && (req.whtCertificate() == null || req.whtCertificate().isBlank())) {

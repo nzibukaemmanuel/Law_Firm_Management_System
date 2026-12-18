@@ -55,6 +55,21 @@ describe('AuditTrail page', () => {
     expect(fixture.nativeElement.textContent).toContain('MATTER_REASSIGNED');
   });
 
+  it('downloads the filtered entries as a spreadsheet', () => {
+    const { fixture, http } = open();
+    http.expectOne((r) => r.url.includes('/audit?')).flush({ success: true, data: { items: [], total: 0, page: 0, size: 25 } });
+    const c = fixture.componentInstance as any;
+    c.filters.patchValue({ outcome: 'FAILURE' });
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => undefined;
+    c.exportCsv();
+    const req = http.expectOne((r) => r.url.includes('/audit/export.csv'));
+    expect(req.request.url).toContain('outcome=FAILURE');
+    expect(req.request.url).not.toContain('page=');
+    req.flush(new Blob(['a']));
+    expect(c.exporting()).toBe(false);
+  });
+
   it('clearing the filters reloads everything', () => {
     const { fixture, http } = open();
     http.expectOne((r) => r.url.includes('/audit?')).flush({ success: true, data: { items: [], total: 0, page: 0, size: 25 } });

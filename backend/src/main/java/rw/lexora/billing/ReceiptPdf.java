@@ -1,6 +1,7 @@
 package rw.lexora.billing;
 
 import com.lowagie.text.Document;
+import rw.lexora.common.api.PdfBrand;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
@@ -42,8 +43,7 @@ final class ReceiptPdf {
             doc.addTitle("Receipt " + r.number());
             doc.addCreator(firm.name());
             doc.open();
-            doc.add(new Paragraph(firm.name(), brand));
-            for (String line : firm.lines()) doc.add(new Paragraph(line, small));
+            PdfBrand.header(doc, firm.name(), firm.lines(), brand, small, 44);
             Paragraph head = new Paragraph("Payment receipt", title);
             head.setSpacingBefore(8);
             doc.add(head);

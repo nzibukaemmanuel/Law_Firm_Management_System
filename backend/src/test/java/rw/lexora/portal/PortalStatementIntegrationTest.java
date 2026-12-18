@@ -76,6 +76,16 @@ class PortalStatementIntegrationTest extends ApiTestBase {
                 Integer.class, c)).isEqualTo(1);
     }
 
+    /** An issued invoice of 100,000 with a credit of 10,000, a payment of 80,000 + 5,000 tax withheld and a refund of 10,000. */
+    private String settledInvoice(String acc, String matter, String reference) throws Exception {
+        String inv = issued(acc, matter, "Complex fee", 100000);
+        UUID by = jdbc.queryForObject("select id from users where email = (select email from users order by created_at limit 1)", UUID.class);
+        jdbc.update("insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by) values (?::uuid, 80000, 5000, 'RRA-77', 'BANK_TRANSFER', ?, current_date, ?, ?)", inv, reference, "stm-" + UUID.randomUUID(), by);
+        jdbc.update("insert into refunds (invoice_id, amount, method, reference, refunded_on, reason, idempotency_key, recorded_by) values (?::uuid, 10000, 'BANK_TRANSFER', 'RF-1', current_date, 'Overpaid', ?, ?)", inv, "stm-" + UUID.randomUUID(), by);
+        jdbc.update("update invoices set credited_amount = 10000, paid_amount = 80000, withheld_amount = 5000, refunded_amount = 10000, status = 'PARTIALLY_PAID' where id = ?::uuid", inv);
+        return inv;
+    }
+
     @Test
     void periodsAreChecked() throws Exception {
         String lawyer = token(user("LAWYER"));

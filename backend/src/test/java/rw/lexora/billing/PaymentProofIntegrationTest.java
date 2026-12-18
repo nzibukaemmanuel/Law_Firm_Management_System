@@ -54,4 +54,16 @@ class PaymentProofIntegrationTest extends ApiTestBase {
         return mvc.perform(as(multipart("/api/v1/billing/invoices/" + s.invoice() + "/payments/" + s.payment() + "/proofs")
                 .file(new MockMultipartFile("file", filename, type, bytes)), token)).andReturn();
     }
+    @Test
+    void aProofIsKeptWithThePaymentAndOpenedAgain() throws Exception {
+        Scene s = scene();
+        MvcResult r = attach(s.acc(), s, "slip.pdf", "application/pdf", PDF);
+        assertThat(r.getResponse().getStatus()).isEqualTo(201);
+        String proof = read(r, "$.data.payments[0].proofs[0].id");
+        assertThat((String) read(r, "$.data.payments[0].proofs[0].filename")).isEqualTo("slip.pdf");
+        MvcResult file = mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice() + "/payments/" + s.payment() + "/proofs/" + proof), s.acc()))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(file.getResponse().getContentAsByteArray()).isEqualTo(PDF);
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'PAYMENT_PROOF_ADDED' and entity_id = ?", Integer.class, s.invoice())).isEqualTo(1);
+    }
 }

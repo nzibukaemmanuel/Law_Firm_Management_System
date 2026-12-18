@@ -139,7 +139,7 @@ const VOID_REASONS = [
               <div><label class="lx-label" for="rf-a">Refund (RWF)</label><input id="rf-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
               <div><label class="lx-label" for="rf-m">Method</label><select id="rf-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
               <div><label class="lx-label" for="rf-r">Reference</label><input id="rf-r" class="lx-input" formControlName="reference" /></div>
-              <div><label class="lx-label" for="rf-d">Refunded on</label><input id="rf-d" type="date" class="lx-input" formControlName="refundedOn" /></div>
+              <div><label class="lx-label" for="rf-d">Refunded on</label><input id="rf-d" type="date" class="lx-input" formControlName="refundedOn" [max]="maxDate" /></div>
               <div class="sm:col-span-4"><label class="lx-label" for="rf-w">Reason</label><input id="rf-w" class="lx-input" maxlength="500" formControlName="reason" /></div>
               <p class="text-xs text-navy/70 sm:col-span-4">Up to {{ rwf(d.refundableAmount ?? 0) }} has been overpaid and can be refunded. Tax withheld is never refunded.</p>
               <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record refund</button></div>

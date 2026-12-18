@@ -287,6 +287,25 @@ public class InvoiceService {
         return detail(id);
     }
 
+    /**
+     * A payment keyed in by staff may be the very money the client reported. When the claim's reference matches (or the claim has
+     * none and the amount and date match), the claim is marked accepted so the same money is not entered a second time.
+     * Returns true when a claim was matched.
+     */
+    private boolean matchWaitingClaim(UUID invoiceId, String reference, long amount, LocalDate paidOn) {
+        WaitingClaim c = waitingClaim(invoiceId);
+        if (c == null) return false;
+        boolean sameReference = reference != null && c.reference() != null && reference.trim().equalsIgnoreCase(c.reference().trim());
+        boolean sameMoney = c.reference() == null && c.amount() == amount && c.paidOn().equals(paidOn);
+        if (!sameReference && !sameMoney) return false;
+        jdbc.update("update payment_claims set status = 'ACCEPTED', decided_by = ?, decided_at = now() where id = ? and status = 'WAITING'",
+                CurrentUser.require().id(), c.id());
+        audit.record("PAYMENT_CLAIM_ACCEPTED", "INVOICE", invoiceId.toString(), Map.of("claimId", c.id().toString(), "amount", amount, "matchedBy", "STAFF_ENTRY"));
+        alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, invoiceId),
+                "PAYMENT_CLAIM_ACCEPTED", "The firm confirmed your payment. Thank you.", "/portal");
+        return true;
+    }
+
     /** A date typed by hand must not be later than today (firm time): a future date would count money that has not arrived. */
     private static void requireNotFuture(LocalDate date, String message) {
         if (date.isAfter(LocalDate.now(MatterService.FIRM_ZONE))) throw ApiException.badRequest("INVALID_DATE", message);

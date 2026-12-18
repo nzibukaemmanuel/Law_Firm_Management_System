@@ -59,4 +59,29 @@ class SearchApiIntegrationTest extends ApiTestBase {
         createMatter(owner, createClient(owner, w, "Firm"), w + " matter");
         Assertions.assertTrue(types(partner, w).contains("MATTER"));
     }
+    @Test
+    void anAccountantFindsInvoicesButNotMatters() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String w = word();
+        String client = createClient(lawyer, w, "Billing");
+        String matter = createMatter(lawyer, client, w + " matter");
+        String inv = read(postJson(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':50000}]}".formatted(matter)), "$.data.summary.id");
+        postJson(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
+        List<String> types = types(acc, w);
+        Assertions.assertTrue(types.contains("INVOICE"), types.toString());
+        Assertions.assertFalse(types.contains("MATTER"));
+    }
+
+    @Test
+    void aReceptionistSearchesOnlyWhatTheirRoleAllows() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String rec = token(user("RECEPTIONIST"));
+        String w = word();
+        createMatter(lawyer, createClient(lawyer, w, "Front"), w + " matter");
+        List<String> types = types(rec, w);
+        Assertions.assertTrue(types.contains("CLIENT"));
+        Assertions.assertFalse(types.contains("MATTER"));
+        Assertions.assertFalse(types.contains("INVOICE"));
+    }
 }

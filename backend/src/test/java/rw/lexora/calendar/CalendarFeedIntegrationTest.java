@@ -61,4 +61,18 @@ class CalendarFeedIntegrationTest extends ApiTestBase {
         mvc.perform(get("/api/v1/calendar-feed/" + second + "/lexora.ics")).andExpect(status().isNotFound());
         mvc.perform(as(get("/api/v1/calendar-feed"), access)).andExpect(jsonPath("$.data.active").value(false));
     }
+
+    @Test
+    void statusShowsWhenTheLinkWasMadeAndUsedAndNeedsSignIn() throws Exception {
+        String access = token(user("LAWYER"));
+        mvc.perform(get("/api/v1/calendar-feed")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/calendar-feed")).andExpect(status().isUnauthorized());
+        mvc.perform(as(get("/api/v1/calendar-feed"), access)).andExpect(jsonPath("$.data.active").value(false));
+        String t = newToken(access);
+        mvc.perform(as(get("/api/v1/calendar-feed"), access)).andExpect(jsonPath("$.data.active").value(true)).andExpect(jsonPath("$.data.lastUsedAt").doesNotExist());
+        feed(t);
+        mvc.perform(as(get("/api/v1/calendar-feed"), access)).andExpect(jsonPath("$.data.lastUsedAt").exists());
+        Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from calendar_feed_tokens where token_hash <> ?", Integer.class, t) >= 1 ? 1 : 0, "only a hash is stored");
+        Assertions.assertEquals(0, jdbc.queryForObject("select count(*) from calendar_feed_tokens where token_hash = ?", Integer.class, t));
+    }
 }

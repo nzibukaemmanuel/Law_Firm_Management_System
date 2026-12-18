@@ -36,6 +36,16 @@ public class PaymentClaimController {
         return ApiResponse.ok(service.submit(portal.currentClientId(), invoiceId, amount, method, reference, paidOn, receipt));
     }
 
+    /** Corrects a payment report the firm turned down and sends it again; the earlier receipt is kept unless a new one is attached. */
+    @PostMapping(value = "/portal/payment-claims/{id}/correct", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PORTAL_ACCESS')")
+    public ApiResponse<Claim> correct(@PathVariable UUID id, @RequestParam long amount, @RequestParam String method,
+                                      @RequestParam(required = false) String reference, @RequestParam LocalDate paidOn,
+                                      @RequestPart(value = "receipt", required = false) MultipartFile receipt) {
+        return ApiResponse.ok(service.correct(portal.currentClientId(), id, amount, method, reference, paidOn, receipt));
+    }
+
     @GetMapping("/portal/payment-claims")
     @PreAuthorize("hasAuthority('PORTAL_ACCESS')")
     public ApiResponse<List<Claim>> mine() { return ApiResponse.ok(service.mine(portal.currentClientId())); }

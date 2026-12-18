@@ -37,12 +37,12 @@ public class PaymentClaimService {
     static final Set<String> METHODS = Set.of("BANK_TRANSFER", "MOBILE_MONEY", "CASH_DEPOSIT");
 
     public record Claim(UUID id, UUID invoiceId, String invoiceNumber, long amount, String method, String reference, LocalDate paidOn,
-                        String status, String rejectReason, Instant createdAt, String receiptName) {}
+                        String status, String rejectReason, Instant createdAt, String receiptName, boolean canCorrect, boolean correction) {}
 
     /** What staff see: the client, the invoice balance now, and a warning when the reference was already used. */
     public record StaffClaim(UUID id, UUID invoiceId, String invoiceNumber, UUID clientId, String clientName, long amount, long invoiceBalance,
                              String method, String reference, LocalDate paidOn, String status, String rejectReason, Instant createdAt,
-                             String receiptName, boolean duplicateReference) {}
+                             String receiptName, boolean duplicateReference, String correctsReason) {}
 
     public record Accept(Long amount, LocalDate paidOn, String method, String reference, Boolean confirmDuplicate) {
         public Accept(Long amount, LocalDate paidOn, String method, String reference) { this(amount, paidOn, method, reference, null); }
@@ -68,6 +68,35 @@ public class PaymentClaimService {
     // ---- client side ------------------------------------------------------------------------------------
 
     public Claim submit(UUID clientId, UUID invoiceId, long amount, String method, String reference, LocalDate paidOn, MultipartFile receipt) {
+        return create(clientId, invoiceId, amount, method, reference, paidOn, () -> validator.validate(receipt), null);
+    }
+
+    /**
+     * Corrects a report the firm could not confirm and sends it again. The earlier receipt is kept unless a new one is attached.
+     * A report can be corrected once; the new one points at it, so staff can see why the first was turned down.
+     */
+    public Claim correct(UUID clientId, UUID claimId, long amount, String method, String reference, LocalDate paidOn, MultipartFile receipt) {
+        var old = jdbc.query("select invoice_id, status, storage_key, receipt_name, receipt_type from payment_claims where id = ? and client_id = ? for update",
+                (rs, i) -> new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)}, claimId, clientId)
+                .stream().findFirst().orElseThrow(() -> ApiException.notFound("Payment report"));
+        if (!"REJECTED".equals(old[1])) throw ApiException.conflict("Only a payment report the firm could not confirm can be corrected");
+        Integer done = jdbc.queryForObject("select count(*) from payment_claims where corrects_id = ?", Integer.class, claimId);
+        if (done != null && done > 0) throw ApiException.conflict("You already sent a correction for this payment report");
+        Integer newer = jdbc.queryForObject("select count(*) from payment_claims where invoice_id = ?::uuid and created_at > (select created_at from payment_claims where id = ?)", Integer.class, old[0], claimId);
+        if (newer != null && newer > 0) throw ApiException.conflict("A newer payment report exists for this invoice");
+        boolean newFile = receipt != null && !receipt.isEmpty();
+        return create(clientId, UUID.fromString(old[0]), amount, method, reference, paidOn, () -> {
+            if (newFile) return validator.validate(receipt);
+            try (var in = storage.open(old[2])) {
+                return new FileValidator.Validated(old[3], old[4], in.readAllBytes());
+            } catch (IOException e) {
+                throw ApiException.badRequest("RECEIPT_REQUIRED", "The earlier receipt could not be read. Attach it again");
+            }
+        }, claimId);
+    }
+
+    private Claim create(UUID clientId, UUID invoiceId, long amount, String method, String reference, LocalDate paidOn,
+                         java.util.function.Supplier<FileValidator.Validated> receipt, UUID corrects) {
         String m = method == null ? "" : method.trim().toUpperCase();
         if (!METHODS.contains(m)) throw ApiException.badRequest("INVALID_METHOD", "Choose bank transfer, Mobile Money or cash deposit");
         if (amount <= 0) throw ApiException.badRequest("INVALID_AMOUNT", "Enter the amount you paid");
@@ -87,7 +116,7 @@ public class PaymentClaimService {
         if (waiting != null && waiting >= MAX_WAITING_PER_CLIENT) {
             throw ApiException.badRequest("TOO_MANY_CLAIMS", "You already have " + MAX_WAITING_PER_CLIENT + " payments waiting for the firm to confirm");
         }
-        var v = validator.validate(receipt);
+        var v = receipt.get();
         String key = UUID.randomUUID().toString();
         try {
             storage.store(key, v.bytes());
@@ -98,26 +127,32 @@ public class PaymentClaimService {
         try {
             id = jdbc.queryForObject("""
                     insert into payment_claims (invoice_id, client_id, amount, method, reference, paid_on, receipt_name, receipt_type,
-                                                receipt_size, receipt_sha256, storage_key, created_by)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
+                                                receipt_size, receipt_sha256, storage_key, created_by, corrects_id)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id
                     """, UUID.class, invoiceId, clientId, amount, m, ref, java.sql.Date.valueOf(paidOn), v.filename(), v.contentType(),
-                    v.bytes().length, sha256(v.bytes()), key, CurrentUser.require().id());
+                    v.bytes().length, sha256(v.bytes()), key, CurrentUser.require().id(), corrects);
         } catch (DuplicateKeyException e) {
             removeFile(key);
             throw ApiException.conflict("A payment for this invoice is already waiting for the firm to confirm");
         }
-        audit.record("PAYMENT_CLAIMED", "INVOICE", invoiceId.toString(), Map.of("claimId", id.toString(), "amount", amount, "method", m));
-        tellFinance(amount, (String) inv[2]);
+        audit.record(corrects == null ? "PAYMENT_CLAIMED" : "PAYMENT_CLAIM_CORRECTED", "INVOICE", invoiceId.toString(),
+                Map.of("claimId", id.toString(), "amount", amount, "method", m));
+        tellFinance(amount, (String) inv[2], corrects != null);
         return mine(clientId).stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
     }
 
     @Transactional(readOnly = true)
     public List<Claim> mine(UUID clientId) {
         return jdbc.query("""
-                select c.id, c.invoice_id, i.invoice_number, c.amount, c.method, c.reference, c.paid_on, c.status, c.reject_reason, c.created_at, c.receipt_name
+                select c.id, c.invoice_id, i.invoice_number, c.amount, c.method, c.reference, c.paid_on, c.status, c.reject_reason, c.created_at, c.receipt_name,
+                       (c.status = 'REJECTED' and not exists (select 1 from payment_claims n where n.corrects_id = c.id)
+                         and not exists (select 1 from payment_claims l where l.invoice_id = c.invoice_id and l.created_at > c.created_at)
+                         and i.status in ('ISSUED', 'PARTIALLY_PAID')) as can_correct,
+                       c.corrects_id is not null as correction
                 from payment_claims c join invoices i on i.id = c.invoice_id where c.client_id = ? order by c.created_at desc limit 100
                 """, (rs, n) -> new Claim(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getString(5),
-                        rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getString(9), rs.getTimestamp(10).toInstant(), rs.getString(11)),
+                        rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getString(9), rs.getTimestamp(10).toInstant(), rs.getString(11),
+                        rs.getBoolean(12), rs.getBoolean(13)),
                 clientId);
     }
 
@@ -135,14 +170,15 @@ public class PaymentClaimService {
                 select c.id, c.invoice_id, i.invoice_number, c.client_id, cl.display_name, c.amount, i.balance, c.method, c.reference, c.paid_on,
                        c.status, c.reject_reason, c.created_at, c.receipt_name,
                        (c.reference is not null and (
-                           exists (select 1 from payment_claims o where o.id <> c.id and lower(o.reference) = lower(c.reference))
+                           exists (select 1 from payment_claims o where o.id <> c.id and o.id is distinct from c.corrects_id and lower(o.reference) = lower(c.reference))
                            or exists (select 1 from payments p where lower(p.reference) = lower(c.reference)
-                                       and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)))) as dup
+                                       and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)))) as dup,
+                       (select o.reject_reason from payment_claims o where o.id = c.corrects_id) as corrects_reason
                 from payment_claims c join invoices i on i.id = c.invoice_id join clients cl on cl.id = c.client_id
                 where (? = false or c.status = 'WAITING') order by (c.status = 'WAITING') desc, c.created_at desc limit 200
                 """, (rs, n) -> new StaffClaim(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, UUID.class),
                         rs.getString(5), rs.getLong(6), rs.getLong(7), rs.getString(8), rs.getString(9), rs.getDate(10).toLocalDate(),
-                        rs.getString(11), rs.getString(12), rs.getTimestamp(13).toInstant(), rs.getString(14), rs.getBoolean(15)),
+                        rs.getString(11), rs.getString(12), rs.getTimestamp(13).toInstant(), rs.getString(14), rs.getBoolean(15), rs.getString(16)),
                 waitingOnly);
     }
 
@@ -192,9 +228,10 @@ public class PaymentClaimService {
     private static String payMethod(String m) { return "CASH_DEPOSIT".equals(m) ? "CASH" : m; }
 
     /** Everyone who may confirm a payment is told that a client says they have paid, so it does not sit unseen. */
-    private void tellFinance(long amount, String invoiceNumber) {
+    private void tellFinance(long amount, String invoiceNumber, boolean corrected) {
         try {
-            String title = "A client reported a payment of RWF %,d on invoice %s. Please check it and confirm or reject it.".formatted(amount, invoiceNumber);
+            String title = (corrected ? "A client corrected a payment report: RWF %,d on invoice %s. Please check it again and confirm or reject it."
+                    : "A client reported a payment of RWF %,d on invoice %s. Please check it and confirm or reject it.").formatted(amount, invoiceNumber);
             for (UUID u : jdbc.queryForList("""
                     select distinct ur.user_id from user_roles ur join role_permissions rp on rp.role_id = ur.role_id
                     join permissions p on p.id = rp.permission_id join users u on u.id = ur.user_id

@@ -7,7 +7,7 @@ import { CLAIM_METHODS } from './portal-pay';
 export interface StaffClaim {
   id: string; invoiceId: string; invoiceNumber: string; clientId: string; clientName: string; amount: number; invoiceBalance: number;
   method: string; reference: string | null; paidOn: string; status: 'WAITING' | 'ACCEPTED' | 'REJECTED'; rejectReason: string | null;
-  createdAt: string; receiptName: string; duplicateReference: boolean;
+  createdAt: string; receiptName: string; duplicateReference: boolean; correctsReason?: string | null;
 }
 
 /** Finance queue of "I have paid" claims: look at the receipt, then accept (which records the payment) or reject with a reason. */
@@ -25,6 +25,7 @@ export interface StaffClaim {
               <p class="font-medium text-navy">{{ c.clientName }} - {{ 'invoice' | t }} {{ c.invoiceNumber }}</p>
               <p class="text-sm">{{ 'RWF {amount} by {method} on {date}' | t: { amount: c.amount, method: (methodName(c.method) | t), date: (c.paidOn | date: 'mediumDate') ?? '' } }}@if (c.reference) { , {{ 'reference' | t }} {{ c.reference }} }</p>
               <p class="text-xs text-navy/70">{{ 'Sent {date} - balance on the invoice now RWF {balance}' | t: { date: (c.createdAt | date: 'medium') ?? '', balance: c.invoiceBalance } }}</p>
+              @if (c.correctsReason) { <p class="mt-1 text-sm text-navy/80">{{ 'The client corrected this report. The firm first said:' | t }} {{ c.correctsReason }}</p> }
               @if (c.duplicateReference) { <p class="mt-1 text-sm font-medium text-danger" role="alert">{{ 'This reference was already used on another payment or claim. Check before accepting.' | t }}</p> }
               @if (c.amount > c.invoiceBalance) { <p class="mt-1 text-sm font-medium text-danger" role="alert">{{ 'The amount is more than the balance now. Lower it when you accept.' | t }}</p> }
             </div>

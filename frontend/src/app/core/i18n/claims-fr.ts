@@ -34,5 +34,9 @@ export const CLAIMS_FR: Record<string, string> = {
   'waiting for the firm to confirm your payment': 'en attente de la confirmation de votre paiement par le cabinet',
   'Receipt': 'Reçu',
   'Seen by your law firm': 'Vu par votre cabinet',
+  'Correct and send again': 'Corriger et renvoyer',
+  'Fix what the firm could not confirm. The receipt you already sent is kept unless you attach a new one.': 'Corrigez ce que le cabinet n\'a pas pu confirmer. Le reçu déjà envoyé est conservé, sauf si vous en joignez un nouveau.',
+  'Receipt (photo or PDF), optional': 'Reçu (photo ou PDF), facultatif',
+  'The client corrected this report. The firm first said:': 'Le client a corrigé ce signalement. Le cabinet avait d\'abord indiqué :',
   'Next step': 'Prochaine étape', 'Next hearing': 'Prochaine audience', 'Add to calendar': 'Ajouter au calendrier',
 };

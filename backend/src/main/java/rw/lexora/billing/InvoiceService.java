@@ -358,6 +358,32 @@ public class InvoiceService {
         return detail(id);
     }
 
+    /**
+     * Takes a wrongly recorded payment out of the books. The payment row stays, with a reversal that says who, when and why.
+     * Payments from trust money are reversed in the trust ledger; a payment that was partly refunded needs that refund undone first.
+     */
+    InvoiceDetail applyPaymentReversal(UUID invoiceId, UUID paymentId, String reason, UUID actor) {
+        Row r = lock(invoiceId);
+        if ("VOID".equals(r.status()) || "DRAFT".equals(r.status())) throw invalid("This invoice cannot take a payment reversal");
+        var pay = jdbc.query("select amount, withheld_amount, method from payments where id = ? and invoice_id = ? for update",
+                (rs, i) -> new Object[] {rs.getLong(1), rs.getLong(2), rs.getString(3)}, paymentId, invoiceId).stream().findFirst()
+                .orElseThrow(() -> ApiException.notFound("Payment"));
+        long amount = (long) pay[0];
+        long withheld = (long) pay[1];
+        if ("TRUST".equals(pay[2])) throw invalid("A payment from trust money is reversed in the trust ledger");
+        if (jdbc.queryForObject("select count(*) from payment_reversals where payment_id = ?", Integer.class, paymentId) > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "ALREADY_REVERSED", "This payment was already reversed");
+        }
+        if (r.paid() - amount < r.refunded()) {
+            throw new ApiException(HttpStatus.CONFLICT, "REFUND_EXISTS", "Part of this money was refunded to the client, so the payment cannot be reversed");
+        }
+        jdbc.update("insert into payment_reversals (payment_id, reason, reversed_by) values (?, ?, ?)", paymentId, reason.trim(), actor);
+        jdbc.update("update invoices set paid_amount = paid_amount - ?, withheld_amount = withheld_amount - ? where id = ?", amount, withheld, invoiceId);
+        refreshStatus(invoiceId);
+        audit.record("PAYMENT_REVERSED", "INVOICE", invoiceId.toString(), Map.of("paymentId", paymentId.toString(), "amount", amount, "withheld", withheld));
+        return detail(invoiceId);
+    }
+
     /** Cash returned to the client. Only what they have paid beyond what is now owed can be refunded. */
     public Outcome recordRefund(UUID id, RefundRequest req) {
         String method = req.method().toUpperCase();

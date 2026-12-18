@@ -350,6 +350,8 @@ export class BillingPage {
   protected readonly canLogTime = computed(() => this.auth.hasAny(['MATTER_WRITE']));
 
   private readonly today = () => new Date().toISOString().slice(0, 10);
+  /** The latest date a payment or refund may carry; the server refuses anything later. */
+  protected readonly maxDate = this.today();
   protected readonly payForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['MOBILE_MONEY'], reference: [''], paidOn: [this.today()], withheldAmount: [0], whtCertificate: [''] });
   protected readonly adjust = signal<'credit' | 'refund' | null>(null);
   protected readonly creditForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], reason: ['', Validators.required] });

@@ -46,4 +46,15 @@ class BillingSummaryIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(cash + 60000, figure(s[0], "collectedThisMonth"));
         Assertions.assertEquals(withheld + 5000, figure(s[0], "withheldThisMonth"));
     }
+    @Test
+    void creditNotesAreCountedThisMonth() throws Exception {
+        String[] s = issued();
+        long credited = figure(s[0], "creditedThisMonth");
+        MvcResult asked = post(s[0], "/api/v1/billing/invoices/" + s[1] + "/credit-notes", "{'amount':12000,'reason':'Fee reduced'}");
+        Assertions.assertEquals(202, asked.getResponse().getStatus());
+        Assertions.assertEquals(credited, figure(s[0], "creditedThisMonth")); // not counted until approved
+        MvcResult ok = post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + read(asked, "$.data.approval.id") + "/approve", "{}");
+        Assertions.assertEquals(200, ok.getResponse().getStatus());
+        Assertions.assertEquals(credited + 12000, figure(s[0], "creditedThisMonth"));
+    }
 }

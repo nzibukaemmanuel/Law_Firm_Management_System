@@ -255,7 +255,7 @@ public class InvoiceService {
         if (withheld > 0 && (req.whtCertificate() == null || req.whtCertificate().isBlank())) {
             throw ApiException.badRequest("CERTIFICATE_REQUIRED", "Enter the withholding tax certificate number");
         }
-        requireNotFuture(req.paidOn(), 'The payment date cannot be in the future');
+        requireNotFuture(req.paidOn(), "The payment date cannot be in the future");
         Row r = lock(id); // row lock serialises concurrent payments on this invoice
         var existing = jdbc.query("select invoice_id, amount, withheld_amount from payments where idempotency_key = ?",
                 (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3)}, req.idempotencyKey());

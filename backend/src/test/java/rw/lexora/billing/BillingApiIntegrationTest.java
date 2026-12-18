@@ -217,7 +217,7 @@ class BillingApiIntegrationTest extends ApiTestBase {
     private MvcResult refund(String token, String invoice, long amount, String key) throws Exception {
         return post(token, "/api/v1/billing/invoices/" + invoice + "/refunds",
                 "{'amount':%d,'method':'BANK_TRANSFER','refundedOn':'%s','reason':'Credit note after payment','idempotencyKey':'%s'}"
-                        .formatted(amount, UUID.randomUUID(), LocalDate.now(), key));
+                        .formatted(amount, LocalDate.now(), key));
     }
 
     @Test

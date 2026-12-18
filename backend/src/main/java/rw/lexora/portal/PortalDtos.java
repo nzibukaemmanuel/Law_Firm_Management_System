@@ -66,7 +66,7 @@ public final class PortalDtos {
     public record Funds(long balance, List<FundsEntry> entries) {}
 
     /** The client's home screen: what needs their attention, in numbers. Nothing here is detail of a case. */
-    public record NextAppointment(String topic, Instant startsAt, int durationMinutes, String location) {}
+    public record NextAppointment(String topic, Instant startsAt, int durationMinutes, String location, UUID eventId) {}
 
     public record Home(NextAppointment nextAppointment, int unreadMessages, int unpaidInvoices, int overdueInvoices,
                        long balanceDue, int newDocuments, int pendingUploads, int pendingAppointments, int activeMatters,

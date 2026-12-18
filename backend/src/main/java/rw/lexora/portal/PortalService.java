@@ -96,13 +96,13 @@ public class PortalService {
     public Home home() {
         UUID c = clientId();
         NextAppointment next = jdbc.query("""
-                select a.topic, a.preferred_start, a.duration_minutes, e.location from appointment_requests a
+                select a.topic, a.preferred_start, a.duration_minutes, e.location, a.event_id from appointment_requests a
                 left join calendar_events e on e.id = a.event_id
                 where a.client_id = ? and a.status = 'CONFIRMED' and a.preferred_start >= now()
                   and (e.id is null or e.status = 'SCHEDULED')
                 order by a.preferred_start limit 1
                 """, rs -> rs.next() ? new NextAppointment(rs.getString(1), rs.getTimestamp(2).toInstant(), rs.getInt(3),
-                rs.getString(4)) : null, c);
+                rs.getString(4), rs.getObject(5, UUID.class)) : null, c);
         return new Home(next,
                 count("select count(*) from messages where client_id = ? and sender_kind = 'STAFF' and read_at is null", c),
                 count("select count(*) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID') and balance > 0", c),

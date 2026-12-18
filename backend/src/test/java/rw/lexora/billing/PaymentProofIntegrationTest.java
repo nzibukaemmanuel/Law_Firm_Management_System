@@ -107,7 +107,7 @@ class PaymentProofIntegrationTest extends ApiTestBase {
                 .param("amount", "20000").param("method", "BANK_TRANSFER").param("reference", "BK-" + UUID.randomUUID())
                 .param("paidOn", LocalDate.now().toString()), portal)).andReturn();
         String claim = read(made, "$.data.id");
-        mvc.perform(as(post("/api/v1/portal-requests/payment-claims/" + claim + "/accept"), acc)).andExpect(status().isNoContent());
+        mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/portal-requests/payment-claims/" + claim + "/accept"), acc)).andExpect(status().isNoContent());
         mvc.perform(as(get("/api/v1/billing/invoices/" + inv), acc)).andExpect(jsonPath("$.data.payments[0].proofs[0].filename").value("my-receipt.pdf"));
     }
 }

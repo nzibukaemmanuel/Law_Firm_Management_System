@@ -211,6 +211,10 @@ public class MatterService {
         return detail(m);
     }
 
+    public BulkReassignResult bulkReassign(BulkReassignRequest req) {
+        return lawyerService.bulkReassign(req);
+    }
+
     public MatterDetail setLawyers(UUID id, LawyersRequest req) {
         Matter m = access.requireReadable(id);
         lawyerService.replace(id, req);

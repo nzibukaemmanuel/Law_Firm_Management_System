@@ -81,6 +81,12 @@ public class MatterController {
         return ApiResponse.ok(service.setLawyers(id, req));
     }
 
+    @PostMapping("/matters/bulk-reassign")
+    @PreAuthorize("hasAnyAuthority('MATTER_ASSIGN','MATTER_WRITE')")
+    public ApiResponse<BulkReassignResult> bulkReassign(@Valid @RequestBody BulkReassignRequest req) {
+        return ApiResponse.ok(service.bulkReassign(req));
+    }
+
     @PostMapping("/matters/{id}/parties")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('MATTER_WRITE')")

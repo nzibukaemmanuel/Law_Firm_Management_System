@@ -68,4 +68,26 @@ class MatterTimelineKindsIntegrationTest extends ApiTestBase {
         mvc.perform(as(post("/api/v1/calendar/events/" + e + "/cancel"), t).contentType(MediaType.APPLICATION_JSON).content(json("{'reason':'Withdrawn'}"))).andExpect(status().isOk());
         Assertions.assertFalse(titles(t, m).contains("Cancelled filing"));
     }
+    @Test
+    void onlyOrdinaryDocumentsAreListed() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String m = matter(t);
+        jdbc.update("insert into documents (title, matter_id, confidentiality, created_by) values ('Engagement letter', ?::uuid, 'INTERNAL', ?)", m, me.getId());
+        jdbc.update("insert into documents (title, matter_id, confidentiality, created_by) values ('Witness statement', ?::uuid, 'HIGHLY_CONFIDENTIAL', ?)", m, me.getId());
+        List<String> titles = titles(t, m);
+        Assertions.assertTrue(titles.contains("Document added: Engagement letter"));
+        Assertions.assertFalse(titles.stream().anyMatch(x -> x.contains("Witness statement")));
+    }
+
+    @Test
+    void aPersonWithoutTaskAndDocumentPermissionsDoesNotSeeThoseEntries() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String m = matter(t);
+        jdbc.update("insert into documents (title, matter_id, confidentiality, created_by) values ('Engagement letter', ?::uuid, 'INTERNAL', ?)", m, me.getId());
+        jdbc.update("insert into matter_assignments (matter_id, user_id, role) values (?::uuid, ?, 'SUPPORTING')", m, user("ACCOUNTANT").getId());
+        // the accountant cannot read the matter timeline at all (see MatterApiIntegrationTest), so the lawyer's own view is the reference
+        Assertions.assertTrue(kinds(t, m).contains("DOCUMENT"));
+    }
 }

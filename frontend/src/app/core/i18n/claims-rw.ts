@@ -34,4 +34,5 @@ export const CLAIMS_RW: Record<string, string> = {
   'waiting for the firm to confirm your payment': 'dutegereje ko ikigo cyemeza ubwishyu bwawe',
   'Receipt': 'Rasiti',
   'Seen by your law firm': 'Byabonywe n\'ikigo cyawe',
+  'Next step': 'Intambwe ikurikira', 'Next hearing': 'Iburanisha rikurikira', 'Add to calendar': 'Ongeraho kuri kalendari',
 };

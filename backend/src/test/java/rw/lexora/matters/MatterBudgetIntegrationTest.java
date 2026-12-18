@@ -89,4 +89,18 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         budgets.runOnce();
         Assertions.assertEquals(3, notices(lead, m), "80% fires again after the budget was raised");
     }
+
+    @Test
+    void onlyPeopleWithAccessCanSeeOrSetItAndTheAmountMustBePositive() throws Exception {
+        String owner = token(user("LAWYER"));
+        String other = token(user("LAWYER"));
+        String m = createMatter(owner, createClient(owner, name(), "Bud"), "Private");
+        Assertions.assertEquals(404, mvc.perform(as(get("/api/v1/matters/" + m + "/budget"), other)).andReturn().getResponse().getStatus());
+        Assertions.assertEquals(404, setBudget(other, m, "1000").getResponse().getStatus());
+        Assertions.assertEquals(400, setBudget(owner, m, "0").getResponse().getStatus());
+        Assertions.assertEquals(403, setBudget(token(user("RECEPTIONIST")), m, "1000").getResponse().getStatus());
+        Assertions.assertEquals(200, setBudget(owner, m, "1000").getResponse().getStatus());
+        Assertions.assertEquals(200, setBudget(owner, m, "null").getResponse().getStatus());
+        Assertions.assertEquals("NONE", com.jayway.jsonpath.JsonPath.read(status(owner, m), "$.data.level"));
+    }
 }

@@ -91,4 +91,14 @@ class ChecklistsIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(404, send("POST", other, "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(on)).getResponse().getStatus());
         Assertions.assertEquals(403, send("POST", token(user("RECEPTIONIST")), "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(on)).getResponse().getStatus());
     }
+
+    @Test
+    void editingReplacesTheStepsInOrder() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String ck = checklist(admin);
+        MvcResult r = send("PUT", admin, "/api/v1/checklists/" + ck, "{'name':'%s','items':[{'title':'Only step','dueInDays':7,'priority':'low'}]}".formatted(name()));
+        Assertions.assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        Assertions.assertEquals(1, (int) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.items.length()"));
+        Assertions.assertEquals("LOW", read(r, "$.data.items[0].priority"));
+    }
 }

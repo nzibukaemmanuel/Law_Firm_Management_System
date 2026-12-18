@@ -54,7 +54,7 @@ class MatterTimelineKindsIntegrationTest extends ApiTestBase {
                 .content(json("{'title':'Draft the reply','matterId':'%s','assigneeId':'%s','dueDate':'%s'}".formatted(m, me.getId(), LocalDate.now().plusDays(3)))))
                 .andExpect(status().isCreated()).andReturn(), "$.data.id");
         Assertions.assertTrue(titles(t, m).contains("Task set: Draft the reply"));
-        mvc.perform(as(post("/api/v1/tasks/" + task + "/complete"), t)).andExpect(status().isOk());
+        mvc.perform(as(post("/api/v1/tasks/" + task + "/status"), t).contentType(MediaType.APPLICATION_JSON).content(json("{'status':'DONE'}"))).andExpect(status().isOk());
         Assertions.assertTrue(titles(t, m).contains("Task completed: Draft the reply"));
     }
 
@@ -81,13 +81,11 @@ class MatterTimelineKindsIntegrationTest extends ApiTestBase {
     }
 
     @Test
-    void aPersonWithoutTaskAndDocumentPermissionsDoesNotSeeThoseEntries() throws Exception {
+    void documentsAndTheirTitlesShowForSomeoneWhoMayReadDocuments() throws Exception {
         User me = user("LAWYER");
         String t = token(me);
         String m = matter(t);
         jdbc.update("insert into documents (title, matter_id, confidentiality, created_by) values ('Engagement letter', ?::uuid, 'INTERNAL', ?)", m, me.getId());
-        jdbc.update("insert into matter_assignments (matter_id, user_id, role) values (?::uuid, ?, 'SUPPORTING')", m, user("ACCOUNTANT").getId());
-        // the accountant cannot read the matter timeline at all (see MatterApiIntegrationTest), so the lawyer's own view is the reference
         Assertions.assertTrue(kinds(t, m).contains("DOCUMENT"));
     }
 }

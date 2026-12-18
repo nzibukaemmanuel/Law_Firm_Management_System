@@ -90,11 +90,30 @@ public class ReportService {
                 from time_entries where billable and invoice_id is null
                 union all select 'Unbilled expenses (billable)', count(*), coalesce(sum(amount), 0) from expenses where billable and invoice_id is null
                 """, (rs, i) -> new Point(rs.getString(1), rs.getLong(2), rs.getLong(3)));
+        // Tax the client withheld and paid to the tax authority for us is not cash, so it is kept out of "Collected" and shown here.
+        List<Point> withheldByMonth = jdbc.query("""
+                select to_char(s.m, 'YYYY-MM'),
+                       (select coalesce(sum(p.withheld_amount), 0) from payments p where date_trunc('month', p.paid_on) = s.m
+                         and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)),
+                       (select coalesce(sum(c.amount), 0) from credit_notes c where date_trunc('month', c.created_at at time zone 'Africa/Kigali') = s.m)
+                from generate_series(date_trunc('month', current_date) - interval '11 months', date_trunc('month', current_date),
+                                     interval '1 month') s(m) order by s.m
+                """, (rs, i) -> new Point(rs.getString(1), rs.getLong(2), rs.getLong(3)));
+        List<Point> withheldByClient = jdbc.query("""
+                select coalesce(c.company_name, trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,''))),
+                       count(*), sum(p.withheld_amount)
+                from payments p join invoices i on i.id = p.invoice_id join clients c on c.id = i.client_id
+                where p.withheld_amount > 0 and date_trunc('year', p.paid_on) = date_trunc('year', current_date)
+                  and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)
+                group by c.id, c.company_name, c.first_name, c.last_name order by 3 desc limit 20
+                """, (rs, i) -> new Point(rs.getString(1), rs.getLong(2), rs.getLong(3)));
         return new Report("Finance (RWF)", List.of(), List.of(
                 new Section("Invoiced and collected by month", List.of("Month", "Invoiced", "Collected"), months),
                 new Section("Receivables ageing", List.of("Bucket", "Invoices", "Balance"), aging),
                 new Section("Largest outstanding balances by client", List.of("Client", "Invoices", "Balance"), clients),
-                new Section("Work not yet billed", List.of("Type", "Entries", "Value"), unbilled)));
+                new Section("Work not yet billed", List.of("Type", "Entries", "Value"), unbilled),
+                new Section("Tax withheld by clients and credit notes, by month", List.of("Month", "Tax withheld", "Credit notes"), withheldByMonth),
+                new Section("Tax withheld by client, this year", List.of("Client", "Payments", "Tax withheld"), withheldByClient)));
     }
 
     public Report staff() {

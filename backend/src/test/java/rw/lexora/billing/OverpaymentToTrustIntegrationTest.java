@@ -1,0 +1,41 @@
+package rw.lexora.billing;
+
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import rw.lexora.support.ApiTestBase;
+
+/** Money received above an invoice balance is refused, or kept in the client trust account when staff say so. */
+class OverpaymentToTrustIntegrationTest extends ApiTestBase {
+    private String name() { return "Ov" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    private MvcResult post(String token, String path, String body) throws Exception {
+        return mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path), token)
+                .contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
+    }
+
+    /** An issued invoice of 100,000; returns {accountant token, invoice id}. */
+    private String[] issued() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String matter = createMatter(lawyer, createClient(lawyer, name(), "Over"), "Overpay matter");
+        String inv = read(post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':100000}]}".formatted(matter)), "$.data.summary.id");
+        post(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
+        return new String[] {acc, inv};
+    }
+
+    private MvcResult pay(String[] s, long amount, long withheld, String extra) throws Exception {
+        String cert = withheld > 0 ? ",'whtCertificate':'RRA-9'" : "";
+        return post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments",
+                ("{'amount':%d,'withheldAmount':%d%s,'method':'BANK_TRANSFER','reference':'BK-%s','paidOn':'%s','idempotencyKey':'%s'%s}")
+                        .formatted(amount, withheld, cert, UUID.randomUUID(), LocalDate.now(), UUID.randomUUID(), extra));
+    }
+
+    private long trustBalance(String invoice) {
+        Long b = jdbc.queryForObject("select coalesce((select balance from trust_accounts where client_id = (select client_id from invoices where id = ?::uuid)), 0)", Long.class, invoice);
+        return b == null ? 0 : b;
+    }
+}

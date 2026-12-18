@@ -56,4 +56,17 @@ describe('Closing a matter', () => {
     req.flush(env({ ...matter, status: 'CLOSED' }));
     ctl.verify();
   });
+
+  it('shows nothing extra and closes directly when nothing is open', () => {
+    const { f, ctl, el } = chooseClose([]);
+    expect(el.textContent).not.toContain('Still open on this matter');
+    (el.querySelector('#st-r') as HTMLTextAreaElement).value = 'Done';
+    (el.querySelector('#st-r') as HTMLTextAreaElement).dispatchEvent(new Event('input'));
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    f.detectChanges();
+    const req = ctl.expectOne('/api/v1/matters/m1/status');
+    expect(req.request.body.acknowledgeOpenItems).toBe(false);
+    req.flush(env({ ...matter, status: 'CLOSED' }));
+    ctl.verify();
+  });
 });

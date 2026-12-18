@@ -42,7 +42,9 @@ final class StatementPdf {
         Font body = FontFactory.getFont(FontFactory.HELVETICA, 9, NAVY);
         Font bold = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, NAVY);
         long billed = invoices.stream().mapToLong(InvoiceLine::total).sum();
+        long credits = invoices.stream().mapToLong(InvoiceLine::credited).sum();
         long paid = invoices.stream().mapToLong(InvoiceLine::paid).sum();
+        long withheld = invoices.stream().mapToLong(InvoiceLine::withheld).sum();
         long owed = invoices.stream().mapToLong(InvoiceLine::balance).sum();
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Document doc = new Document(PageSize.A4, 40, 40, 48, 48);
@@ -89,7 +91,9 @@ final class StatementPdf {
             totals.setWidthPercentage(45);
             totals.setSpacingBefore(12);
             total(totals, "Billed", billed, n, body);
+            if (credits > 0) total(totals, "Credit notes", credits, n, body);
             total(totals, "Paid", paid, n, body);
+            if (withheld > 0) total(totals, "Tax withheld", withheld, n, body);
             total(totals, "Amount owed", owed, n, bold);
             doc.add(totals);
 

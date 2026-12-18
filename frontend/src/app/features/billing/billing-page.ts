@@ -521,6 +521,14 @@ export class BillingPage {
   /** One idempotency key per form submission attempt: a retry after a timeout cannot record twice. */
   private payKey: string | null = null;
   /** Methods that leave a trace at the bank or operator; the server needs the reference for these. */
+  /** Where the typed reference was used before, shown under the field. */
+  protected readonly refUses = signal<{ invoiceNumber: string; amount: number; paidOn: string }[]>([]);
+  protected checkReference(): void {
+    const ref = (this.payForm.controls.reference.value ?? '').trim();
+    if (!ref) { this.refUses.set([]); return; }
+    this.api.get<{ invoiceNumber: string; amount: number; paidOn: string }[]>('/billing/payments/reference-check?reference=' + encodeURIComponent(ref))
+      .subscribe({ next: (u) => this.refUses.set(u), error: () => this.refUses.set([]) });
+  }
   protected readonly traceable = ['BANK_TRANSFER', 'MOBILE_MONEY', 'CARD', 'CHEQUE'];
   protected refRequired(): boolean { return this.traceable.includes(this.payForm.controls.method.value ?? ''); }
   protected pay(d: InvoiceDetail): void {

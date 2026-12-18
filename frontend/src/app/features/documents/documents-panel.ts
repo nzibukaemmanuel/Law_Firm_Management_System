@@ -21,7 +21,7 @@ const MAX = 25 * 1024 * 1024;
   imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal, DocumentPreview],
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <input class="lx-input max-w-xs" type="search" placeholder="Search documents" aria-label="Search documents" (input)="search($event)" />
+      <input class="lx-input max-w-xs" type="search" placeholder="Search documents" aria-label="Search documents" [value]="initialQuery()" (input)="search($event)" />
       @if (matterId() && canUpload()) { <button class="lx-btn-primary" type="button" (click)="openUpload()">Upload document</button> }
     </div>
     @if (error()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
@@ -113,6 +113,8 @@ const MAX = 25 * 1024 * 1024;
 })
 export class DocumentsPanel {
   readonly matterId = input<string | null>(null);
+  /** A search the page opens with (for example from the global search). */
+  readonly initialQuery = input('');
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -166,6 +168,7 @@ export class DocumentsPanel {
   });
 
   ngOnInit(): void {
+    this.query = this.initialQuery();
     this.load();
     this.api.get<{ officeConversion: boolean }>('/documents/preview-options').subscribe({ next: (o) => this.officeConversion.set(o.officeConversion), error: () => undefined });
     this.api.get<Category[]>('/document-categories').subscribe({ next: (c) => this.categories.set(c), error: () => undefined });

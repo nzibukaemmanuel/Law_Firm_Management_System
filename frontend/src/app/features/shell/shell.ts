@@ -6,6 +6,7 @@ import { Icon, IconName } from '../../core/ui/icon';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { I18n, LANGS, Lang, TPipe } from '../../core/i18n/i18n';
 import { NotificationBell } from '../notifications/notification-bell';
+import { GlobalSearch } from './global-search';
 
 interface NavItem { label: string; path: string; any: string[]; icon: IconName; exact?: boolean; group: string; }
 
@@ -53,7 +54,7 @@ const DESKTOP = '(min-width: 1024px)';
 
 @Component({
   selector: 'lx-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, Icon, RowMenu, TPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NotificationBell, GlobalSearch, Icon, RowMenu, TPipe],
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
     <!-- Skip links: hidden until the first one is reached with Tab, then they show together as one bar. -->
@@ -127,7 +128,7 @@ const DESKTOP = '(min-width: 1024px)';
                   [attr.aria-expanded]="menuOpen()" [attr.aria-label]="'Open menu' | t">
             <lx-icon name="menu" />
           </button>
-          <span class="hidden lg:block"></span>
+          <div class="min-w-0 flex-1"><lx-global-search /></div>
           <div class="flex min-w-0 items-center gap-2 sm:gap-3">
             <lx-notification-bell />
             <div class="hidden min-w-0 text-right leading-tight sm:block">

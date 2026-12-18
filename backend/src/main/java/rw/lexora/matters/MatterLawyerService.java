@@ -14,6 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 import rw.lexora.audit.AuditService;
 import rw.lexora.common.api.ApiException;
 import rw.lexora.identity.security.CurrentUser;
+import java.util.ArrayList;
+import rw.lexora.matters.MatterDtos.BulkReassignItem;
+import rw.lexora.matters.MatterDtos.BulkReassignRequest;
+import rw.lexora.matters.MatterDtos.BulkReassignResult;
 import rw.lexora.matters.MatterDtos.LawyerRef;
 import rw.lexora.matters.MatterDtos.LawyersRequest;
 import rw.lexora.matters.MatterRepositories.MatterAssignmentRepository;
@@ -94,6 +98,44 @@ public class MatterLawyerService {
         audit.record("MATTER_LAWYERS_CHANGED", "MATTER", matterId.toString(),
                 Map.of("lead", req.leadUserId().toString(), "supportingCount", supporting.size(), "tasksMoved", moved));
         tell(matterId, after, before, removed, req.leadUserId(), moved);
+    }
+
+    public static final int BULK_LIMIT = 100;
+
+    /** Hands matters to a new lead one by one; a matter that cannot be moved is reported and does not stop the rest. */
+    public BulkReassignResult bulkReassign(BulkReassignRequest req) {
+        if ((req.matterIds() == null || req.matterIds().isEmpty()) == (req.fromUserId() == null)) {
+            throw ApiException.badRequest("INVALID_BULK", "Choose either the matters to hand over or the lawyer whose open matters to hand over");
+        }
+        List<UUID> ids = req.matterIds() != null && !req.matterIds().isEmpty()
+                ? req.matterIds().stream().filter(Objects::nonNull).distinct().toList()
+                : jdbc.queryForList("select a.matter_id from matter_assignments a join matters m on m.id = a.matter_id"
+                        + " where a.user_id = ? and a.role = 'LEAD' and m.status not in ('CLOSED','ARCHIVED') order by m.reference", UUID.class, req.fromUserId());
+        if (ids.size() > BULK_LIMIT) {
+            throw ApiException.badRequest("TOO_MANY", "Hand over at most " + BULK_LIMIT + " matters at a time (you chose " + ids.size() + ")");
+        }
+        lookups.requireEligible(req.newLeadUserId(), "MATTER_WRITE", "lead lawyer");
+        var items = new ArrayList<BulkReassignItem>();
+        int done = 0;
+        for (UUID id : ids) {
+            String ref = jdbc.query("select reference from matters where id = ?", rs -> rs.next() ? rs.getString(1) : null, id);
+            if (ref == null || !access.canRead(id)) { items.add(new BulkReassignItem(id, ref, false, "Matter not found")); continue; }
+            try {
+                var current = assignments.findByMatterId(id);
+                UUID oldLead = current.stream().filter(a -> a.getRole() == AssignmentRole.LEAD).map(MatterAssignment::getUserId).findFirst().orElse(null);
+                if (req.newLeadUserId().equals(oldLead)) { items.add(new BulkReassignItem(id, ref, false, "Already led by this lawyer")); continue; }
+                var supporting = new ArrayList<UUID>(current.stream().filter(a -> a.getRole() == AssignmentRole.SUPPORTING).map(MatterAssignment::getUserId).toList());
+                if (Boolean.TRUE.equals(req.keepPreviousLead()) && oldLead != null) supporting.add(oldLead);
+                replace(id, new LawyersRequest(req.newLeadUserId(), supporting, req.moveOpenTasks()));
+                items.add(new BulkReassignItem(id, ref, true, null));
+                done++;
+            } catch (ApiException e) {
+                items.add(new BulkReassignItem(id, ref, false, e.getMessage()));
+            }
+        }
+        audit.record("MATTERS_BULK_REASSIGNED", "MATTER", null,
+                Map.of("newLead", req.newLeadUserId().toString(), "requested", ids.size(), "done", done));
+        return new BulkReassignResult(ids.size(), done, ids.size() - done, items);
     }
 
     /** Everyone added is told they have a new matter; anyone removed is told they no longer do. */

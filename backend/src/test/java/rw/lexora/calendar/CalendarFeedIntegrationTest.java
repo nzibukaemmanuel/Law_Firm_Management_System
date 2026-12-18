@@ -46,4 +46,19 @@ class CalendarFeedIntegrationTest extends ApiTestBase {
         Assertions.assertFalse(ics.contains(theirs), "someone else's event stays out");
         Assertions.assertTrue(ics.trim().endsWith("END:VCALENDAR"));
     }
+
+    @Test
+    void anUnknownShortOrReplacedSecretIsNotFoundAndSwitchingOffStopsTheFeed() throws Exception {
+        String access = token(user("LAWYER"));
+        mvc.perform(get("/api/v1/calendar-feed/abc/lexora.ics")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/calendar-feed/" + "x".repeat(43) + "/lexora.ics")).andExpect(status().isNotFound());
+        String first = newToken(access);
+        feed(first);
+        String second = newToken(access);
+        mvc.perform(get("/api/v1/calendar-feed/" + first + "/lexora.ics")).andExpect(status().isNotFound());
+        feed(second);
+        mvc.perform(as(delete("/api/v1/calendar-feed"), access)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/calendar-feed/" + second + "/lexora.ics")).andExpect(status().isNotFound());
+        mvc.perform(as(get("/api/v1/calendar-feed"), access)).andExpect(jsonPath("$.data.active").value(false));
+    }
 }

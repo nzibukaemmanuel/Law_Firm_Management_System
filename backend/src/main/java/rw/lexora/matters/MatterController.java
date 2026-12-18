@@ -69,6 +69,12 @@ public class MatterController {
         return ApiResponse.ok(service.update(id, req));
     }
 
+    @GetMapping("/matters/{id}/closing-check")
+    @PreAuthorize(READ)
+    public ApiResponse<MatterClosingService.ClosingCheck> closingCheck(@PathVariable UUID id) {
+        return ApiResponse.ok(service.closingCheck(id));
+    }
+
     @PostMapping("/matters/{id}/status")
     @PreAuthorize("hasAuthority('MATTER_WRITE')")
     public ApiResponse<MatterDetail> status(@PathVariable UUID id, @Valid @RequestBody StatusChangeRequest req) {

@@ -13,7 +13,7 @@ class FirmOnStatementTest {
     @Test
     void theFirmNameAddressAndVatNumberAreOnTheDocument() throws Exception {
         FirmProfile firm = new FirmProfile("Kigali Law Partners", "KG 7 Ave\nKigali", "+250 788 000 000", "office@klp.rw", "123456789");
-        byte[] pdf = StatementPdf.render(firm, "Aline", "CL-1", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 16), List.of(), List.of());
+        byte[] pdf = StatementPdf.render(firm, "Aline", "CL-1", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 16), List.of(), List.of(), List.of());
         String text = new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1);
         assertThat(text).contains("Kigali Law Partners").contains("KG 7 Ave").contains("VAT / TIN: 123456789").doesNotContain("LEXORA");
     }

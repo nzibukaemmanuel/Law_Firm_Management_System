@@ -20,7 +20,7 @@ public class ClientReminderService {
     private static final Logger log = LoggerFactory.getLogger(ClientReminderService.class);
 
     /** An invoice the client still has to pay: open, with something left after payments, credits, withheld tax and refunds. */
-    private static final String STILL_OWED = "i.status in ('ISSUED', 'PARTIALLY_PAID') and i.paid_amount < i.total";
+    private static final String STILL_OWED = "i.status in ('ISSUED', 'PARTIALLY_PAID') and i.balance > 0";
 
     private final JdbcTemplate jdbc;
     private final ClientSmsService sms;

@@ -31,7 +31,7 @@ public class DeadlineReminderService {
 
     /** Returns the number of notifications created. */
     public int runOnce() {
-        return stagedReminders();
+        return stagedReminders() + missedEvents() + overdueTasks();
     }
 
     private static String when(int stage) {
@@ -60,6 +60,38 @@ public class DeadlineReminderService {
             jdbc.update("update calendar_events set reminder_stage = ?, reminder_sent_at = now() where id = ?", d.stage(), d.id());
         }
         return count;
+    }
+
+    /**
+     * A hearing or deadline that passed two hours ago and is still SCHEDULED was neither completed nor cancelled. The team and
+     * every managing partner are told once. Only the last 30 days are looked at, so switching this on does not flood old records.
+     */
+    private int missedEvents() {
+        record Missed(UUID id, String type, String title) {}
+        List<Missed> missed = jdbc.query("""
+                select id, event_type, title from calendar_events
+                where event_type in ('HEARING','DEADLINE') and status = 'SCHEDULED' and missed_alerted_at is null
+                  and starts_at < now() - interval '2 hours' and starts_at > now() - interval '30 days'
+                """, (rs, i) -> new Missed(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)));
+        int count = 0;
+        for (Missed m : missed) {
+            Set<UUID> who = team(m.id());
+            who.addAll(managingPartners());
+            String label = m.type().substring(0, 1) + m.type().substring(1).toLowerCase();
+            for (UUID u : who) {
+                tell(u, "EVENT_MISSED", label + " passed and was not marked completed or cancelled: " + m.title(), "/calendar", false);
+                count++;
+            }
+            jdbc.update("update calendar_events set missed_alerted_at = now() where id = ?", m.id());
+        }
+        return count;
+    }
+
+    private List<UUID> managingPartners() {
+        return jdbc.query("""
+                select distinct u.id from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id
+                where r.code = 'MANAGING_PARTNER' and u.status = 'ACTIVE'
+                """, (rs, i) -> rs.getObject(1, UUID.class));
     }
 
     /** Whoever set the event, the attendees, and everyone assigned to the matter, once each. */

@@ -70,4 +70,18 @@ class PaymentReversalIntegrationTest extends ApiTestBase {
                 .andExpect(jsonPath("$.data.payments[0].reversed").value(false));
         Assertions.assertNotNull(keep);
     }
+    @Test
+    void aFullyPaidInvoiceBecomesOpenAgainAndTheClientIsToldWhatWasCorrected() throws Exception {
+        Scene s = scene();
+        String wrong = pay(s, 100000);
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(jsonPath("$.data.summary.status").value("PAID"));
+        approve(reverse(s.acc(), s, wrong, "The money never arrived"));
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(jsonPath("$.data.summary.status").value("ISSUED"))
+                .andExpect(jsonPath("$.data.summary.balance").value(100000));
+        // the client sees the invoice owing again, no payments listed, and a notice
+        mvc.perform(as(get("/api/v1/portal/invoices"), s.portal())).andExpect(jsonPath("$.data[0].balance").value(100000))
+                .andExpect(jsonPath("$.data[0].payments.length()").value(0));
+        mvc.perform(as(get("/api/v1/portal/home"), s.portal())).andExpect(jsonPath("$.data.balanceDue").value(100000)).andExpect(jsonPath("$.data.paidTotal").value(0));
+        mvc.perform(as(get("/api/v1/notifications"), s.portal())).andExpect(jsonPath("$.data.items[0].kind").value("PAYMENT_REVERSED"));
+    }
 }

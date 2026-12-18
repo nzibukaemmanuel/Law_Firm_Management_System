@@ -88,7 +88,7 @@ export function fromLocalInput(v: string | null | undefined): string | null {
 
 export const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'MOBILE_MONEY', 'CARD', 'CHEQUE'];
 export interface InvoiceSummary {
-  id: string; invoiceNumber?: string; matterId: string; matterReference: string; clientName: string;
+  id: string; invoiceNumber?: string; matterId?: string | null; matterReference?: string | null; clientName: string;
   status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CREDITED' | 'VOID'; total: number; paidAmount: number; balance: number;
   issuedOn?: string; dueDate?: string; overdue: boolean; clientId?: string;
 }

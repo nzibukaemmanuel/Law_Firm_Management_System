@@ -112,7 +112,7 @@ public class TrustService {
     @Transactional(readOnly = true)
     public List<OpenInvoice> openInvoices(UUID clientId) {
         return jdbc.query("""
-                select i.id, i.invoice_number, m.reference, i.balance from invoices i join matters m on m.id = i.matter_id
+                select i.id, i.invoice_number, coalesce(m.reference, '-'), i.balance from invoices i left join matters m on m.id = i.matter_id
                 where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID') and i.balance > 0 order by i.issued_on, i.invoice_number
                 """, (rs, n) -> new OpenInvoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getLong(4)), clientId);
     }

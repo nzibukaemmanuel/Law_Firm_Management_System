@@ -40,8 +40,8 @@ public class StatementService {
                 from clients where id = ?
                 """, (rs, i) -> new String[] {rs.getString(1), rs.getString(2)}, clientId);
         List<StatementPdf.InvoiceLine> invoices = jdbc.query("""
-                select i.invoice_number, m.reference, i.issued_on, i.due_date, i.status, i.total, i.paid_amount, i.balance
-                from invoices i join matters m on m.id = i.matter_id
+                select i.invoice_number, coalesce(m.reference, '-'), i.issued_on, i.due_date, i.status, i.total, i.paid_amount, i.balance
+                from invoices i left join matters m on m.id = i.matter_id
                 where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED') and i.issued_on between ? and ?
                 order by i.issued_on, i.invoice_number
                 """, (rs, i) -> new StatementPdf.InvoiceLine(rs.getString(1), rs.getString(2), rs.getDate(3).toLocalDate(),

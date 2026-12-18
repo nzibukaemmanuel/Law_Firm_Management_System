@@ -185,8 +185,8 @@ public class PortalService {
     @Transactional(readOnly = true)
     public List<PortalInvoice> invoices() {
         return jdbc.query("""
-                select i.id, i.invoice_number, m.reference, i.status, i.total, i.paid_amount, i.issued_on, i.due_date, i.balance from invoices i
-                join matters m on m.id = i.matter_id where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED')
+                select i.id, i.invoice_number, coalesce(m.reference, '-'), i.status, i.total, i.paid_amount, i.issued_on, i.due_date, i.balance from invoices i
+                left join matters m on m.id = i.matter_id where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED')
                 order by i.issued_on desc, i.created_at desc
                 """, (rs, n) -> {
             UUID id = rs.getObject(1, UUID.class);

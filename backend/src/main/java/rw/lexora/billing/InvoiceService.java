@@ -83,19 +83,32 @@ public class InvoiceService {
     // ---- create / issue / void --------------------------------------------------------------------------
 
     public InvoiceDetail create(InvoiceRequest req) {
-        UUID clientId = jdbc.query("select client_id from matters where id = ?",
-                (rs, i) -> rs.getObject(1, UUID.class), req.matterId()).stream().findFirst()
-                .orElseThrow(() -> ApiException.notFound("Matter"));
+        UUID matterId = req.matterId();
+        UUID clientId = req.clientId();
+        if (matterId != null) {
+            UUID owner = jdbc.query("select client_id from matters where id = ?",
+                    (rs, i) -> rs.getObject(1, UUID.class), matterId).stream().findFirst()
+                    .orElseThrow(() -> ApiException.notFound("Matter"));
+            if (clientId != null && !clientId.equals(owner)) {
+                throw ApiException.badRequest("MATTER_CLIENT_MISMATCH", "That matter belongs to a different client");
+            }
+            clientId = owner;
+        } else {
+            if (clientId == null) throw ApiException.badRequest("CLIENT_REQUIRED", "Choose the client this invoice is for");
+            if (Boolean.FALSE.equals(jdbc.queryForObject("select exists (select 1 from clients where id = ?)", Boolean.class, clientId))) {
+                throw ApiException.notFound("Client");
+            }
+        }
         BigDecimal tax = req.taxRate() == null ? BigDecimal.ZERO : req.taxRate();
         UUID id = jdbc.queryForObject("""
                 insert into invoices (matter_id, client_id, tax_rate, due_date, notes, created_by)
                 values (?, ?, ?, ?, ?, ?) returning id
-                """, UUID.class, req.matterId(), clientId, tax, req.dueDate() == null ? null : Date.valueOf(req.dueDate()),
+                """, UUID.class, matterId, clientId, tax, req.dueDate() == null ? null : Date.valueOf(req.dueDate()),
                 req.notes(), CurrentUser.require().id());
         List<Object[]> lines = new ArrayList<>(); // description, quantity, unit, amount
         for (UUID t : distinct(req.timeEntryIds())) {
             int n = jdbc.update("update time_entries set invoice_id = ? where id = ? and matter_id = ? and billable "
-                    + "and invoice_id is null", id, t, req.matterId());
+                    + "and invoice_id is null", id, t, matterId);
             if (n != 1) throw ApiException.badRequest("ENTRY_NOT_BILLABLE", "A time entry is unavailable for this invoice");
             jdbc.query("select work_date, description, hours, hourly_rate from time_entries where id = ?", rs -> {
                 lines.add(new Object[] {rs.getDate(1).toLocalDate() + " " + rs.getString(2), rs.getBigDecimal(3),
@@ -104,7 +117,7 @@ public class InvoiceService {
         }
         for (UUID e : distinct(req.expenseIds())) {
             int n = jdbc.update("update expenses set invoice_id = ? where id = ? and matter_id = ? and billable "
-                    + "and invoice_id is null", id, e, req.matterId());
+                    + "and invoice_id is null", id, e, matterId);
             if (n != 1) throw ApiException.badRequest("ENTRY_NOT_BILLABLE", "An expense is unavailable for this invoice");
             jdbc.query("select incurred_on, description, amount from expenses where id = ?", rs -> {
                 lines.add(new Object[] {"Expense " + rs.getDate(1).toLocalDate() + " " + rs.getString(2),
@@ -324,7 +337,11 @@ public class InvoiceService {
         if (status != null) { w.append(" and i.status = ?"); args.add(status); }
         if (matterId != null) { w.append(" and i.matter_id = ?"); args.add(matterId); }
         if (!(TimeExpenseService.seesAllBilling() || CurrentUser.has("MATTER_READ_ALL"))) {
-            w.append(" and exists (select 1 from matter_assignments a where a.matter_id = i.matter_id and a.user_id = ?)");
+            // A matter invoice is visible to the matter's lawyers; a client-level invoice to anyone assigned to one of that client's matters.
+            w.append(" and (exists (select 1 from matter_assignments a where a.matter_id = i.matter_id and a.user_id = ?)"
+                    + " or (i.matter_id is null and exists (select 1 from matters mm join matter_assignments a2 on a2.matter_id = mm.id"
+                    + " where mm.client_id = i.client_id and a2.user_id = ?)))");
+            args.add(CurrentUser.require().id());
             args.add(CurrentUser.require().id());
         }
         if (!CurrentUser.has("BILLING_WRITE")) w.append(" and i.status <> 'DRAFT'");
@@ -333,7 +350,7 @@ public class InvoiceService {
             String[] words = q.trim().toLowerCase().split("\\s+");
             for (int i = 0; i < Math.min(words.length, 8); i++) {
                 if (words[i].isEmpty()) continue;
-                w.append(" and lower(coalesce(i.invoice_number,'') || ' ' || m.reference || ' ' || " + CLIENT_NAME
+                w.append(" and lower(coalesce(i.invoice_number,'') || ' ' || coalesce(m.reference, '') || ' ' || " + CLIENT_NAME
                         + " || ' ' || replace(i.status,'_',' ')) like ? escape '\\'");
                 args.add("%" + words[i].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
@@ -444,12 +461,17 @@ public class InvoiceService {
     private boolean visible(Row r) {
         if (!CurrentUser.has("BILLING_READ")) return false;
         if ("DRAFT".equals(r.status()) && !CurrentUser.has("BILLING_WRITE")) return false;
-        return TimeExpenseService.seesAllBilling() || matters.canRead(r.matterId());
+        if (TimeExpenseService.seesAllBilling()) return true;
+        if (r.matterId() != null) return matters.canRead(r.matterId());
+        return CurrentUser.has("MATTER_READ_ALL") || Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from invoices i join matters m on m.client_id = i.client_id "
+                + "join matter_assignments a on a.matter_id = m.id where i.id = ? and a.user_id = ?)",
+                Boolean.class, r.id(), CurrentUser.require().id()));
     }
 
     /** One statement for both the list and a single invoice, so the list needs no per-row follow-up query. */
     private static final String SUMMARY_FROM =
-            "from invoices i join matters m on m.id = i.matter_id join clients c on c.id = i.client_id";
+            "from invoices i left join matters m on m.id = i.matter_id join clients c on c.id = i.client_id";
     private static final String SUMMARY_SELECT = "select i.*, m.reference, " + CLIENT_NAME + " as client_name " + SUMMARY_FROM;
 
     private InvoiceSummary summary(UUID id) {

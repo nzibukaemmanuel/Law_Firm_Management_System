@@ -42,7 +42,7 @@ interface Placeholder { key: string; label: string }
             <div><label class="lx-label" for="lt-body">Letter text</label><textarea id="lt-body" class="lx-input font-mono text-sm" rows="12" formControlName="body" maxlength="20000"></textarea>
               <p class="mt-1 text-xs text-navy/70">Leave a blank line between paragraphs. Blanks you can use:</p>
               <p class="mt-1 flex flex-wrap gap-1" aria-label="Blanks you can use">
-                @for (p of placeholders(); track p.key) { <button type="button" class="lx-badge-neutral" [title]="p.label" (click)="insert(p.key)">{{ '{{' + p.key + '}}' }}</button> }
+                @for (p of placeholders(); track p.key) { <button type="button" class="lx-badge-neutral" [title]="p.label" (click)="insert(p.key)">{{ token(p.key) }}</button> }
               </p></div>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="active" /> Available to lawyers</label>
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
@@ -81,6 +81,8 @@ export class LetterTemplates {
     this.formError.set(null);
     this.editing.set(true);
   }
+
+  protected token(key: string): string { return '{{' + key + '}}'; }
 
   protected insert(key: string): void {
     const c = this.form.controls.body;

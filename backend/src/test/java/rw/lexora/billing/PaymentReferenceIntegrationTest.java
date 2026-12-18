@@ -40,4 +40,12 @@ class PaymentReferenceIntegrationTest extends ApiTestBase {
                 "{'amount':10000,'method':'%s','reference':%s,'paidOn':'%s','idempotencyKey':'%s','confirmDuplicate':%s}"
                         .formatted(method, ref, LocalDate.now(), UUID.randomUUID(), confirm));
     }
+    @Test
+    void aBankOrMobileMoneyPaymentWithoutAReferenceIsRefused() throws Exception {
+        String[] s = twoInvoices();
+        MvcResult r = pay(s[0], s[1], "MOBILE_MONEY", " ", false);
+        Assertions.assertEquals(400, r.getResponse().getStatus());
+        Assertions.assertEquals("REFERENCE_REQUIRED", read(r, "$.error.code"));
+        Assertions.assertEquals(200, pay(s[0], s[1], "CASH", null, false).getResponse().getStatus()); // cash leaves no reference
+    }
 }

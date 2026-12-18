@@ -109,4 +109,17 @@ class PaymentReversalIntegrationTest extends ApiTestBase {
         long after = ((Number) com.jayway.jsonpath.JsonPath.read(mvc.perform(as(get("/api/v1/billing/summary"), s.acc())).andReturn().getResponse().getContentAsString(), "$.data.collectedThisMonth")).longValue();
         Assertions.assertEquals(before, after);
     }
+    @Test
+    void aPaymentWhoseMoneyWasPartlyRefundedCannotBeReversed() throws Exception {
+        Scene s = scene();
+        String p = pay(s, 100000);
+        approve(post(s.acc(), "/api/v1/billing/invoices/" + s.invoice() + "/credit-notes", "{'amount':20000,'reason':'Fee reduced'}"));
+        approve(post(s.acc(), "/api/v1/billing/invoices/" + s.invoice() + "/refunds",
+                "{'amount':20000,'method':'BANK_TRANSFER','refundedOn':'%s','reason':'Overpaid','idempotencyKey':'%s'}".formatted(LocalDate.now(), UUID.randomUUID())));
+        MvcResult asked = reverse(s.acc(), s, p, "Entered by mistake");
+        Assertions.assertEquals(202, asked.getResponse().getStatus());
+        MvcResult a = post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + read(asked, "$.data.approval.id") + "/approve", "{}");
+        Assertions.assertEquals(409, a.getResponse().getStatus(), a.getResponse().getContentAsString());
+        Assertions.assertEquals(0, jdbc.queryForObject("select count(*) from payment_reversals where payment_id = ?::uuid", Integer.class, p));
+    }
 }

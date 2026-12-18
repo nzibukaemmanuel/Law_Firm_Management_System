@@ -62,6 +62,6 @@ public class PortalCalendarService {
 
     /** Text values may not carry commas, semicolons, backslashes or line breaks unescaped (RFC 5545). */
     static String escape(String s) {
-        return s.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n");
+        return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n");
     }
 }

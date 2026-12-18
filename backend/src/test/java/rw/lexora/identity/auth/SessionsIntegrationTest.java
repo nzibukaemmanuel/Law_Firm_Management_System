@@ -57,4 +57,15 @@ class SessionsIntegrationTest extends ApiTestBase {
         mvc.perform(delete("/api/v1/auth/sessions/" + mine).header("Authorization", "Bearer " + access(laptop)).cookie(cookie(laptop)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("CURRENT_SESSION"));
     }
+
+    @Test
+    void aPersonCannotEndSomeoneElsesSignIn() throws Exception {
+        MvcResult a = signIn(user("LAWYER"), CHROME);
+        User other = user("LAWYER");
+        MvcResult b = signIn(other, PHONE);
+        String theirs = JsonPath.<List<String>>read(sessions(b), "$.data[0].id").get(0).toString();
+        mvc.perform(delete("/api/v1/auth/sessions/" + theirs).header("Authorization", "Bearer " + access(a)).cookie(cookie(a)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(b))).andExpect(status().isOk());
+    }
 }

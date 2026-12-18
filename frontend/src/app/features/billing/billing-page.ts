@@ -483,7 +483,7 @@ export class BillingPage {
     this.voidReason.set('');
     this.voidChoice.set('');
     this.api.get<InvoiceDetail>(`/billing/invoices/${id}`).subscribe({
-      next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); if (intent) this.applyIntent(d, intent); },
+      next: (d) => { this.detail.set(d); this.duplicateAsked.set(false); this.confirmDuplicate.set(false); this.refUses.set([]); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); if (intent) this.applyIntent(d, intent); },
       error: (e) => this.error.set(errorMessage(e)),
     });
   }

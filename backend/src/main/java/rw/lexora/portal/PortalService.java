@@ -121,7 +121,9 @@ public class PortalService {
                         select p.amount, p.paid_on, i.invoice_number from payments p join invoices i on i.id = p.invoice_id
                         where i.client_id = ? and i.status <> 'VOID' and i.invoice_number is not null
                         order by p.paid_on desc, p.recorded_at desc limit 1
-                        """, rs -> rs.next() ? new LastPayment(rs.getLong(1), rs.getDate(2).toLocalDate(), rs.getString(3)) : null, c));
+                        """, rs -> rs.next() ? new LastPayment(rs.getLong(1), rs.getDate(2).toLocalDate(), rs.getString(3)) : null, c),
+                count("select count(*) from payment_claims where client_id = ? and status = 'WAITING'", c),
+                jdbc.queryForObject("select coalesce(sum(amount), 0) from payment_claims where client_id = ? and status = 'WAITING'", Long.class, c));
     }
 
     private int count(String sql, UUID clientId) {

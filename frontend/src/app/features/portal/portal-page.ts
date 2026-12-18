@@ -28,6 +28,7 @@ interface PortalHome {
   unreadMessages: number; unpaidInvoices: number; overdueInvoices: number; balanceDue: number;
   newDocuments: number; pendingUploads: number; pendingAppointments: number; activeMatters: number;
   paidTotal?: number; lastPayment?: { amount: number; paidOn: string; invoiceNumber: string } | null;
+  waitingPayments?: number; waitingPaymentAmount?: number;
 }
 
 @Component({
@@ -69,6 +70,11 @@ interface PortalHome {
                 <button type="button" class="lx-card text-left" (click)="open('invoices')">
                   <span class="text-3xl font-semibold text-navy">{{ rwf(h.balanceDue) }}</span>
                   <span class="block text-sm text-navy/70">{{ (h.unpaidInvoices === 1 ? '{n} unpaid invoice' : '{n} unpaid invoices') | t: { n: h.unpaidInvoices } }}@if (h.overdueInvoices > 0) { <strong class="text-danger"> - {{ '{n} overdue' | t: { n: h.overdueInvoices } }}</strong> }</span></button>
+                @if (h.waitingPayments) {
+                  <button type="button" class="lx-card text-left" (click)="open('invoices')">
+                    <span class="text-3xl font-semibold text-navy">{{ rwf(h.waitingPaymentAmount ?? 0) }}</span>
+                    <span class="block text-sm text-navy/70">{{ 'waiting for the firm to confirm your payment' | t }}</span></button>
+                }
                 @if (h.paidTotal) {
                   <button type="button" class="lx-card text-left" (click)="open('invoices')">
                     <span class="text-3xl font-semibold text-navy">{{ rwf(h.paidTotal) }}</span>

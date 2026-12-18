@@ -36,4 +36,22 @@ class DeadlineRemindersIntegrationTest extends ApiTestBase {
     private void startsIn(String event, String interval) {
         jdbc.update("update calendar_events set starts_at = now() + ?::interval where id = ?::uuid", interval, event);
     }
+    @Test
+    void aHearingIsRemindedAtEachStepOnce() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String e = event(t, "HEARING", matter(t), Instant.now().plus(6, ChronoUnit.DAYS));
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(me, "EVENT_REMINDER"));
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(me, "EVENT_REMINDER"), "the same step is not repeated");
+        startsIn(e, "2 days");
+        reminders.runOnce();
+        Assertions.assertEquals(2, told(me, "EVENT_REMINDER"));
+        startsIn(e, "5 hours");
+        reminders.runOnce();
+        Assertions.assertEquals(3, told(me, "EVENT_REMINDER"));
+        reminders.runOnce();
+        Assertions.assertEquals(3, told(me, "EVENT_REMINDER"));
+    }
 }

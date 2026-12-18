@@ -19,6 +19,13 @@ import org.springframework.stereotype.Service;
 public class ClientReminderService {
     private static final Logger log = LoggerFactory.getLogger(ClientReminderService.class);
 
+    /**
+     * An invoice the client still has to pay: open, with something left after payments, credits, withheld tax and refunds,
+     * and no payment report from the client waiting for the firm (they have already told us they paid).
+     */
+    private static final String STILL_OWED = "i.status in ('ISSUED', 'PARTIALLY_PAID') and i.balance > 0"
+            + " and not exists (select 1 from payment_claims pc where pc.invoice_id = i.id and pc.status = 'WAITING')";
+
     private final JdbcTemplate jdbc;
     private final ClientSmsService sms;
 
@@ -55,15 +62,15 @@ public class ClientReminderService {
     }
 
     private int invoices(String kind, String dateRule, LocalDate from, LocalDate to) {
-        List<UUID[]> rows = jdbc.query("""
-                select i.id, cu.user_id from invoices i join client_users cu on cu.client_id = i.client_id
-                 where i.status in ('ISSUED', 'PARTIALLY_PAID') and i.paid_amount < i.total and
-                """ + dateRule + """
+        List<UUID[]> rows = jdbc.query("select i.id, cu.user_id from invoices i join client_users cu on cu.client_id = i.client_id where "
+                + STILL_OWED + " and " + dateRule + """
+
                    and not exists (select 1 from client_reminders r where r.kind = ? and r.ref_id = i.id and r.user_id = cu.user_id)
                 """, (rs, i) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)},
                 java.sql.Date.valueOf(from), java.sql.Date.valueOf(to), kind);
         int n = 0;
         for (UUID[] r : rows) n += send(kind, "INVOICES", r[0], r[1]);
+        if (n > 0) log.info("Client invoice reminders {} handled: {}", kind, n);
         return n;
     }
 

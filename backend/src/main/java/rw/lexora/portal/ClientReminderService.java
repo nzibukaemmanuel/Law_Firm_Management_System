@@ -19,8 +19,12 @@ import org.springframework.stereotype.Service;
 public class ClientReminderService {
     private static final Logger log = LoggerFactory.getLogger(ClientReminderService.class);
 
-    /** An invoice the client still has to pay: open, with something left after payments, credits, withheld tax and refunds. */
-    private static final String STILL_OWED = "i.status in ('ISSUED', 'PARTIALLY_PAID') and i.balance > 0";
+    /**
+     * An invoice the client still has to pay: open, with something left after payments, credits, withheld tax and refunds,
+     * and no payment report from the client waiting for the firm (they have already told us they paid).
+     */
+    private static final String STILL_OWED = "i.status in ('ISSUED', 'PARTIALLY_PAID') and i.balance > 0"
+            + " and not exists (select 1 from payment_claims pc where pc.invoice_id = i.id and pc.status = 'WAITING')";
 
     private final JdbcTemplate jdbc;
     private final ClientSmsService sms;

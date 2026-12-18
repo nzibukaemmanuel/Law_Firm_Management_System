@@ -710,7 +710,7 @@ public class InvoiceService {
                 where p.invoice_id = ? order by p.recorded_at
                 """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getTimestamp(9).toInstant(), rs.getBoolean(10),
-                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), new java.util.ArrayList<>()), id);
+                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), new java.util.ArrayList<>()), id);
         jdbc.query("""
                 select pr.payment_id, pr.id, pr.filename, pr.size_bytes, u.full_name, pr.uploaded_at from payment_proofs pr
                 join payments p on p.id = pr.payment_id join users u on u.id = pr.uploaded_by where p.invoice_id = ? order by pr.uploaded_at
@@ -719,7 +719,6 @@ public class InvoiceService {
             Proof proof = new Proof(rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getTimestamp(6).toInstant());
             payments.stream().filter(p -> p.id().equals(payment)).findFirst().ifPresent(p -> p.proofs().add(proof));
         }, id);
-                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13)), id);
         List<CreditNote> credits = jdbc.query("""
                 select c.id, c.credit_number, c.amount, c.reason, u.full_name, c.created_at from credit_notes c
                 join users u on u.id = c.created_by where c.invoice_id = ? order by c.created_at

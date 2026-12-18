@@ -625,6 +625,9 @@ export class BillingPage {
     this.api.upload<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments/${p.id}/proofs`, form).subscribe({
       next: (r) => { input.value = ''; this.after(r); },
       error: (e) => { input.value = ''; this.fail(e); },
+    });
+  }
+
   protected receipt(d: InvoiceDetail, p: { id: string; receiptNumber?: string }): void {
     this.api.blob(`/billing/invoices/${d.summary.id}/payments/${p.id}/receipt.pdf`).subscribe({
       next: (r) => saveBlob(r.body as Blob, `${p.receiptNumber ?? 'receipt'}.pdf`), error: (e) => this.fail(e),

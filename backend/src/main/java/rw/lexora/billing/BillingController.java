@@ -17,16 +17,12 @@ public class BillingController {
     private final InvoiceService invoices;
     private final TimeExpenseService entries;
     private final PaymentProofService proofs;
+    private final ReceiptService receipts;
 
-    public BillingController(InvoiceService invoices, TimeExpenseService entries, PaymentProofService proofs) {
+    public BillingController(InvoiceService invoices, TimeExpenseService entries, PaymentProofService proofs, ReceiptService receipts) {
         this.invoices = invoices;
         this.entries = entries;
         this.proofs = proofs;
-    private final ReceiptService receipts;
-
-    public BillingController(InvoiceService invoices, TimeExpenseService entries, ReceiptService receipts) {
-        this.invoices = invoices;
-        this.entries = entries;
         this.receipts = receipts;
     }
 
@@ -115,6 +111,8 @@ public class BillingController {
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
                         .filename(c.filename(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
                 .header("X-Content-Type-Options", "nosniff").contentLength(c.size()).body(new org.springframework.core.io.InputStreamResource(c.stream()));
+    }
+
     /** The receipt for one recorded payment. */
     @GetMapping("/invoices/{id}/payments/{paymentId}/receipt.pdf")
     @PreAuthorize("hasAuthority('BILLING_READ')")

@@ -33,5 +33,6 @@ export const CLAIMS_FR: Record<string, string> = {
   'paid so far': 'déjà payé', 'Last payment': 'Dernier paiement', 'Paid': 'Payé', 'Payments received': 'Paiements reçus',
   'waiting for the firm to confirm your payment': 'en attente de la confirmation de votre paiement par le cabinet',
   'Receipt': 'Reçu',
+  'Seen by your law firm': 'Vu par votre cabinet',
   'Next step': 'Prochaine étape', 'Next hearing': 'Prochaine audience', 'Add to calendar': 'Ajouter au calendrier',
 };

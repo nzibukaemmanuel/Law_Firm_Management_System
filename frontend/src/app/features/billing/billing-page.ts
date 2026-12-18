@@ -3,7 +3,8 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { downloadCsv } from '../../core/ui/list-export';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -38,6 +39,7 @@ const VOID_REASONS = [
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Billing</h1>
           <p class="text-navy/70">Invoices, payments, time and expenses. Amounts are in Rwandan francs.</p></div>
         <div class="flex flex-wrap gap-2">
+          <button class="lx-btn-ghost" type="button" (click)="exportInvoices()" [disabled]="exporting()">Download invoices</button>
           @if (canLogTime()) { <button class="lx-btn-ghost" type="button" (click)="openTime()">Log time</button> }
           @if (canExpense()) { <button class="lx-btn-ghost" type="button" (click)="openExpense()">Add expense</button> }
           @if (canInvoice()) { <button class="lx-btn-primary" type="button" (click)="openInvoice()">New invoice</button> }
@@ -370,6 +372,7 @@ export class BillingPage {
   protected readonly mode = signal<'invoice' | 'time' | 'expense' | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly exporting = signal(false);
   protected readonly flash = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -402,6 +405,9 @@ export class BillingPage {
 
   constructor() {
     this.load();
+    // Opened from the global search with ?invoice=<id>.
+    const wanted = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('invoice');
+    if (wanted) this.view(wanted);
     if (this.auth.hasAny(['REPORT_FINANCE', 'BILLING_WRITE'])) {
       this.api.get<BillingSummary>('/billing/summary').subscribe({ next: (s) => this.summary.set(s), error: () => undefined });
     }
@@ -411,6 +417,13 @@ export class BillingPage {
   protected setStatus(s: string): void { this.status.set(s); this.paging.goto(0); this.load(); }
   protected goPage(p: number): void { this.paging.goto(p); this.load(); }
   protected setSize(n: number): void { this.paging.setSize(n); this.load(); }
+
+  /** The invoices the status filter and search box match (up to 5000), as a spreadsheet. */
+  protected exportInvoices(): void {
+    this.exporting.set(true);
+    downloadCsv(this.api, '/exports/invoices.csv', { status: this.status(), q: this.paging.query() }, 'invoices.csv',
+      (e) => { this.exporting.set(false); this.error.set(e); });
+  }
 
   private loadTicket = 0;
 

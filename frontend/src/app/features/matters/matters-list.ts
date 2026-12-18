@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, merge } from 'rxjs';
+import { downloadCsv } from '../../core/ui/list-export';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Category, LawyerOption, MATTER_STATUSES, MatterSummary, pretty, STATUS_BADGE } from '../../core/legal-models';
@@ -26,7 +27,10 @@ export const VIEWS_KEY = 'lexora.matterViews';
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Matters</h1>
           <p class="text-navy/70">{{ canReadAll() ? 'All matters in the firm.' : 'Matters you are assigned to.' }}</p></div>
-        @if (canWrite()) { <a class="lx-btn-primary" routerLink="/matters/new">New matter</a> }
+        <div class="flex gap-2">
+          <button class="lx-btn-ghost" type="button" (click)="exportCsv()" [disabled]="exporting()">Download as spreadsheet</button>
+          @if (canWrite()) { <a class="lx-btn-primary" routerLink="/matters/new">New matter</a> }
+        </div>
       </div>
 
       <div class="mt-6 flex flex-wrap gap-3">
@@ -141,6 +145,7 @@ export class MattersList {
   protected readonly categories = signal<Category[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly exporting = signal(false);
   private page = 0;
   protected readonly canAssign = computed(() => this.auth.hasAny(['MATTER_ASSIGN', 'MATTER_WRITE']));
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
@@ -243,6 +248,11 @@ export class MattersList {
     this.views.set(next);
     writeViews(next);
     this.picked.set('');
+  /** The matters the filters match and this person may open (up to 5000), as a spreadsheet. */
+  protected exportCsv(): void {
+    this.exporting.set(true);
+    downloadCsv(this.api, '/exports/matters.csv', { q: this.q.value, status: this.status.value, category: this.category.value, priority: this.priority.value }, 'matters.csv',
+      (e) => { this.exporting.set(false); this.error.set(e); });
   }
 
   protected badge(s: string): string { return STATUS_BADGE[s] ?? 'lx-badge-neutral'; }

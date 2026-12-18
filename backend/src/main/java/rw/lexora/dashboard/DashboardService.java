@@ -19,7 +19,9 @@ import rw.lexora.identity.security.CurrentUser;
 public class DashboardService {
     public record Count(String key, String label, long value) {}
 
-    public record Workload(UUID userId, String name, long leadMatters, long supportingMatters) {}
+    /** What one lawyer is carrying: open matters, open and overdue tasks, and hearings or deadlines in the next 14 days on their matters. */
+    public record Workload(UUID userId, String name, long leadMatters, long supportingMatters,
+                           long openTasks, long overdueTasks, long upcomingDeadlines) {}
 
     public record Activity(String type, String title, String reference, UUID matterId, Instant at) {}
 
@@ -93,13 +95,20 @@ public class DashboardService {
         return jdbc.query("""
                 select u.id, u.full_name,
                        count(*) filter (where a.role = 'LEAD') as lead,
-                       count(*) filter (where a.role = 'SUPPORTING') as supporting
+                       count(*) filter (where a.role = 'SUPPORTING') as supporting,
+                       (select count(*) from tasks t where t.assignee_id = u.id and t.status in ('OPEN','IN_PROGRESS')) as open_tasks,
+                       (select count(*) from tasks t where t.assignee_id = u.id and t.status in ('OPEN','IN_PROGRESS')
+                          and t.due_date < current_date) as overdue_tasks,
+                       (select count(*) from calendar_events e where e.event_type in ('HEARING','DEADLINE') and e.status = 'SCHEDULED'
+                          and e.starts_at >= now() and e.starts_at < now() + interval '14 days'
+                          and e.matter_id in (select x.matter_id from matter_assignments x where x.user_id = u.id)) as upcoming
                 from matter_assignments a
                 join matters m on m.id = a.matter_id and m.status not in ('CLOSED', 'ARCHIVED')
                 join users u on u.id = a.user_id
-                group by u.id, u.full_name order by lead desc, supporting desc, u.full_name limit 15
+                group by u.id, u.full_name order by overdue_tasks desc, lead desc, supporting desc, u.full_name limit 30
                 """, new MapSqlParameterSource(), (rs, i) -> new Workload(rs.getObject("id", UUID.class),
-                rs.getString("full_name"), rs.getLong("lead"), rs.getLong("supporting")));
+                rs.getString("full_name"), rs.getLong("lead"), rs.getLong("supporting"),
+                rs.getLong("open_tasks"), rs.getLong("overdue_tasks"), rs.getLong("upcoming")));
     }
 
     private Long conflictsAwaitingReview() {

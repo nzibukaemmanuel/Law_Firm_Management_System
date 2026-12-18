@@ -19,14 +19,20 @@ public final class PortalDtos {
     public record Attachment(UUID id, String filename, long sizeBytes) {}
 
     public record Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
-                          Instant createdAt, boolean read, java.util.List<Attachment> attachments) {
+                          Instant createdAt, boolean read, Instant readAt, java.util.List<Attachment> attachments) {
         public Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
                        Instant createdAt, boolean read) {
-            this(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, java.util.List.of());
+            this(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, null, java.util.List.of());
+        }
+
+        /** With the moment the other side read it (null while unread). */
+        public Message(UUID id, UUID matterId, String matterReference, String senderKind, String senderName, String body,
+                       Instant createdAt, Instant readAt) {
+            this(id, matterId, matterReference, senderKind, senderName, body, createdAt, readAt != null, readAt, java.util.List.of());
         }
 
         public Message withAttachments(java.util.List<Attachment> files) {
-            return new Message(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, files);
+            return new Message(id, matterId, matterReference, senderKind, senderName, body, createdAt, read, readAt, files);
         }
     }
 

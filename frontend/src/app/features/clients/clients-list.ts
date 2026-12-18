@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, merge } from 'rxjs';
+import { downloadCsv } from '../../core/ui/list-export';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { PageResponse } from '../../core/models';
@@ -23,6 +24,7 @@ import { ClientDeleteDialog, DeleteOutcome } from './client-delete-dialog';
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Clients</h1>
           <p class="text-navy/70">Individuals and organisations the firm acts for.</p></div>
         <div class="flex gap-2">
+          <button class="lx-btn-ghost" type="button" (click)="exportCsv()" [disabled]="exporting()">Download as spreadsheet</button>
           @if (canImport()) { <a class="lx-btn-ghost" routerLink="/clients/import">Import from Excel</a> }
           @if (canWrite()) { <button class="lx-btn-primary" type="button" (click)="creating.set(true)">New client</button> }
         </div>
@@ -98,6 +100,7 @@ export class ClientsList {
   protected readonly data = signal<PageResponse<ClientSummary> | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly exporting = signal(false);
   protected readonly creating = signal(false);
   private page = 0;
 
@@ -143,6 +146,13 @@ export class ClientsList {
   protected goto(p: number): void { this.page = p; this.load(); }
   protected setSize(n: number): void { this.size.set(n); this.page = 0; this.load(); }
   protected onSaved(id: string): void { this.creating.set(false); this.router.navigate(['/clients', id]); }
+
+  /** The clients the filters match (up to 5000), as a spreadsheet. */
+  protected exportCsv(): void {
+    this.exporting.set(true);
+    downloadCsv(this.api, '/exports/clients.csv', { q: this.q.value, type: this.type.value, status: this.status.value }, 'clients.csv',
+      (e) => { this.exporting.set(false); this.error.set(e); });
+  }
 
   private load(): void {
     this.loading.set(true);

@@ -47,4 +47,14 @@ class PaymentReceiptIntegrationTest extends ApiTestBase {
     private static String text(byte[] pdf) throws Exception {
         return new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1);
     }
+    @Test
+    void everyPaymentGetsASequentialReceiptNumberAndStaffCanDownloadIt() throws Exception {
+        Scene s = scene(name());
+        assertThat(s.receiptNumber()).matches("REC-\\d{4}-\\d{4,}");
+        MvcResult pdf = mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice() + "/payments/" + s.payment() + "/receipt.pdf"), s.acc()))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF)).andReturn();
+        String t = text(pdf.getResponse().getContentAsByteArray());
+        assertThat(t).contains("Payment receipt").contains(s.receiptNumber()).contains("30,000").contains("5,000").contains("RRA-9").contains("65,000");
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'PAYMENT_RECEIPT_DOWNLOADED' and entity_id = ?", Integer.class, s.receiptNumber())).isEqualTo(1);
+    }
 }

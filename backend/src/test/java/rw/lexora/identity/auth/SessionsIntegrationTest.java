@@ -68,4 +68,20 @@ class SessionsIntegrationTest extends ApiTestBase {
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(b))).andExpect(status().isOk());
     }
+
+    @Test
+    void endOthersKeepsOnlyTheSignInThatAsked() throws Exception {
+        User u = user("LAWYER");
+        MvcResult laptop = signIn(u, CHROME);
+        MvcResult phone = signIn(u, PHONE);
+        MvcResult tablet = signIn(u, PHONE);
+        mvc.perform(post("/api/v1/auth/sessions/end-others").header("Authorization", "Bearer " + access(laptop)).cookie(cookie(laptop)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.ended").value(2));
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(phone))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(tablet))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(laptop))).andExpect(status().isOk());
+        // without the cookie the server cannot tell which sign-in is the caller's, so it refuses rather than end everything
+        mvc.perform(post("/api/v1/auth/sessions/end-others").header("Authorization", "Bearer " + access(laptop)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("CURRENT_SESSION_UNKNOWN"));
+    }
 }

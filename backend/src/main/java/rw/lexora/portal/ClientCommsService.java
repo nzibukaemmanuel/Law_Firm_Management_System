@@ -141,11 +141,12 @@ public class ClientCommsService {
     public List<Message> messages(UUID clientId) {
         requireClient(clientId);
         List<Message> visible = jdbc.query("""
-                select m.id, m.matter_id, x.reference, m.sender_kind, u.full_name, m.body, m.created_at, m.read_at is not null
+                select m.id, m.matter_id, x.reference, m.sender_kind, u.full_name, m.body, m.created_at, m.read_at
                 from messages m join users u on u.id = m.sender_user_id left join matters x on x.id = m.matter_id
                 where m.client_id = ? order by m.created_at
                 """, (rs, i) -> new Message(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
-                rs.getString(4), rs.getString(5), rs.getString(6), rs.getTimestamp(7).toInstant(), rs.getBoolean(8)), clientId)
+                rs.getString(4), rs.getString(5), rs.getString(6), rs.getTimestamp(7).toInstant(),
+                rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant()), clientId)
                 .stream().filter(m -> m.matterId() == null || matters.canRead(m.matterId())).toList();
         return attachments.enrich(visible);
     }

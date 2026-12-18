@@ -112,6 +112,9 @@ export interface InvoiceDetail {
 export interface WaitingClaim { id: string; amount: number; method: string; reference?: string | null; paidOn: string; reportedAt: string; }
 export interface TimeEntryItem { id: string; matterId: string; matterReference: string; userName: string; workDate: string; hours: number; hourlyRate: number; amount: number; billable: boolean; description: string; invoiceId?: string; }
 export interface ExpenseItem { id: string; matterId?: string; matterReference?: string; incurredOn: string; amount: number; description: string; billable: boolean; invoiceId?: string; }
+/** One possible match from the quick conflict look-up. */
+export interface QuickConflictMatch { entityType: string; matchedName: string; clientReference?: string; matterReference?: string; score: number; }
+
 export interface BillingSummary { outstanding: number; overdue: number; collectedThisMonth: number; draftCount: number; issuedCount: number; withheldThisMonth: number; creditedThisMonth: number; }
 
 /** Whole Rwandan francs, e.g. "RWF 118,000". */
@@ -124,7 +127,7 @@ export interface MessageAttachment { id: string; filename: string; sizeBytes: nu
 export interface MessageItem { attachments?: MessageAttachment[]; id: string; matterId?: string; matterReference?: string; senderKind: 'STAFF' | 'CLIENT'; senderName: string; body: string; createdAt: string; read: boolean; }
 export interface CommunicationItem { id: string; matterReference?: string; channel: string; direction: string; summary: string; occurredAt: string; loggedBy: string; }
 export interface PortalMe { clientName: string; clientReference: string; fullName: string; }
-export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; }
+export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; nextStep?: string | null; nextStepOn?: string | null; nextHearing?: { id: string; startsAt: string; court: string | null } | null; }
 export interface PortalDocument { id: string; title: string; category?: string; matterReference?: string; versionNo: number; updatedAt: string; }
 export interface PortalInvoice { id: string; invoiceNumber: string; matterReference: string; status: string; total: number; paidAmount: number; balance: number; issuedOn: string; dueDate?: string; lines: { description: string; amount: number }[]; taxAmount?: number; creditedAmount?: number; withheldAmount?: number; refundedAmount?: number; payments?: { id?: string; paidOn: string; amount: number; method: string; receiptNumber?: string }[]; }
 export interface UploadItem { id: string; clientId: string; clientName: string; matterId?: string; matterReference?: string; filename: string; sizeBytes: number; note?: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; reviewNote?: string; documentId?: string; createdAt: string; }

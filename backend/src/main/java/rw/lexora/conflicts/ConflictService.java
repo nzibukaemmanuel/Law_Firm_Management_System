@@ -24,11 +24,14 @@ public class ConflictService {
     private final JdbcTemplate jdbc;
     private final ReferenceGenerator references;
     private final AuditService audit;
+    private final rw.lexora.notification.NotificationService notifications;
 
-    public ConflictService(JdbcTemplate jdbc, ReferenceGenerator references, AuditService audit) {
+    public ConflictService(JdbcTemplate jdbc, ReferenceGenerator references, AuditService audit,
+                           rw.lexora.notification.NotificationService notifications) {
         this.jdbc = jdbc;
         this.references = references;
         this.audit = audit;
+        this.notifications = notifications;
     }
 
     public CheckDetail run(CheckRequest req) {
@@ -94,6 +97,58 @@ public class ConflictService {
                   and (status = 'NO_MATCHES' or (status = 'REVIEWED' and decision = 'NO_CONFLICT')))
                 """, Boolean.class, checkId);
         return Boolean.TRUE.equals(ok);
+    }
+
+    /**
+     * A look-up for a single name that records nothing: used while a client or party is being typed in, so a possible
+     * conflict is seen before the full check. It never decides anything; the full check and its reviewer still do.
+     */
+    @Transactional(readOnly = true)
+    public List<QuickMatch> quick(String name) {
+        String n = name == null ? "" : name.trim();
+        if (n.length() < 3) return List.of();
+        return jdbc.query("""
+                select entity_type, matched_name, client_reference, matter_reference, score from (
+                    select 'CLIENT' as entity_type, c.display_name as matched_name, c.reference as client_reference, null::text as matter_reference,
+                           similarity(lower(c.display_name), lower(?)) as score from clients c
+                    union all
+                    select 'CLIENT_CONTACT', k.full_name, c.reference, null, similarity(lower(k.full_name), lower(?))
+                    from client_contacts k join clients c on c.id = k.client_id
+                    union all
+                    select 'MATTER_PARTY', p.name, c.reference, m.reference, similarity(lower(p.name), lower(?))
+                    from matter_parties p join matters m on m.id = p.matter_id join clients c on c.id = m.client_id) x
+                where score >= ? order by score desc, matched_name limit 5
+                """, (rs, i) -> new QuickMatch(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getDouble(5)),
+                n, n, n, NAME_THRESHOLD);
+    }
+
+    /**
+     * A party added to a matter after it was opened was not part of its conflict check. If the name resembles one of the
+     * firm's other clients (or their contacts), everyone who can review conflicts and the matter's lead lawyer are told.
+     * The notification carries no names; the link leads to a new check. Returns true when someone was told.
+     */
+    public boolean watchParty(UUID matterId, String name) {
+        String n = name == null ? "" : name.trim();
+        if (n.length() < 3) return false;
+        Boolean similar = jdbc.queryForObject("""
+                select exists (select 1 from clients c where c.id <> (select client_id from matters where id = ?)
+                                 and similarity(lower(c.display_name), lower(?)) >= ?)
+                    or exists (select 1 from client_contacts k where k.client_id <> (select client_id from matters where id = ?)
+                                 and similarity(lower(k.full_name), lower(?)) >= ?)
+                """, Boolean.class, matterId, n, NAME_THRESHOLD, matterId, n, NAME_THRESHOLD);
+        if (!Boolean.TRUE.equals(similar)) return false;
+        String ref = jdbc.queryForObject("select reference from matters where id = ?", String.class, matterId);
+        Set<UUID> who = new LinkedHashSet<>(jdbc.query("""
+                select distinct u.id from users u join user_roles ur on ur.user_id = u.id
+                join role_permissions rp on rp.role_id = ur.role_id join permissions p on p.id = rp.permission_id
+                where p.code = 'CONFLICT_REVIEW' and u.status = 'ACTIVE'
+                union select a.user_id from matter_assignments a where a.matter_id = ? and a.role = 'LEAD'
+                """, (rs, i) -> rs.getObject(1, UUID.class), matterId));
+        for (UUID u : who) {
+            notifications.notifyUser(u, "CONFLICT_WATCH", "A party added to matter " + ref + " resembles another client. Run a new conflict check.", "/conflicts");
+        }
+        audit.record("CONFLICT_PARTY_FLAGGED", "MATTER", matterId.toString(), Map.of("told", who.size()));
+        return true;
     }
 
     // ---- internals -----------------------------------------------------------------------------------------

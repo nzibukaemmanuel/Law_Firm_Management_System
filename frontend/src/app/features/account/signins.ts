@@ -15,7 +15,7 @@ interface SignIn { id: string; device: string; ip: string | null; signedInAt: st
         @for (s of items(); track s.id) {
           <li class="flex flex-wrap items-center justify-between gap-2 py-2">
             <div>
-              <p class="font-medium">{{ s.device }} @if (s.current) { <span class="lx-badge-success ml-1">This device</span> }</p>
+              <p class="font-medium">{{ s.device }} @if (s.current) { <span class="lx-badge-ok ml-1">This device</span> }</p>
               <p class="text-xs text-navy/60">Signed in {{ s.signedInAt | date: 'd MMM y, HH:mm' }} · last active {{ s.lastUsedAt | date: 'd MMM y, HH:mm' }}@if (s.ip) { · {{ s.ip }} }</p>
             </div>
             @if (!s.current) { <button class="lx-btn-ghost" type="button" (click)="end(s)">Sign out</button> }

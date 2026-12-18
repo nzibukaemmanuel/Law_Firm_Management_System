@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LawyerOption, MatterDetail, Party, pretty, STATUS_BADGE, TimelineEntry } from '../../core/legal-models';
+import { MatterBudget } from './matter-budget';
 import { Modal } from '../../core/ui/modal';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { DocumentsPanel } from '../documents/documents-panel';
@@ -19,7 +20,7 @@ const NEXT: Record<string, string[]> = {
 
 @Component({
   selector: 'lx-matter-detail',
-  imports: [LxSelect, RowMenu, RouterLink, DatePipe, DecimalPipe, ReactiveFormsModule, Modal, DocumentsPanel, ClientUpdatesPanel],
+  imports: [LxSelect, RowMenu, RouterLink, DatePipe, DecimalPipe, ReactiveFormsModule, Modal, DocumentsPanel, ClientUpdatesPanel, MatterBudget],
   template: `
     <section class="mx-auto max-w-5xl">
       <a routerLink="/matters" class="text-sm text-navy/70 hover:text-navy">&larr; All matters</a>
@@ -60,6 +61,7 @@ const NEXT: Record<string, string[]> = {
                 <dt class="text-navy/70">Conflict check</dt><dd>{{ d.conflictCheck ? d.conflictCheck.reference + ' (' + pretty(d.conflictCheck.decision || 'no matches') + ')' : 'Not linked' }}</dd>
               </dl>
               @if (d.description) { <p class="mt-4 whitespace-pre-line border-t border-navy/10 pt-3 text-sm">{{ d.description }}</p> }</div>
+              @if (canSeeBudget()) { <lx-matter-budget [matterId]="d.id" [canEdit]="d.access.canWrite" /> }
             }
             @case ('parties') {
               <div class="lx-card">
@@ -207,6 +209,7 @@ export class MatterDetailPage {
   protected readonly acknowledged = signal(false);
   protected readonly lawyersOpen = signal(false);
   protected readonly moveTasks = signal(true);
+  protected readonly canSeeBudget = computed(() => this.auth.hasAny(['MATTER_WRITE', 'BILLING_READ']));
   protected readonly canNotes = computed(() => this.auth.hasAny(['LEGAL_NOTES_WRITE']));
 
   protected readonly partyForm = this.fb.group({ name: ['', Validators.required], type: ['OPPOSING_PARTY'] });

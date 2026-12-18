@@ -40,6 +40,24 @@ class BulkReassignApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void supportingLawyersStayAndTheHandOverIsAudited() throws Exception {
+        User owner = user("LAWYER");
+        User helper = user("LAWYER");
+        User next = user("LAWYER");
+        String ot = token(owner);
+        String m = createMatter(ot, createClient(ot, name(), "Keep"), "Keeps helper");
+        mvc.perform(as(put("/api/v1/matters/" + m + "/lawyers"), ot).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'leadUserId':'%s','supportingUserIds':['%s']}".formatted(owner.getId(), helper.getId())))).andExpect(status().isOk());
+        bulk(ot, "{'matterIds':['%s'],'newLeadUserId':'%s'}".formatted(m, next.getId())).andExpect(jsonPath("$.data.done").value(1));
+        Integer kept = jdbc.queryForObject("select count(*) from matter_assignments where matter_id = ?::uuid and user_id = ? and role = 'SUPPORTING'", Integer.class, m, helper.getId());
+        Integer oldLeadLeft = jdbc.queryForObject("select count(*) from matter_assignments where matter_id = ?::uuid and user_id = ?", Integer.class, m, owner.getId());
+        Assertions.assertEquals(1, kept);
+        Assertions.assertEquals(0, oldLeadLeft);
+        Integer audited = jdbc.queryForObject("select count(*) from audit_log where action = 'MATTERS_BULK_REASSIGNED' and details->>'newLead' = ?", Integer.class, next.getId().toString());
+        Assertions.assertEquals(1, audited);
+    }
+
+    @Test
     void oneMatterThatCannotMoveDoesNotStopTheOthers() throws Exception {
         User owner = user("LAWYER");
         User other = user("LAWYER");

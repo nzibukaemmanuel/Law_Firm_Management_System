@@ -84,4 +84,20 @@ class PaymentReversalIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/portal/home"), s.portal())).andExpect(jsonPath("$.data.balanceDue").value(100000)).andExpect(jsonPath("$.data.paidTotal").value(0));
         mvc.perform(as(get("/api/v1/notifications"), s.portal())).andExpect(jsonPath("$.data.items[0].kind").value("PAYMENT_REVERSED"));
     }
+    @Test
+    void aPaymentCannotBeReversedTwiceOrByAnyone() throws Exception {
+        Scene s = scene();
+        String p = pay(s, 10000);
+        Assertions.assertEquals(403, reverse(s.lawyer(), s, p, "Not allowed").getResponse().getStatus());
+        Assertions.assertEquals(400, reverse(s.acc(), s, p, "").getResponse().getStatus()); // a reason is required
+        approve(reverse(s.acc(), s, p, "Wrong invoice"));
+        MvcResult again = reverse(s.acc(), s, p, "Again");
+        // a second request is either refused now or fails on approval; either way nothing more is reversed
+        if (again.getResponse().getStatus() == 202) {
+            MvcResult a = post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + read(again, "$.data.approval.id") + "/approve", "{}");
+            Assertions.assertNotEquals(200, a.getResponse().getStatus());
+        }
+        Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from payment_reversals where payment_id = ?::uuid", Integer.class, p));
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(jsonPath("$.data.summary.paidAmount").value(0));
+    }
 }

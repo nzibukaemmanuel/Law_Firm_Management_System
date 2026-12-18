@@ -112,6 +112,9 @@ export interface InvoiceDetail {
 export interface WaitingClaim { id: string; amount: number; method: string; reference?: string | null; paidOn: string; reportedAt: string; }
 export interface TimeEntryItem { id: string; matterId: string; matterReference: string; userName: string; workDate: string; hours: number; hourlyRate: number; amount: number; billable: boolean; description: string; invoiceId?: string; }
 export interface ExpenseItem { id: string; matterId?: string; matterReference?: string; incurredOn: string; amount: number; description: string; billable: boolean; invoiceId?: string; }
+/** One possible match from the quick conflict look-up. */
+export interface QuickConflictMatch { entityType: string; matchedName: string; clientReference?: string; matterReference?: string; score: number; }
+
 export interface BillingSummary { outstanding: number; overdue: number; collectedThisMonth: number; draftCount: number; issuedCount: number; withheldThisMonth: number; creditedThisMonth: number; }
 
 /** Whole Rwandan francs, e.g. "RWF 118,000". */

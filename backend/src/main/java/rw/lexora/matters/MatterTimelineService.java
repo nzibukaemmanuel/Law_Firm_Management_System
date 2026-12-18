@@ -51,8 +51,58 @@ public class MatterTimelineService {
             if (e.isPrivileged() && !privilegedOk) continue;
             out.add(eventEntry(e, names));
         }
+        out.addAll(assignments(id, names));
+        if (CurrentUser.has("CALENDAR_READ")) out.addAll(calendar(id));
+        if (CurrentUser.has("TASK_READ")) out.addAll(tasks(id));
+        if (CurrentUser.has("DOCUMENT_READ")) out.addAll(documents(id));
         out.sort(Comparator.comparing(TimelineEntry::at).reversed());
         return out;
+    }
+
+    /** Who was put on the matter, and when. */
+    private List<TimelineEntry> assignments(UUID id, Map<UUID, String> names) {
+        return jdbc.query("""
+                select a.id, a.assigned_at, a.role, u.full_name, a.assigned_by from matter_assignments a join users u on u.id = a.user_id
+                where a.matter_id = ?
+                """, (rs, i) -> new TimelineEntry("ASSIGNMENT", rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), null, "ASSIGNMENT",
+                rs.getString(4) + " assigned as " + rs.getString(3).toLowerCase() + " lawyer", null, false, names.get(rs.getObject(5, UUID.class))), id);
+    }
+
+    /** A task appears when it was set and again when it was finished. */
+    private List<TimelineEntry> tasks(UUID id) {
+        List<TimelineEntry> out = new ArrayList<>(jdbc.query("""
+                select t.id, t.created_at, t.title, t.due_date, t.priority, u.full_name, c.full_name
+                from tasks t join users u on u.id = t.assignee_id join users c on c.id = t.created_by where t.matter_id = ? and t.status <> 'CANCELLED'
+                """, (rs, i) -> new TimelineEntry("TASK", rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), null, "TASK_SET",
+                "Task set: " + rs.getString(3), "For " + rs.getString(6) + (rs.getDate(4) == null ? "" : ", due " + rs.getDate(4).toLocalDate()),
+                false, rs.getString(7)), id));
+        out.addAll(jdbc.query("""
+                select t.id, t.completed_at, t.title, u.full_name from tasks t join users u on u.id = t.assignee_id
+                where t.matter_id = ? and t.status = 'DONE' and t.completed_at is not null
+                """, (rs, i) -> new TimelineEntry("TASK", rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), null, "TASK_DONE",
+                "Task completed: " + rs.getString(3), null, false, rs.getString(4)), id));
+        return out;
+    }
+
+    /** Documents added to the matter; confidential ones are left out so the timeline never shows more than the document list would. */
+    private List<TimelineEntry> documents(UUID id) {
+        return jdbc.query("""
+                select d.id, d.created_at, d.title, u.full_name from documents d join users u on u.id = d.created_by
+                where d.matter_id = ? and d.status = 'ACTIVE' and d.confidentiality in ('GENERAL','INTERNAL')
+                """, (rs, i) -> new TimelineEntry("DOCUMENT", rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), null, "DOCUMENT_ADDED",
+                "Document added: " + rs.getString(3), null, false, rs.getString(4)), id);
+    }
+
+    /** Hearings, deadlines, meetings and appointments of the matter, past and coming. */
+    private List<TimelineEntry> calendar(UUID id) {
+        return jdbc.query("""
+                select e.id, e.starts_at, e.event_type, e.title, e.status, e.court, e.location, u.full_name
+                from calendar_events e join users u on u.id = e.created_by where e.matter_id = ? and e.status <> 'CANCELLED'
+                """, (rs, i) -> new TimelineEntry("CALENDAR", rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(),
+                rs.getTimestamp(2).toInstant().atZone(MatterService.FIRM_ZONE).toLocalDate(), rs.getString(3), rs.getString(4),
+                ("COMPLETED".equals(rs.getString(5)) ? "Completed" : "Scheduled")
+                        + (rs.getString(6) == null ? "" : " - " + rs.getString(6)) + (rs.getString(7) == null ? "" : " - " + rs.getString(7)),
+                false, rs.getString(8)), id);
     }
 
     @Transactional(readOnly = true)

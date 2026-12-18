@@ -314,7 +314,8 @@ interface PortalHome {
                     <p class="mt-1 whitespace-pre-line">{{ m.body }}</p>
                     @for (f of m.attachments ?? []; track f.id) {
                       <button type="button" class="mt-1 block text-left text-xs text-slate underline" (click)="downloadAttachment(f)">{{ f.filename }} ({{ (f.sizeBytes / 1024).toFixed(0) }} KB)</button>
-                    }</li>
+                    }
+                    @if (m.senderKind === 'CLIENT' && m.readAt) { <p class="mt-1 text-xs text-navy/70" data-testid="seen">{{ 'Seen by your law firm' | t }} - {{ m.readAt | date: 'medium' }}</p> }</li>
                 } @empty { <li class="text-navy/70">{{ 'No messages yet.' | t }}</li> }
               </ul>
               <form [formGroup]="msgForm" (ngSubmit)="send()" class="mt-3 flex gap-2" novalidate>

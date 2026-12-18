@@ -4,7 +4,7 @@ export interface Dashboard {
   firmWide: boolean;
   matters?: { total: number; open: number; openedLast30Days: number; byStatus: Count[]; byCategory: Count[] };
   clients?: { total: number; active: number; newThisMonth: number; byStatus: Count[] };
-  workload?: { userId: string; name: string; leadMatters: number; supportingMatters: number }[];
+  workload?: { userId: string; name: string; leadMatters: number; supportingMatters: number; openTasks?: number; overdueTasks?: number; upcomingDeadlines?: number }[];
   conflictsAwaitingReview?: number;
   recentActivity: { type: string; title: string; reference: string; matterId: string; at: string }[];
   myTasks?: { open: number; overdue: number; dueThisWeek: number };
@@ -124,7 +124,7 @@ export function rwf(n: number | null | undefined): string {
 
 export interface PortalUserItem { userId: string; email: string; fullName: string; status: string; }
 export interface MessageAttachment { id: string; filename: string; sizeBytes: number; }
-export interface MessageItem { attachments?: MessageAttachment[]; id: string; matterId?: string; matterReference?: string; senderKind: 'STAFF' | 'CLIENT'; senderName: string; body: string; createdAt: string; read: boolean; }
+export interface MessageItem { attachments?: MessageAttachment[]; id: string; matterId?: string; matterReference?: string; senderKind: 'STAFF' | 'CLIENT'; senderName: string; body: string; createdAt: string; read: boolean; readAt?: string | null; }
 export interface CommunicationItem { id: string; matterReference?: string; channel: string; direction: string; summary: string; occurredAt: string; loggedBy: string; }
 export interface PortalMe { clientName: string; clientReference: string; fullName: string; }
 export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; nextStep?: string | null; nextStepOn?: string | null; nextHearing?: { id: string; startsAt: string; court: string | null } | null; }

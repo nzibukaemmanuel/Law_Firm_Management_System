@@ -1,0 +1,39 @@
+package rw.lexora.calendar;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import rw.lexora.identity.domain.User;
+import rw.lexora.notification.ReminderService;
+import rw.lexora.support.ApiTestBase;
+
+/** Hearings and deadlines are reminded in steps and escalated when missed; tasks left overdue are escalated. */
+class DeadlineRemindersIntegrationTest extends ApiTestBase {
+    @Autowired ReminderService reminders;
+
+    private String matter(String token) throws Exception {
+        return createMatter(token, createClient(token, "Dl" + UUID.randomUUID().toString().replace("-", "").substring(0, 8), "Case"), "Deadline matter");
+    }
+
+    private String event(String token, String type, String matter, Instant at) throws Exception {
+        String m = matter == null ? "" : ",'matterId':'%s'".formatted(matter);
+        return read(mvc.perform(as(post("/api/v1/calendar/events"), token).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'eventType':'%s','title':'Filing for %s'%s,'startsAt':'%s'}".formatted(type, UUID.randomUUID(), m, at))))
+                .andExpect(status().isCreated()).andReturn(), "$.data.id");
+    }
+
+    private long told(User u, String kind) {
+        return jdbc.queryForObject("select count(*) from notifications where user_id = ? and kind = ?", Long.class, u.getId(), kind);
+    }
+
+    private void startsIn(String event, String interval) {
+        jdbc.update("update calendar_events set starts_at = now() + ?::interval where id = ?::uuid", interval, event);
+    }
+}

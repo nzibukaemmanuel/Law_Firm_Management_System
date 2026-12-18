@@ -36,7 +36,7 @@ describe('SignIns', () => {
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
     f.detectChanges();
-    expect(el.textContent).not.toContain('Chrome on Android');
+    expect(el.querySelector('ul')!.textContent).not.toContain('Chrome on Android');
     expect(el.textContent).toContain('Signed out Chrome on Android.');
     expect(el.textContent).toContain('Firefox on Linux');
     ctl.verify();

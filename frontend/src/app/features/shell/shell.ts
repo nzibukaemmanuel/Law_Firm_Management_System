@@ -128,7 +128,7 @@ const DESKTOP = '(min-width: 1024px)';
                   [attr.aria-expanded]="menuOpen()" [attr.aria-label]="'Open menu' | t">
             <lx-icon name="menu" />
           </button>
-          <div class="hidden min-w-0 flex-1 lg:block"><lx-global-search /></div>
+          <div class="min-w-0 flex-1"><lx-global-search /></div>
           <div class="flex min-w-0 items-center gap-2 sm:gap-3">
             <lx-notification-bell />
             <div class="hidden min-w-0 text-right leading-tight sm:block">

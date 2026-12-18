@@ -93,7 +93,7 @@ export interface InvoiceSummary {
   issuedOn?: string; dueDate?: string; overdue: boolean; clientId?: string;
 }
 export interface InvoiceItem { lineNo: number; description: string; quantity: number; unitAmount: number; amount: number; }
-export interface PaymentItem { id: string; amount: number; withheldAmount?: number; whtCertificate?: string; method: string; reference?: string; paidOn: string; recordedBy: string; }
+export interface PaymentItem { id: string; amount: number; withheldAmount?: number; whtCertificate?: string; method: string; reference?: string; paidOn: string; recordedBy: string; reversed?: boolean; reversalReason?: string | null; reversedAt?: string | null; }
 export interface CreditNoteItem { id: string; creditNumber: string; amount: number; reason: string; createdBy: string; createdAt: string; }
 export interface RefundItem { id: string; amount: number; method: string; reference?: string; refundedOn: string; reason: string; recordedBy: string; }
 /** A sensitive billing action either ran (invoice) or now waits for a second person (approval). */

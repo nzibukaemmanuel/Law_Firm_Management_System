@@ -403,7 +403,7 @@ export class BillingPage {
   constructor() {
     this.load();
     // Opened from the global search with ?invoice=<id>.
-    const wanted = inject(ActivatedRoute).snapshot.queryParamMap.get('invoice');
+    const wanted = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('invoice');
     if (wanted) this.view(wanted);
     if (this.auth.hasAny(['REPORT_FINANCE', 'BILLING_WRITE'])) {
       this.api.get<BillingSummary>('/billing/summary').subscribe({ next: (s) => this.summary.set(s), error: () => undefined });

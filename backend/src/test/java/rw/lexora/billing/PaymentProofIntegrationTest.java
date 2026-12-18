@@ -74,4 +74,16 @@ class PaymentProofIntegrationTest extends ApiTestBase {
         assertThat(bad).isBetween(400, 499);
         assertThat(jdbc.queryForObject("select count(*) from payment_proofs where payment_id = ?::uuid", Integer.class, s.payment())).isZero();
     }
+    @Test
+    void aPaymentKeepsAtMostThreeProofsAndOnlyItsOwnInvoiceCanUseThem() throws Exception {
+        Scene s = scene();
+        for (int i = 0; i < 3; i++) assertThat(attach(s.acc(), s, "p" + i + ".pdf", "application/pdf", PDF).getResponse().getStatus()).isEqualTo(201);
+        MvcResult fourth = attach(s.acc(), s, "p3.pdf", "application/pdf", PDF);
+        assertThat(fourth.getResponse().getStatus()).isEqualTo(400);
+        assertThat((String) read(fourth, "$.error.code")).isEqualTo("TOO_MANY_PROOFS");
+        // the same payment id through another invoice does not work
+        String otherInvoice = invoice(s.acc(), s.matter(), 5000);
+        mvc.perform(as(multipart("/api/v1/billing/invoices/" + otherInvoice + "/payments/" + s.payment() + "/proofs")
+                .file(new MockMultipartFile("file", "x.pdf", "application/pdf", PDF)), s.acc())).andExpect(status().isNotFound());
+    }
 }

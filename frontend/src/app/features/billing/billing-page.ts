@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -226,8 +227,32 @@ const VOID_REASONS = [
             <div><label class="lx-label" for="iv-u">Unit amount (RWF)</label><input id="iv-u" type="number" min="0" class="lx-input" formControlName="itemUnit" /></div>
             <div><label class="lx-label" for="iv-t">Tax rate %</label><input id="iv-t" type="number" min="0" max="100" class="lx-input" formControlName="taxRate" /></div>
           </div>
+          @let t = totals();
+          <div class="rounded-lg border border-navy/10 bg-soft p-3 text-sm" aria-live="polite">
+            <p class="lx-label">What the client will pay</p>
+            <dl class="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 tabular-nums">
+              <dt>Amount before tax</dt><dd class="text-right">{{ rwf(t.subtotal) }}</dd>
+              <dt>Tax ({{ t.rate }}%)</dt><dd class="text-right">{{ rwf(t.tax) }}</dd>
+              <dt class="font-semibold">Total to pay</dt><dd class="text-right font-semibold">{{ rwf(t.total) }}</dd>
+              @if (canPay()) {
+                <dt>Already paid</dt><dd class="text-right">{{ rwf(t.paid) }}</dd>
+                <dt class="font-semibold">Still to pay</dt><dd class="text-right font-semibold" [class.text-danger]="t.over">{{ rwf(t.left) }}</dd>
+              }
+            </dl>
+            <p class="mt-1 text-xs text-navy/70">Calculated from the rate you enter. The client can pay the rest in instalments: record each payment on the invoice as it arrives.</p>
+          </div>
+          @if (canPay()) {
+            <fieldset class="rounded-lg border border-navy/10 p-3"><legend class="lx-label px-1">Money already received (optional)</legend>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <div><label class="lx-label" for="iv-paid">Amount already paid (RWF)</label><input id="iv-paid" type="number" min="0" class="lx-input" formControlName="paidNow" /></div>
+                <div><label class="lx-label" for="iv-pm">How was it paid?</label><select id="iv-pm" class="lx-input" formControlName="paidMethod">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
+                <div><label class="lx-label" for="iv-pd">Date paid</label><input id="iv-pd" type="date" class="lx-input" formControlName="paidOn" /></div>
+                <div><label class="lx-label" for="iv-pr">Reference</label><input id="iv-pr" class="lx-input" formControlName="paidReference" placeholder="Transaction or receipt number" /></div>
+              </div>
+              <p class="mt-2 text-xs text-navy/70">If you enter an amount, the invoice is issued now and the payment is recorded, so it shows as partly paid with the balance left.</p>
+            </fieldset>
+          }
           <div><label class="lx-label" for="iv-due">Due date</label><input id="iv-due" type="date" class="lx-input" formControlName="dueDate" /></div>
-          <p class="text-xs text-navy/70">Tax is entered per invoice; confirm the applicable rate with the firm's accountant.</p>
           @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
           <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="mode.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Create draft</button></div>
         </form>
@@ -310,7 +335,9 @@ export class BillingPage {
   protected readonly adjust = signal<'credit' | 'refund' | null>(null);
   protected readonly creditForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], reason: ['', Validators.required] });
   protected readonly refundForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['BANK_TRANSFER'], reference: [''], refundedOn: [this.today()], reason: ['', Validators.required] });
-  protected readonly invForm = this.fb.group({ clientId: ['', Validators.required], matterId: [''], itemDescription: [''], itemQuantity: [1], itemUnit: [0], taxRate: [0], dueDate: [''] });
+  protected readonly invForm = this.fb.group({ clientId: ['', Validators.required], matterId: [''], itemDescription: [''], itemQuantity: [1], itemUnit: [0], taxRate: [0], dueDate: [''],
+    paidNow: [0], paidMethod: ['MOBILE_MONEY'], paidOn: [this.today()], paidReference: [''] });
+  protected readonly canPay = computed(() => this.auth.hasAny(['PAYMENT_RECORD']));
   protected readonly timeForm = this.fb.group({ matterId: ['', Validators.required], workDate: [this.today()], hours: [1, [Validators.required, Validators.min(0.01)]], hourlyRate: [0, Validators.required], description: ['', Validators.required], billable: [true] });
   protected readonly expForm = this.fb.group({ matterId: [''], incurredOn: [this.today()], amount: [0, [Validators.required, Validators.min(1)]], description: ['', Validators.required], billable: [true] });
 
@@ -514,7 +541,7 @@ export class BillingPage {
   }
 
   protected openInvoice(): void {
-    this.pickedClientLabel.set(''); this.clientMatters.set([]); this.clientQuery.set(''); this.invForm.reset({ clientId: '', matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '' });
+    this.pickedClientLabel.set(''); this.clientMatters.set([]); this.clientQuery.set(''); this.invForm.reset({ clientId: '', matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '', paidNow: 0, paidMethod: 'MOBILE_MONEY', paidOn: this.today(), paidReference: '' });
     this.unbilledTime.set([]); this.unbilledExp.set([]); this.pickedTime.set(new Set()); this.pickedExp.set(new Set());
     this.formError.set(null); this.loadClients(''); this.mode.set('invoice');
   }
@@ -528,15 +555,62 @@ export class BillingPage {
     this.api.get<TimeEntryItem[]>(`/billing/time-entries?matterId=${m}&unbilled=true`).subscribe({ next: (t) => this.unbilledTime.set(t), error: () => this.unbilledTime.set([]) });
     this.api.get<ExpenseItem[]>(`/billing/expenses?matterId=${m}&unbilled=true`).subscribe({ next: (e) => this.unbilledExp.set(e), error: () => this.unbilledExp.set([]) });
   }
+  /** The manual line: a unit amount with no description is still a line (it is called "Professional fees"). */
+  private manualLine(): { description: string; quantity: number; unitAmount: number } | null {
+    const v = this.invForm.getRawValue();
+    const unit = Math.round(Number(v.itemUnit) || 0);
+    const description = v.itemDescription.trim() || (unit > 0 ? 'Professional fees' : '');
+    return description ? { description, quantity: Number(v.itemQuantity) || 1, unitAmount: unit } : null;
+  }
+
+  /** What the form shows while the rate is typed: the same rounding the server applies when it saves. */
+  private readonly invValue = toSignal(this.invForm.valueChanges, { initialValue: this.invForm.getRawValue() });
+  protected readonly totals = computed(() => this.invTotals());
+
+  protected invTotals(): { subtotal: number; rate: number; tax: number; total: number; paid: number; left: number; over: boolean } {
+    this.invValue(); // re-run whenever any field of the form changes
+    const v = this.invForm.getRawValue();
+    const m = this.manualLine();
+    const manual = m ? Math.round(m.quantity * m.unitAmount) : 0;
+    const work = this.unbilledTime().filter((t) => this.pickedTime().has(t.id)).reduce((s, t) => s + t.amount, 0)
+      + this.unbilledExp().filter((e) => this.pickedExp().has(e.id)).reduce((s, e) => s + e.amount, 0);
+    const subtotal = manual + work;
+    const rate = Math.min(100, Math.max(0, Number(v.taxRate) || 0));
+    const tax = Math.round((subtotal * rate) / 100);
+    const total = subtotal + tax;
+    const paid = this.canPay() ? Math.max(0, Math.round(Number(v.paidNow) || 0)) : 0;
+    return { subtotal, rate, tax, total, paid, left: total - paid, over: paid > total };
+  }
+
+  private invoiceDone(d: InvoiceDetail, problem?: string): void {
+    this.busy.set(false); this.mode.set(null); this.load(); this.refreshSummary(); this.detail.set(d);
+    if (problem) this.error.set(problem);
+  }
+
   protected createInvoice(): void {
     const v = this.invForm.getRawValue();
     if (!v.clientId) { this.formError.set('Choose the client this invoice is for.'); return; }
-    const items = v.itemDescription.trim() ? [{ description: v.itemDescription.trim(), quantity: v.itemQuantity, unitAmount: Math.round(v.itemUnit) }] : [];
+    const t = this.invTotals();
+    if (t.over) { this.formError.set('The amount already paid is more than the invoice total.'); return; }
+    const line = this.manualLine();
     this.busy.set(true);
     this.api.post<InvoiceDetail>('/billing/invoices', {
-      clientId: v.clientId, matterId: v.matterId || null, taxRate: v.taxRate, dueDate: v.dueDate || null, timeEntryIds: [...this.pickedTime()], expenseIds: [...this.pickedExp()], items,
+      clientId: v.clientId, matterId: v.matterId || null, taxRate: t.rate, dueDate: v.dueDate || null, timeEntryIds: [...this.pickedTime()], expenseIds: [...this.pickedExp()], items: line ? [line] : [],
     }).subscribe({
-      next: (d) => { this.busy.set(false); this.mode.set(null); this.load(); this.refreshSummary(); this.detail.set(d); },
+      next: (d) => {
+        if (t.paid < 1) { this.invoiceDone(d); return; }
+        // Money already received: a draft cannot take a payment, so issue the invoice, then record what was paid.
+        this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/issue`).subscribe({
+          next: (issued) => this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {
+            amount: t.paid, withheldAmount: 0, whtCertificate: null, method: v.paidMethod, reference: v.paidReference.trim() || null,
+            paidOn: v.paidOn, idempotencyKey: crypto.randomUUID(),
+          }).subscribe({
+            next: (paid) => this.invoiceDone(paid),
+            error: (e) => this.invoiceDone(issued, 'The invoice was issued, but the payment was not recorded: ' + errorMessage(e) + ' Record it from the invoice.'),
+          }),
+          error: (e) => this.invoiceDone(d, 'The invoice was saved as a draft, but could not be issued, so the payment was not recorded: ' + errorMessage(e)),
+        });
+      },
       error: (e) => this.fail(e),
     });
   }

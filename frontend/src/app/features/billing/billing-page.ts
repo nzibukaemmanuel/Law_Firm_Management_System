@@ -107,6 +107,10 @@ const VOID_REASONS = [
         <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Payments</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
           @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5" [class.opacity-60]="p.reversed"><span [class.line-through]="p.reversed">{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/70">by {{ p.recordedBy }}</span></span>
+            @for (f of p.proofs ?? []; track f.id) { <button type="button" class="text-xs underline" [attr.aria-label]="'Open proof ' + f.filename" (click)="openProof(d, p, f)">Proof: {{ f.filename }}</button> }
+            @if (!p.reversed && canReverse() && (p.proofs?.length ?? 0) < 3) {
+              <label class="cursor-pointer text-xs underline">Add proof<input type="file" class="sr-only" accept="application/pdf,image/png,image/jpeg" [attr.aria-label]="'Add proof for payment of ' + rwf(p.amount)" (change)="addProof(d, p, $event)" /></label>
+            }
             @if (p.reversed) { <span class="text-xs text-danger">Reversed: {{ p.reversalReason }}</span> }
             @else if (canReverse() && p.method !== 'TRUST' && d.summary.status !== 'VOID') { <button type="button" class="text-xs underline" [attr.aria-label]="'Reverse payment of ' + rwf(p.amount)" (click)="startReverse(p.id)">Reverse</button> }
             <span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
@@ -603,6 +607,23 @@ export class BillingPage {
     this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/credit-notes`, { amount: Math.round(v.amount), reason: v.reason.trim() }).subscribe({
       next: (r) => { this.outcome(r); this.adjust.set(null); this.creditForm.reset({ amount: 0, reason: '' }); },
       error: (e) => this.fail(e),
+    });
+  }
+
+  protected openProof(d: InvoiceDetail, p: { id: string }, f: { id: string; filename: string }): void {
+    this.api.blob(`/billing/invoices/${d.summary.id}/payments/${p.id}/proofs/${f.id}`).subscribe({ next: (r) => saveBlob(r.body as Blob, f.filename), error: (e) => this.fail(e) });
+  }
+
+  protected addProof(d: InvoiceDetail, p: { id: string }, ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append('file', file);
+    this.busy.set(true);
+    this.api.upload<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments/${p.id}/proofs`, form).subscribe({
+      next: (r) => { input.value = ''; this.after(r); },
+      error: (e) => { input.value = ''; this.fail(e); },
     });
   }
 

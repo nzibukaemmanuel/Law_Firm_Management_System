@@ -78,6 +78,24 @@ class PaymentClaimIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void staffAndClientSeeTheSamePaidAndStillToPayWithCreditsWithholdingAndRefunds() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, name(), "Same");
+        String inv = issued(acc, createMatter(lawyer, c, "Same matter"), 100000);
+        String portal = portalLogin(lawyer, c);
+        jdbc.update("update invoices set paid_amount = 80000, refunded_amount = 10000, credited_amount = 10000, withheld_amount = 5000, status = 'PARTIALLY_PAID' where id = ?::uuid", inv);
+
+        mvc.perform(as(get("/api/v1/billing/invoices/" + inv), acc)).andExpect(jsonPath("$.data.summary.balance").value(15000));
+        mvc.perform(as(get("/api/v1/portal/invoices"), portal)).andExpect(jsonPath("$.data[0].balance").value(15000))
+                .andExpect(jsonPath("$.data[0].paidAmount").value(80000)).andExpect(jsonPath("$.data[0].refundedAmount").value(10000))
+                .andExpect(jsonPath("$.data[0].creditedAmount").value(10000)).andExpect(jsonPath("$.data[0].withheldAmount").value(5000));
+        // the home screen: still to pay matches the invoice, and paid so far is the cash the firm kept (paid less refunded)
+        mvc.perform(as(get("/api/v1/portal/home"), portal)).andExpect(jsonPath("$.data.balanceDue").value(15000))
+                .andExpect(jsonPath("$.data.paidTotal").value(70000));
+    }
+
+    @Test
     void aClaimWaitsForFinanceAndOnlyAcceptingRecordsThePayment() throws Exception {
         String lawyer = token(user("LAWYER"));
         String acc = token(user("ACCOUNTANT"));

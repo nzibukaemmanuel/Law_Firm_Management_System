@@ -87,6 +87,35 @@ public class DeadlineReminderService {
         return count;
     }
 
+    /**
+     * An open task two or more days past its due date is told again, to the matter's lead lawyer and the person who set it
+     * (the assignee was already told when it fell due). Once per due date, and only the last 30 days are looked at.
+     */
+    private int overdueTasks() {
+        record Late(UUID id, String title, UUID assignee, UUID creator, UUID lead) {}
+        List<Late> late = jdbc.query("""
+                select t.id, t.title, t.assignee_id, t.created_by,
+                       (select a.user_id from matter_assignments a where a.matter_id = t.matter_id and a.role = 'LEAD')
+                from tasks t
+                where t.status in ('OPEN','IN_PROGRESS') and t.escalated_at is null and t.due_date is not null
+                  and t.due_date <= current_date - 2 and t.due_date > current_date - 30
+                """, (rs, i) -> new Late(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
+                rs.getObject(4, UUID.class), rs.getObject(5, UUID.class)));
+        int count = 0;
+        for (Late t : late) {
+            Set<UUID> who = new LinkedHashSet<>();
+            who.add(t.creator());
+            if (t.lead() != null) who.add(t.lead());
+            who.remove(t.assignee());
+            for (UUID u : who) {
+                notifications.create(u, "TASK_OVERDUE", "A task is two or more days overdue: " + t.title(), "/tasks");
+                count++;
+            }
+            jdbc.update("update tasks set escalated_at = now() where id = ?", t.id());
+        }
+        return count;
+    }
+
     private List<UUID> managingPartners() {
         return jdbc.query("""
                 select distinct u.id from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id

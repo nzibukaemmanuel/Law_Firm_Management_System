@@ -61,4 +61,24 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         assertThat(r.getResponse().getStatus()).isEqualTo(400);
         assertThat(r.getResponse().getContentAsString()).contains("NEXT_STEP_REQUIRED");
     }
+    @Test
+    void theClientIsToldOnlyWhenTheNextStepChanges() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String c = createClient(lawyer, name(), "Told");
+        String m = createMatter(lawyer, c, "Told matter");
+        portalLogin(lawyer, c);
+        String body = "{'text':'Waiting for the court to set a date'}";
+        put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", body);
+        put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", body);
+        Long n = jdbc.queryForObject("select count(*) from notifications n join client_users cu on cu.user_id = n.user_id where cu.client_id = ?::uuid and n.title like 'The next step%'", Long.class, c);
+        assertThat(n).isEqualTo(1);
+    }
+
+    @Test
+    void anotherMattersStaffCannotSetIt() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String other = token(user("LAWYER"));
+        String m = createMatter(lawyer, createClient(lawyer, name(), "Mine"), "Not theirs");
+        assertThat(put(other, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':'x'}").getResponse().getStatus()).isEqualTo(404);
+    }
 }

@@ -47,7 +47,8 @@ public final class PortalDtos {
 
     public record PortalInvoice(UUID id, String invoiceNumber, String matterReference, String status, long total,
                                 long paidAmount, long balance, LocalDate issuedOn, LocalDate dueDate, List<Line> lines,
-                                List<PortalPayment> payments) {}
+                                List<PortalPayment> payments, long taxAmount, long creditedAmount, long withheldAmount,
+                                long refundedAmount) {}
 
     /** A payment the firm recorded on an invoice, newest first. */
     public record PortalPayment(LocalDate paidOn, long amount, String method) {}

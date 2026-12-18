@@ -54,7 +54,7 @@ describe('Portal: what the client has paid', () => {
     f.detectChanges();
     const text = el.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(text).toContain('Payments received');
-    expect(text).toContain('Paid RWF 100,000');
-    expect(text).toContain('Balance RWF 200,000');
+    expect(text.replace(/\s+/g, '')).toContain('PaidRWF100,000');
+    expect(text.replace(/\s+/g, '')).toContain('BalanceRWF200,000');
   });
 });

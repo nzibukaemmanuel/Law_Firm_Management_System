@@ -223,7 +223,16 @@ interface PortalHome {
                     <span class="flex items-center gap-2"><span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) | t }}</span>
                       <button type="button" class="text-sm font-medium text-navy underline" [attr.aria-label]="('Download PDF of invoice' | t) + ' ' + i.invoiceNumber" (click)="downloadInvoice(i)">PDF</button></span></div>
                   <ul class="mt-2 text-sm">@for (l of i.lines; track $index) { <li class="flex justify-between"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
-                  <p class="mt-2 flex flex-wrap justify-between gap-x-4 border-t border-navy/10 pt-2 text-sm font-semibold"><span>{{ 'Total' | t }} {{ rwf(i.total) }}</span><span>{{ 'Paid' | t }} {{ rwf(i.paidAmount) }}</span><span>{{ 'Balance' | t }} {{ rwf(i.balance) }}{{ i.dueDate ? ', ' + ('due' | t) + ' ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p>
+                  <dl class="mt-2 ml-auto grid w-64 grid-cols-2 gap-y-1 border-t border-navy/10 pt-2 text-sm">
+                    @if (i.taxAmount) { <dt class="text-navy/70">{{ 'Tax' | t }}</dt><dd class="text-right tabular-nums">{{ rwf(i.taxAmount) }}</dd> }
+                    <dt class="font-semibold">{{ 'Total' | t }}</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(i.total) }}</dd>
+                    @if (i.creditedAmount) { <dt class="text-navy/70">{{ 'Credit notes' | t }}</dt><dd class="text-right tabular-nums">- {{ rwf(i.creditedAmount) }}</dd> }
+                    <dt class="text-navy/70">{{ 'Paid' | t }}</dt><dd class="text-right tabular-nums">{{ rwf(i.paidAmount) }}</dd>
+                    @if (i.withheldAmount) { <dt class="text-navy/70">{{ 'Tax withheld' | t }}</dt><dd class="text-right tabular-nums">{{ rwf(i.withheldAmount) }}</dd> }
+                    @if (i.refundedAmount) { <dt class="text-navy/70">{{ 'Refunded' | t }}</dt><dd class="text-right tabular-nums">- {{ rwf(i.refundedAmount) }}</dd> }
+                    <dt class="font-semibold">{{ 'Balance' | t }}</dt><dd class="text-right font-semibold tabular-nums">{{ rwf(i.balance) }}</dd>
+                  </dl>
+                  @if (i.dueDate) { <p class="mt-1 text-right text-sm text-navy/70">{{ 'due' | t }} {{ i.dueDate | date: 'mediumDate' }}</p> }
                   @if (i.payments?.length) {
                     <div class="mt-2 text-sm"><p class="font-medium text-navy">{{ 'Payments received' | t }}</p>
                       <ul class="text-navy/80">@for (p of i.payments; track $index) { <li class="flex justify-between"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) | t }}</span><span class="tabular-nums">{{ rwf(p.amount) }}</span></li> }</ul></div>

@@ -116,7 +116,7 @@ public class PortalService {
                 count("select count(*) from portal_uploads where client_id = ? and status = 'PENDING'", c),
                 count("select count(*) from appointment_requests where client_id = ? and status = 'PENDING'", c),
                 count("select count(*) from matters where client_id = ? and status not in ('CLOSED','ARCHIVED')", c),
-                jdbc.queryForObject("select coalesce(sum(paid_amount), 0) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED')", Long.class, c),
+                jdbc.queryForObject("select coalesce(sum(paid_amount - refunded_amount), 0) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED')", Long.class, c),
                 jdbc.query("""
                         select p.amount, p.paid_on, i.invoice_number from payments p join invoices i on i.id = p.invoice_id
                         where i.client_id = ? and i.status <> 'VOID' and i.invoice_number is not null
@@ -193,7 +193,7 @@ public class PortalService {
     @Transactional(readOnly = true)
     public List<PortalInvoice> invoices() {
         return jdbc.query("""
-                select i.id, i.invoice_number, coalesce(m.reference, '-'), i.status, i.total, i.paid_amount, i.issued_on, i.due_date, i.balance from invoices i
+                select i.id, i.invoice_number, coalesce(m.reference, '-'), i.status, i.total, i.paid_amount, i.issued_on, i.due_date, i.balance, i.credited_amount, i.withheld_amount, i.refunded_amount from invoices i
                 left join matters m on m.id = i.matter_id where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED')
                 order by i.issued_on desc, i.created_at desc
                 """, (rs, n) -> {
@@ -205,8 +205,10 @@ public class PortalService {
             LocalDate due = rs.getDate(8) == null ? null : rs.getDate(8).toLocalDate();
             List<PortalPayment> payments = jdbc.query("select paid_on, amount, method from payments where invoice_id = ? order by paid_on desc, recorded_at desc",
                     (r, k) -> new PortalPayment(r.getDate(1).toLocalDate(), r.getLong(2), r.getString(3)), id);
+            long subtotal = lines.stream().mapToLong(Line::amount).sum();
             return new PortalInvoice(id, rs.getString(2), rs.getString(3), rs.getString(4), total, paid, rs.getLong(9),
-                    rs.getDate(7).toLocalDate(), due, lines, payments);
+                    rs.getDate(7).toLocalDate(), due, lines, payments, Math.max(0, total - subtotal), rs.getLong(10),
+                    rs.getLong(11), rs.getLong(12));
         }, clientId());
     }
 

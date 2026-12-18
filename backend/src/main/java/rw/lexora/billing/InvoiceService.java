@@ -283,8 +283,45 @@ public class InvoiceService {
         refreshStatus(id);
         audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "withheld", withheld, "method", method));
         // An accepted payment claim already tells the client in its own words; every other payment is told here.
-        if (req.idempotencyKey() == null || !req.idempotencyKey().startsWith("claim-")) tellClientOfPayment(id, req.amount() + withheld);
+        boolean fromClaim = req.idempotencyKey() != null && req.idempotencyKey().startsWith("claim-");
+        boolean matched = !fromClaim && matchWaitingClaim(id, req.reference(), req.amount(), req.paidOn());
+        if (!fromClaim && !matched) tellClientOfPayment(id, req.amount() + withheld); // a matched report was already answered above
+        if (!fromClaim) closeClaimIfSettled(id);
         return detail(id);
+    }
+
+    /**
+     * A payment keyed in by staff may be the very money the client reported. When the claim's reference matches (or the claim has
+     * none and the amount and date match), the claim is marked accepted so the same money is not entered a second time.
+     * Returns true when a claim was matched.
+     */
+    private boolean matchWaitingClaim(UUID invoiceId, String reference, long amount, LocalDate paidOn) {
+        WaitingClaim c = waitingClaim(invoiceId);
+        if (c == null) return false;
+        boolean sameReference = reference != null && c.reference() != null && reference.trim().equalsIgnoreCase(c.reference().trim());
+        boolean sameMoney = c.reference() == null && c.amount() == amount && c.paidOn().equals(paidOn);
+        if (!sameReference && !sameMoney) return false;
+        jdbc.update("update payment_claims set status = 'ACCEPTED', decided_by = ?, decided_at = now() where id = ? and status = 'WAITING'",
+                CurrentUser.require().id(), c.id());
+        audit.record("PAYMENT_CLAIM_ACCEPTED", "INVOICE", invoiceId.toString(), Map.of("claimId", c.id().toString(), "amount", amount, "matchedBy", "STAFF_ENTRY"));
+        alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, invoiceId),
+                "PAYMENT_CLAIM_ACCEPTED", "The firm confirmed your payment. Thank you.", "/portal");
+        return true;
+    }
+
+    /** When the invoice is fully settled, a payment report still waiting is answered, so the client is not left waiting for nothing. */
+    private void closeClaimIfSettled(UUID invoiceId) {
+        String status = jdbc.queryForObject("select status from invoices where id = ?", String.class, invoiceId);
+        if (!"PAID".equals(status) && !"CREDITED".equals(status)) return;
+        WaitingClaim c = waitingClaim(invoiceId);
+        if (c == null) return;
+        jdbc.update("""
+                update payment_claims set status = 'REJECTED', reject_reason = ?, decided_by = ?, decided_at = now()
+                where id = ? and status = 'WAITING'
+                """, "The invoice was fully settled before the firm reviewed this report. Nothing more is due.", CurrentUser.require().id(), c.id());
+        audit.record("PAYMENT_CLAIM_REJECTED", "INVOICE", invoiceId.toString(), Map.of("claimId", c.id().toString(), "reason", "INVOICE_SETTLED"));
+        alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, invoiceId),
+                "PAYMENT_CLAIM_REJECTED", "The invoice is already fully paid, so your payment report was closed. See the portal.", "/portal");
     }
 
     /** A date typed by hand must not be later than today (firm time): a future date would count money that has not arrived. */
@@ -327,6 +364,7 @@ public class InvoiceService {
         jdbc.update("update invoices set paid_amount = paid_amount + ? where id = ?", amount, id);
         refreshStatus(id);
         audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", amount, "method", "TRUST"));
+        closeClaimIfSettled(id);
         return jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, id);
     }
 
@@ -355,6 +393,7 @@ public class InvoiceService {
         jdbc.update("update invoices set credited_amount = credited_amount + ? where id = ?", req.amount(), id);
         refreshStatus(id);
         audit.record("CREDIT_NOTE_ISSUED", "INVOICE", id.toString(), Map.of("number", number, "amount", req.amount()));
+        closeClaimIfSettled(id);
         return detail(id);
     }
 
@@ -580,6 +619,14 @@ public class InvoiceService {
         return jdbc.query(ROW_SQL + " for update", InvoiceService::mapRow, id).get(0);
     }
 
+    /** The one payment report from the client that still waits for the firm, shown only to people who can confirm payments. */
+    private WaitingClaim waitingClaim(UUID invoiceId) {
+        return jdbc.query("""
+                select id, amount, method, reference, paid_on, created_at from payment_claims where invoice_id = ? and status = 'WAITING'
+                """, rs -> rs.next() ? new WaitingClaim(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4),
+                rs.getDate(5).toLocalDate(), rs.getTimestamp(6).toInstant()) : null, invoiceId);
+    }
+
     private boolean visible(Row r) {
         if (!CurrentUser.has("BILLING_READ")) return false;
         if ("DRAFT".equals(r.status()) && !CurrentUser.has("BILLING_WRITE")) return false;
@@ -645,6 +692,6 @@ public class InvoiceService {
                 write && !"VOID".equals(s.status()) && s.paidAmount() == 0 && row.credited() == 0 && row.withheld() == 0,
                 CurrentUser.has("PAYMENT_RECORD") && open, row.credited(), row.withheld(), row.refunded(), row.refundable(),
                 credits, refunds, write && !"DRAFT".equals(s.status()) && !"VOID".equals(s.status()) && row.charge() > 0,
-                CurrentUser.has("PAYMENT_RECORD") && row.refundable() > 0, entryLineCount(id));
+                CurrentUser.has("PAYMENT_RECORD") && row.refundable() > 0, entryLineCount(id), CurrentUser.has("PAYMENT_RECORD") ? waitingClaim(id) : null);
     }
 }

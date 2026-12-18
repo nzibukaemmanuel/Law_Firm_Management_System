@@ -64,7 +64,8 @@ public class ReportService {
                 select to_char(s.m, 'YYYY-MM'),
                        (select coalesce(sum(i.total), 0) from invoices i where i.issued_on is not null and i.status <> 'VOID'
                          and date_trunc('month', i.issued_on) = s.m),
-                       (select coalesce(sum(p.amount), 0) from payments p where date_trunc('month', p.paid_on) = s.m)
+                       (select coalesce(sum(p.amount), 0) from payments p where date_trunc('month', p.paid_on) = s.m
+                         and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id))
                        - (select coalesce(sum(r.amount), 0) from refunds r where date_trunc('month', r.refunded_on) = s.m)
                 from generate_series(date_trunc('month', current_date) - interval '11 months', date_trunc('month', current_date),
                                      interval '1 month') s(m) order by s.m

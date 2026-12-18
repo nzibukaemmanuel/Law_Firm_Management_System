@@ -140,7 +140,7 @@ const VOID_REASONS = [
               <div><label class="lx-label" for="rf-a">Refund (RWF)</label><input id="rf-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
               <div><label class="lx-label" for="rf-m">Method</label><select id="rf-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
               <div><label class="lx-label" for="rf-r">Reference</label><input id="rf-r" class="lx-input" formControlName="reference" /></div>
-              <div><label class="lx-label" for="rf-d">Refunded on</label><input id="rf-d" type="date" class="lx-input" formControlName="refundedOn" /></div>
+              <div><label class="lx-label" for="rf-d">Refunded on</label><input id="rf-d" type="date" class="lx-input" formControlName="refundedOn" [max]="maxDate" /></div>
               <div class="sm:col-span-4"><label class="lx-label" for="rf-w">Reason</label><input id="rf-w" class="lx-input" maxlength="500" formControlName="reason" /></div>
               <p class="text-xs text-navy/70 sm:col-span-4">Up to {{ rwf(d.refundableAmount ?? 0) }} has been overpaid and can be refunded. Tax withheld is never refunded.</p>
               <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record refund</button></div>
@@ -164,7 +164,7 @@ const VOID_REASONS = [
             <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
             <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
             <div><label class="lx-label" for="py-r">Reference{{ refRequired() ? ' (required)' : ' (optional)' }}</label><input id="py-r" class="lx-input" formControlName="reference" [attr.aria-required]="refRequired()" placeholder="Number on the receipt or statement" (blur)="checkReference()" /></div>
-            <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" /></div>
+            <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" [max]="maxDate" [attr.min]="d.summary.issuedOn" /></div>
             <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
             <div><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
             @if (refUses().length) {
@@ -267,7 +267,7 @@ const VOID_REASONS = [
               <div class="grid gap-2 sm:grid-cols-2">
                 <div><label class="lx-label" for="iv-paid">Amount already paid (RWF)</label><input id="iv-paid" type="number" min="0" class="lx-input" formControlName="paidNow" /></div>
                 <div><label class="lx-label" for="iv-pm">How was it paid?</label><select id="iv-pm" class="lx-input" formControlName="paidMethod">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
-                <div><label class="lx-label" for="iv-pd">Date paid</label><input id="iv-pd" type="date" class="lx-input" formControlName="paidOn" /></div>
+                <div><label class="lx-label" for="iv-pd">Date paid</label><input id="iv-pd" type="date" class="lx-input" formControlName="paidOn" [max]="maxDate" /></div>
                 <div><label class="lx-label" for="iv-pr">Reference</label><input id="iv-pr" class="lx-input" formControlName="paidReference" placeholder="Transaction or receipt number" /></div>
               </div>
               <p class="mt-2 text-xs text-navy/70">If you enter an amount, the invoice is issued now and the payment is recorded, so it shows as partly paid with the balance left.</p>
@@ -355,6 +355,8 @@ export class BillingPage {
   protected readonly canLogTime = computed(() => this.auth.hasAny(['MATTER_WRITE']));
 
   private readonly today = () => new Date().toISOString().slice(0, 10);
+  /** The latest date a payment or refund may carry; the server refuses anything later. */
+  protected readonly maxDate = this.today();
   protected readonly payForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['MOBILE_MONEY'], reference: [''], paidOn: [this.today()], withheldAmount: [0], whtCertificate: [''] });
   protected readonly adjust = signal<'credit' | 'refund' | null>(null);
   protected readonly creditForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], reason: ['', Validators.required] });
@@ -541,6 +543,8 @@ export class BillingPage {
     const withheld = Math.round(v.withheldAmount || 0);
     if (this.payForm.invalid || (v.amount < 1 && withheld < 1)) { this.formError.set('Enter the amount received or the tax withheld.'); return; }
     if (withheld > 0 && !v.whtCertificate.trim()) { this.formError.set('Enter the withholding tax certificate number.'); return; }
+    const dateProblem = this.paymentDateProblem(v.paidOn, d.summary.issuedOn);
+    if (dateProblem) { this.formError.set(dateProblem); return; }
     if (this.refRequired() && !(v.reference ?? '').trim()) { this.formError.set('Enter the reference from the receipt or statement so this payment can be matched.'); return; }
     this.payKey ??= crypto.randomUUID();
     this.busy.set(true);
@@ -561,6 +565,14 @@ export class BillingPage {
   protected readonly duplicateAsked = signal(false);
   protected readonly confirmDuplicate = signal(false);
   protected recordAnyway(d: InvoiceDetail): void { this.confirmDuplicate.set(true); this.pay(d); }
+
+  /** The same rules the server enforces, so the person sees them before sending. */
+  paymentDateProblem(paidOn: string, issuedOn: string | null | undefined): string | null {
+    if (!paidOn) return 'Enter the date the money was received.';
+    if (paidOn > this.maxDate) return 'The payment date cannot be in the future.';
+    if (issuedOn && paidOn < issuedOn) return 'The payment date is before the invoice was issued on ' + issuedOn + '.';
+    return null;
+  }
 
   protected credit(d: InvoiceDetail): void {
     const v = this.creditForm.getRawValue();

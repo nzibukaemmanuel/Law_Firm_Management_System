@@ -68,4 +68,19 @@ class FinanceWithheldReportIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(month(before, 4, "a"), month(after, 4, "a"));
     }
 
+    @Test
+    void creditNotesAreShownByMonthAndExportsStillWork() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String matter = createMatter(lawyer, createClient(lawyer, name(), "Cn"), "Credit matter");
+        String inv = read(post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':80000}]}".formatted(matter)), "$.data.summary.id");
+        post(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
+        String before = report(acc, "/api/v1/reports/finance");
+        MvcResult asked = post(acc, "/api/v1/billing/invoices/" + inv + "/credit-notes", "{'amount':12000,'reason':'Fee reduced'}");
+        post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + read(asked, "$.data.approval.id") + "/approve", "{}");
+        String after = report(acc, "/api/v1/reports/finance");
+        Assertions.assertEquals(month(before, 4, "b") + 12000, month(after, 4, "b"));
+        for (String f : new String[] {"csv", "xlsx", "pdf"}) mvc.perform(as(get("/api/v1/reports/finance." + f), acc)).andExpect(status().isOk());
+        mvc.perform(as(get("/api/v1/reports/finance"), lawyer)).andExpect(status().isForbidden());
+    }
 }

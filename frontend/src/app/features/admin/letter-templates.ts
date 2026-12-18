@@ -26,7 +26,7 @@ interface Placeholder { key: string; label: string }
             @for (t of items(); track t.id) {
               <tr>
                 <td class="px-4 py-3"><p class="font-medium">{{ t.name }}</p>@if (t.description) { <p class="text-xs text-navy/60">{{ t.description }}</p> }</td>
-                <td class="px-4 py-3"><span [class]="t.active ? 'lx-badge-success' : 'lx-badge-neutral'">{{ t.active ? 'On' : 'Off' }}</span></td>
+                <td class="px-4 py-3"><span [class]="t.active ? 'lx-badge-ok' : 'lx-badge-neutral'">{{ t.active ? 'On' : 'Off' }}</span></td>
                 <td class="px-4 py-3 text-right"><button class="lx-btn-ghost" type="button" (click)="edit(t)">Edit</button></td>
               </tr>
             } @empty { <tr><td class="px-4 py-6 text-center text-navy/60" colspan="3">No templates yet.</td></tr> }

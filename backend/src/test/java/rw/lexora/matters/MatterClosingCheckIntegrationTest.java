@@ -50,4 +50,21 @@ class MatterClosingCheckIntegrationTest extends ApiTestBase {
         close(t, m, ",'acknowledgeOpenItems':false").andExpect(status().isConflict());
         close(t, m, ",'acknowledgeOpenItems':true").andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CLOSED"));
     }
+
+    @Test
+    void unbilledWorkUnpaidInvoicesAndTrustMoneyAreListedWithAmounts() throws Exception {
+        User lead = user("LAWYER");
+        String t = token(lead);
+        String client = createClient(t, name(), "Money");
+        String m = createMatter(t, client, "Money open");
+        jdbc.update("insert into time_entries (matter_id, user_id, work_date, hours, hourly_rate, billable, description) values (?::uuid, ?, current_date, 2, 10000, true, 'Drafting')", m, lead.getId());
+        jdbc.update("insert into expenses (matter_id, incurred_on, amount, description, billable, created_by) values (?::uuid, current_date, 7000, 'Court fee', true, ?)", m, lead.getId());
+        jdbc.update("insert into trust_entries (client_id, matter_id, kind, signed_amount, method, description, entry_date, recorded_by) values (?::uuid, ?::uuid, 'DEPOSIT', 50000, 'CASH', 'Advance', current_date, ?)", client, m, lead.getId());
+        String body = check(t, m);
+        org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<java.util.List<String>>read(body, "$.data.items[*].code"))
+                .containsExactly("UNBILLED_TIME", "UNBILLED_EXPENSES", "TRUST_HELD");
+        org.assertj.core.api.Assertions.assertThat(((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.items[0].amount")).longValue()).isEqualTo(20000L);
+        org.assertj.core.api.Assertions.assertThat(((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.items[1].amount")).longValue()).isEqualTo(7000L);
+        org.assertj.core.api.Assertions.assertThat(((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.items[2].amount")).longValue()).isEqualTo(50000L);
+    }
 }

@@ -58,4 +58,21 @@ class ChecklistsIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid and title = 'Open the file' and priority = 'HIGH'", Integer.class, m));
         Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid and title = 'Review at 30 days' and due_date is null", Integer.class, m));
     }
+
+    @Test
+    void applyingTheSameChecklistTwiceNeedsConfirmationAndRunsAreListed() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String t = token(user("LAWYER"));
+        String m = createMatter(t, createClient(t, name(), "Chk"), "Twice");
+        String ck = checklist(admin);
+        Assertions.assertEquals(201, send("POST", t, "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(ck)).getResponse().getStatus());
+        MvcResult dup = send("POST", t, "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(ck));
+        Assertions.assertEquals(409, dup.getResponse().getStatus());
+        Assertions.assertTrue(dup.getResponse().getContentAsString().contains("ALREADY_APPLIED"));
+        Assertions.assertEquals(6 - 3, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid", Integer.class, m), "the refused attempt made nothing");
+        Assertions.assertEquals(201, send("POST", t, "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s','again':true}".formatted(ck)).getResponse().getStatus());
+        Assertions.assertEquals(6, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid", Integer.class, m));
+        mvc.perform(as(get("/api/v1/matters/" + m + "/checklists"), t)).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].taskCount").value(3));
+    }
 }

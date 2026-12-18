@@ -165,6 +165,9 @@ const VOID_REASONS = [
         <lx-modal heading="Record payment" (closed)="payOpen.set(false)">
           <form [formGroup]="payForm" (ngSubmit)="pay(d)" class="grid gap-3 sm:grid-cols-2" novalidate>
             <p class="text-sm sm:col-span-2"><strong>{{ d.summary.invoiceNumber }}</strong> - {{ d.summary.clientName }}. Balance {{ rwf(d.summary.balance) }}.</p>
+            @if (d.waitingClaim; as w) {
+              <p id="claim-in-pay" class="rounded-lg bg-warning/10 p-3 text-sm sm:col-span-2" role="status">The client reported RWF {{ w.amount | number }}{{ w.reference ? ', reference ' + w.reference : '' }}. If this is that payment, use the same reference and it will be marked as confirmed; otherwise it stays waiting.</p>
+            }
             <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
             <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
             <div><label class="lx-label" for="py-r">Reference</label><input id="py-r" class="lx-input" formControlName="reference" /></div>

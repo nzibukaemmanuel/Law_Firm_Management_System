@@ -50,4 +50,29 @@ class UnansweredMessageIntegrationTest extends ApiTestBase {
         watch.runOnce();
         assertThat(told(s.lead())).isZero();
     }
+    @Test
+    void aMessageThatWasAnsweredIsNotRaised() throws Exception {
+        Setup s = setup();
+        message(s.client(), s.matter(), "CLIENT", s.lead(), "4 days");
+        message(s.client(), s.matter(), "STAFF", s.lead(), "3 days");
+        watch.runOnce();
+        assertThat(told(s.lead())).isZero();
+    }
+
+    @Test
+    void aReplyBeforeTheClientMessageDoesNotCount() throws Exception {
+        Setup s = setup();
+        message(s.client(), s.matter(), "STAFF", s.lead(), "5 days");
+        message(s.client(), s.matter(), "CLIENT", s.lead(), "3 days");
+        watch.runOnce();
+        assertThat(told(s.lead())).isEqualTo(1);
+    }
+
+    @Test
+    void aMessageOlderThanAMonthIsLeftAlone() throws Exception {
+        Setup s = setup();
+        message(s.client(), s.matter(), "CLIENT", s.lead(), "45 days");
+        watch.runOnce();
+        assertThat(told(s.lead())).isZero();
+    }
 }

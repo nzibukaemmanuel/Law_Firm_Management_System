@@ -32,6 +32,7 @@ const NAV: NavItem[] = [
   { label: 'Roles & permissions', path: '/admin/roles', any: ['USER_READ', 'ROLE_MANAGE'], icon: 'key', group: 'Administration' },
   { label: 'System status', path: '/admin/status', any: ['SETTINGS_MANAGE'], icon: 'shield', group: 'Administration' },
   { label: 'Email delivery', path: '/admin/email', any: ['SETTINGS_MANAGE'], icon: 'mail', group: 'Administration' },
+  { label: 'Audit trail', path: '/admin/audit', any: ['AUDIT_READ'], icon: 'shield', group: 'Administration' },
   { label: 'Quarantined files', path: '/admin/quarantine', any: ['SETTINGS_MANAGE'], icon: 'alert', group: 'Administration' },
   { label: 'My access', path: '/access', any: [], icon: 'lock', group: 'Account' },
   { label: 'Account & security', path: '/account', any: [], icon: 'user', group: 'Account' },

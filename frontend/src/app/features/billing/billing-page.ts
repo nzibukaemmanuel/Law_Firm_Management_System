@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -29,7 +30,7 @@ const VOID_REASONS = [
 ];
 @Component({
   selector: 'lx-billing',
-  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal, RouterLink],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -145,6 +146,10 @@ const VOID_REASONS = [
               <div class="sm:col-span-4 flex justify-end"><button class="lx-btn-primary" type="submit" [disabled]="busy()">Record refund</button></div>
             </form>
           }
+        }
+        @if (d.waitingClaim; as w) {
+          <p id="claim-banner" class="mt-4 rounded-lg bg-warning/10 p-3 text-sm" role="status">The client reported a payment of RWF {{ w.amount | number }} on {{ w.paidOn | date: 'mediumDate' }}{{ w.reference ? ' (reference ' + w.reference + ')' : '' }} and it is waiting for you.
+            Accept it from <a class="font-medium underline" routerLink="/portal-requests">Client requests</a> rather than entering it again here, unless it is a different payment.</p>
         }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           @if (d.canIssue) { <button id="iv-edit" class="lx-btn-ghost" type="button" (click)="openEdit(d)">Edit invoice</button> }

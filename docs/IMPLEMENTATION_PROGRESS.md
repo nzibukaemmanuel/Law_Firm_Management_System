@@ -231,3 +231,4 @@ Clients can send documents (held until staff accept them) and request appointmen
 - Payments keyed in by hand need the reference from the bank, card, cheque or mobile money receipt (cash does not). A reference used on an earlier payment is refused until the person confirms it is a different payment; the form warns while typing.
 
 - The client statement PDF adds up from billed to amount owed: credit notes, cash kept (received less refunded) and tax withheld each have their own column and total, payment lines show tax withheld and its certificate, refunds have their own list, and reversed payments are left out.
+- Every payment has a receipt number (REC-2026-0001, given by the database) and a printable receipt that staff download from the invoice window and the client downloads from their invoice. A reversed payment has no receipt.

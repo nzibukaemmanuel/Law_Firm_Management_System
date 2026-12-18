@@ -51,7 +51,7 @@ public final class PortalDtos {
                                 long refundedAmount) {}
 
     /** A payment the firm recorded on an invoice, newest first. */
-    public record PortalPayment(LocalDate paidOn, long amount, String method) {}
+    public record PortalPayment(UUID id, LocalDate paidOn, long amount, String method, String receiptNumber) {}
 
     public record LastPayment(long amount, LocalDate paidOn, String invoiceNumber) {}
 

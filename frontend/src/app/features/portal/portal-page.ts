@@ -252,7 +252,7 @@ interface PortalHome {
                   @if (i.dueDate) { <p class="mt-1 text-right text-sm text-navy/70">{{ 'due' | t }} {{ i.dueDate | date: 'mediumDate' }}</p> }
                   @if (i.payments?.length) {
                     <div class="mt-2 text-sm"><p class="font-medium text-navy">{{ 'Payments received' | t }}</p>
-                      <ul class="text-navy/80">@for (p of i.payments; track $index) { <li class="flex justify-between"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) | t }}</span><span class="tabular-nums">{{ rwf(p.amount) }}</span></li> }</ul></div>
+                      <ul class="text-navy/80">@for (p of i.payments; track $index) { <li class="flex justify-between"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) | t }}@if (p.id) { <button type="button" class="ml-2 text-xs underline" [attr.aria-label]="('Receipt' | t) + ' ' + (p.receiptNumber ?? '')" (click)="downloadReceipt(p)">{{ 'Receipt' | t }}</button> }</span><span class="tabular-nums">{{ rwf(p.amount) }}</span></li> }</ul></div>
                   }
                   <lx-portal-pay [invoiceId]="i.id" [invoiceNumber]="i.invoiceNumber" [balance]="i.balance" [payable]="i.balance > 0 && (i.status === 'ISSUED' || i.status === 'PARTIALLY_PAID')" [claim]="claimFor(i.id)" (changed)="loadClaims()" /></li>
               } @empty { <li class="lx-card text-center text-navy/70">{{ 'No invoices.' | t }}</li> }
@@ -419,6 +419,11 @@ export class PortalPage {
   /** The newest claim on an invoice, which is the one that matters to the client. */
   protected claimFor(invoiceId: string): PaymentClaim | null {
     return this.claims().find((c) => c.invoiceId === invoiceId) ?? null;
+  }
+
+  protected downloadReceipt(p: { id?: string; receiptNumber?: string }): void {
+    if (!p.id) return;
+    this.api.blob(`/portal/payments/${p.id}/receipt.pdf`).subscribe({ next: (r) => saveBlob(r.body as Blob, `${p.receiptNumber ?? 'receipt'}.pdf`), error: (e) => this.error.set(errorMessage(e)) });
   }
 
   protected downloadInvoice(i: PortalInvoice): void {

@@ -55,7 +55,7 @@ class PortalStatementIntegrationTest extends ApiTestBase {
         String rivalMatter = createMatter(lawyer, createClient(lawyer, name(), "Rival"), "Rival matter");
         String inv = issued(acc, m, "Drafting fee", 50000);
         postJson(acc, "/api/v1/billing/invoices/" + inv + "/payments",
-                "{'amount':20000,'method':'MOBILE_MONEY','reference':'MM777','paidOn':'%s','idempotencyKey':'key-%s'}".formatted(LocalDate.now(), UUID.randomUUID()));
+                "{'amount':20000,'method':'MOBILE_MONEY','reference':'MM-%s','paidOn':'%s','idempotencyKey':'key-%s'}".formatted(UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
         String draft = read(postJson(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Draft','quantity':1,'unitAmount':1}]}".formatted(m)), "$.data.summary.id");
         String rival = issued(acc, rivalMatter, "Rival fee", 9000);
         String portal = portalLogin(lawyer, c);

@@ -67,7 +67,7 @@ class FirmJourneyIntegrationTest extends ApiTestBase {
         // payment in two instalments, then paid in full
         for (String[] p : new String[][] {{"100000", "j-key-0001"}, {"77000", "j-key-0002"}}) {
             Assertions.assertEquals(200, postJson(accountant, "/api/v1/billing/invoices/" + inv + "/payments",
-                    "{'amount':%s,'method':'MOBILE_MONEY','paidOn':'%s','idempotencyKey':'%s'}".formatted(p[0], LocalDate.now(), p[1])).getResponse().getStatus());
+                    "{'amount':%s,'method':'MOBILE_MONEY','reference':'MM-%s','paidOn':'%s','idempotencyKey':'%s'}".formatted(p[0], p[1], LocalDate.now(), p[1])).getResponse().getStatus());
         }
         mvc.perform(as(get("/api/v1/billing/invoices/" + inv), accountant)).andExpect(jsonPath("$.data.summary.status").value("PAID"));
 

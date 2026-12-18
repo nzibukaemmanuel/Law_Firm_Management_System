@@ -31,6 +31,8 @@ function chooseClose(result: unknown) {
 }
 
 describe('Closing a matter', () => {
+  beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+
   it('lists what is still open, with money in francs', () => {
     const { el } = chooseClose(items);
     const text = el.textContent as string;

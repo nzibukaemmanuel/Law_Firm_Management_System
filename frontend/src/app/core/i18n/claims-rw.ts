@@ -34,5 +34,9 @@ export const CLAIMS_RW: Record<string, string> = {
   'waiting for the firm to confirm your payment': 'dutegereje ko ikigo cyemeza ubwishyu bwawe',
   'Receipt': 'Rasiti',
   'Seen by your law firm': 'Byabonywe n\'ikigo cyawe',
+  'Correct and send again': 'Gukosora no kongera kohereza',
+  'Fix what the firm could not confirm. The receipt you already sent is kept unless you attach a new one.': 'Kosora ibyo ikigo kitashoboye kwemeza. Inyemezabwishyu wohereje yarabitswe keretse wongeyeho indi nshya.',
+  'Receipt (photo or PDF), optional': 'Inyemezabwishyu (ifoto cyangwa PDF), si itegeko',
+  'The client corrected this report. The firm first said:': 'Umukiriya yakosoye iri tangazo. Ikigo cyabanje kuvuga ko:',
   'Next step': 'Intambwe ikurikira', 'Next hearing': 'Iburanisha rikurikira', 'Add to calendar': 'Ongeraho kuri kalendari',
 };

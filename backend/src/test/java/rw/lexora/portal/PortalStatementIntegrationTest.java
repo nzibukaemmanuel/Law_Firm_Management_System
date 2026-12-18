@@ -55,7 +55,7 @@ class PortalStatementIntegrationTest extends ApiTestBase {
         String rivalMatter = createMatter(lawyer, createClient(lawyer, name(), "Rival"), "Rival matter");
         String inv = issued(acc, m, "Drafting fee", 50000);
         postJson(acc, "/api/v1/billing/invoices/" + inv + "/payments",
-                "{'amount':20000,'method':'MOBILE_MONEY','reference':'MM-%s','paidOn':'%s','idempotencyKey':'key-%s'}".formatted(UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
+                "{'amount':20000,'method':'MOBILE_MONEY','reference':'MM777-%s','paidOn':'%s','idempotencyKey':'key-%s'}".formatted(UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
         String draft = read(postJson(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Draft','quantity':1,'unitAmount':1}]}".formatted(m)), "$.data.summary.id");
         String rival = issued(acc, rivalMatter, "Rival fee", 9000);
         String portal = portalLogin(lawyer, c);
@@ -70,7 +70,7 @@ class PortalStatementIntegrationTest extends ApiTestBase {
         MvcResult st = mvc.perform(as(get("/api/v1/portal/statement.pdf"), portal)).andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_PDF)).andReturn();
         String s = text(st.getResponse().getContentAsByteArray());
-        assertThat(s).contains("Account statement").contains("MM777").contains("50,000").contains("30,000")
+        assertThat(s).contains("Account statement").contains("MM777-").contains("50,000").contains("30,000")
                 .doesNotContain("Rival");
         assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'PORTAL_STATEMENT_DOWNLOADED' and entity_id = ?",
                 Integer.class, c)).isEqualTo(1);

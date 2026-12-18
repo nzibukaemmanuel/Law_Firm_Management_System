@@ -48,6 +48,7 @@ const ADMIN_SETTINGS: { perms: string[]; action: RowAction }[] = [
   { perms: ['SETTINGS_MANAGE'], action: { id: 'sms', label: 'Text messages', icon: 'mail', link: '/admin/sms' } },
   { perms: ['SETTINGS_MANAGE'], action: { id: 'firm', label: 'Firm profile', icon: 'home', link: '/admin/firm' } },
   { perms: ['SETTINGS_MANAGE'], action: { id: 'letters', label: 'Letter templates', icon: 'folder', link: '/admin/letters' } },
+  { perms: ['SETTINGS_MANAGE'], action: { id: 'checklists', label: 'Matter checklists', icon: 'tasks', link: '/admin/checklists' } },
   { perms: ['SETTINGS_MANAGE'], action: { id: 'quarantine', label: 'Quarantined files', icon: 'alert', link: '/admin/quarantine' } },
   { perms: ['PRIVACY_MANAGE'], action: { id: 'privacy', label: 'Data requests', icon: 'shield', link: '/privacy' } },
 ];

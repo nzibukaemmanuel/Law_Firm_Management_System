@@ -95,6 +95,7 @@ export interface InvoiceSummary {
 export interface InvoiceItem { lineNo: number; description: string; quantity: number; unitAmount: number; amount: number; }
 export interface PaymentItem { id: string; amount: number; withheldAmount?: number; whtCertificate?: string; method: string; reference?: string; paidOn: string; recordedBy: string; reversed?: boolean; reversalReason?: string | null; reversedAt?: string | null; proofs?: PaymentProof[]; }
 export interface PaymentProof { id: string; filename: string; sizeBytes: number; uploadedBy: string; uploadedAt: string; }
+export interface PaymentItem { id: string; amount: number; withheldAmount?: number; whtCertificate?: string; method: string; reference?: string; paidOn: string; recordedBy: string; reversed?: boolean; reversalReason?: string | null; reversedAt?: string | null; receiptNumber?: string; }
 export interface CreditNoteItem { id: string; creditNumber: string; amount: number; reason: string; createdBy: string; createdAt: string; }
 export interface RefundItem { id: string; amount: number; method: string; reference?: string; refundedOn: string; reason: string; recordedBy: string; }
 /** A sensitive billing action either ran (invoice) or now waits for a second person (approval). */
@@ -126,7 +127,7 @@ export interface CommunicationItem { id: string; matterReference?: string; chann
 export interface PortalMe { clientName: string; clientReference: string; fullName: string; }
 export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; }
 export interface PortalDocument { id: string; title: string; category?: string; matterReference?: string; versionNo: number; updatedAt: string; }
-export interface PortalInvoice { id: string; invoiceNumber: string; matterReference: string; status: string; total: number; paidAmount: number; balance: number; issuedOn: string; dueDate?: string; lines: { description: string; amount: number }[]; taxAmount?: number; creditedAmount?: number; withheldAmount?: number; refundedAmount?: number; payments?: { paidOn: string; amount: number; method: string }[]; }
+export interface PortalInvoice { id: string; invoiceNumber: string; matterReference: string; status: string; total: number; paidAmount: number; balance: number; issuedOn: string; dueDate?: string; lines: { description: string; amount: number }[]; taxAmount?: number; creditedAmount?: number; withheldAmount?: number; refundedAmount?: number; payments?: { id?: string; paidOn: string; amount: number; method: string; receiptNumber?: string }[]; }
 export interface UploadItem { id: string; clientId: string; clientName: string; matterId?: string; matterReference?: string; filename: string; sizeBytes: number; note?: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; reviewNote?: string; documentId?: string; createdAt: string; }
 export interface AppointmentItem { id: string; clientId: string; clientName: string; matterId?: string; matterReference?: string; preferredStart: string; durationMinutes: number; topic: string; note?: string; status: 'PENDING' | 'CONFIRMED' | 'DECLINED'; responseNote?: string; eventId?: string; createdAt: string; }
 export const CHANNELS = ['CALL', 'MEETING', 'EMAIL', 'LETTER', 'SMS', 'OTHER'];

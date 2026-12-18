@@ -76,6 +76,46 @@ class PortalStatementIntegrationTest extends ApiTestBase {
                 Integer.class, c)).isEqualTo(1);
     }
 
+    /** An issued invoice of 100,000 with a credit of 10,000, a payment of 80,000 + 5,000 tax withheld and a refund of 10,000. */
+    private String settledInvoice(String acc, String matter, String reference) throws Exception {
+        String inv = issued(acc, matter, "Complex fee", 100000);
+        UUID by = jdbc.queryForObject("select id from users where email = (select email from users order by created_at limit 1)", UUID.class);
+        jdbc.update("insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by) values (?::uuid, 80000, 5000, 'RRA-77', 'BANK_TRANSFER', ?, current_date, ?, ?)", inv, reference, "stm-" + UUID.randomUUID(), by);
+        jdbc.update("insert into refunds (invoice_id, amount, method, reference, refunded_on, reason, idempotency_key, recorded_by) values (?::uuid, 10000, 'BANK_TRANSFER', 'RF-1', current_date, 'Overpaid', ?, ?)", inv, "stm-" + UUID.randomUUID(), by);
+        jdbc.update("update invoices set credited_amount = 10000, paid_amount = 80000, withheld_amount = 5000, refunded_amount = 10000, status = 'PARTIALLY_PAID' where id = ?::uuid", inv);
+        return inv;
+    }
+
+    @Test
+    void theStatementAddsUpWithCreditsTaxWithheldAndRefunds() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, name(), "Add");
+        settledInvoice(acc, createMatter(lawyer, c, "Add matter"), "BK-ADD-" + UUID.randomUUID());
+        String portal = portalLogin(lawyer, c);
+        MvcResult st = mvc.perform(as(get("/api/v1/portal/statement.pdf"), portal)).andExpect(status().isOk()).andReturn();
+        String s = text(st.getResponse().getContentAsByteArray());
+        // total 100,000 less credit 10,000 less paid 70,000 (80,000 received, 10,000 refunded) less tax withheld 5,000 = 15,000 owed
+        assertThat(s).contains("100,000").contains("Credit notes").contains("10,000").contains("70,000").contains("Tax withheld").contains("5,000").contains("15,000");
+    }
+
+    @Test
+    void theStatementListsTheCertificateAndTheRefundAndLeavesOutReversedPayments() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, name(), "Lst");
+        String matter = createMatter(lawyer, c, "List matter");
+        String ref = "BK-LST-" + UUID.randomUUID();
+        String inv = settledInvoice(acc, matter, ref);
+        String ghost = "GHOST-" + UUID.randomUUID();
+        UUID by = jdbc.queryForObject("select recorded_by from payments where invoice_id = ?::uuid", UUID.class, inv);
+        UUID gp = UUID.randomUUID();
+        jdbc.update("insert into payments (id, invoice_id, amount, method, reference, paid_on, idempotency_key, recorded_by) values (?, ?::uuid, 1, 'CASH', ?, current_date, ?, ?)", gp, inv, ghost, "stm-" + UUID.randomUUID(), by);
+        jdbc.update("insert into payment_reversals (payment_id, reason, reversed_by) values (?, 'Typed twice', ?)", gp, by);
+        String s = text(mvc.perform(as(get("/api/v1/portal/statement.pdf"), portalLogin(lawyer, c))).andReturn().getResponse().getContentAsByteArray());
+        assertThat(s).contains(ref).contains("RRA-77").contains("Refunds paid back").contains("RF-1").doesNotContain(ghost);
+    }
+
     @Test
     void periodsAreChecked() throws Exception {
         String lawyer = token(user("LAWYER"));

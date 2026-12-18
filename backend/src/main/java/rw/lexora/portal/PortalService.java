@@ -203,8 +203,8 @@ public class PortalService {
             long total = rs.getLong(5);
             long paid = rs.getLong(6);
             LocalDate due = rs.getDate(8) == null ? null : rs.getDate(8).toLocalDate();
-            List<PortalPayment> payments = jdbc.query("select p.paid_on, p.amount, p.method from payments p where p.invoice_id = ? and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id) order by p.paid_on desc, p.recorded_at desc",
-                    (r, k) -> new PortalPayment(r.getDate(1).toLocalDate(), r.getLong(2), r.getString(3)), id);
+            List<PortalPayment> payments = jdbc.query("select p.paid_on, p.amount, p.method, p.id, p.receipt_number from payments p where p.invoice_id = ? and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id) order by p.paid_on desc, p.recorded_at desc",
+                    (r, k) -> new PortalPayment(r.getObject(4, UUID.class), r.getDate(1).toLocalDate(), r.getLong(2), r.getString(3), r.getString(5)), id);
             long subtotal = lines.stream().mapToLong(Line::amount).sum();
             return new PortalInvoice(id, rs.getString(2), rs.getString(3), rs.getString(4), total, paid, rs.getLong(9),
                     rs.getDate(7).toLocalDate(), due, lines, payments, Math.max(0, total - subtotal), rs.getLong(10),

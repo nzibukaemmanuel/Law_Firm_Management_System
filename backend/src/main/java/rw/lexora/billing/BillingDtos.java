@@ -66,6 +66,7 @@ public final class BillingDtos {
 
     /** A file kept as proof of a payment (a bank slip, a Mobile Money screenshot). */
     public record Proof(UUID id, String filename, long sizeBytes, String uploadedBy, Instant uploadedAt) {}
+            Instant recordedAt, boolean reversed, String reversalReason, Instant reversedAt, String receiptNumber) {}
 
     public record Item(int lineNo, String description, BigDecimal quantity, long unitAmount, long amount) {}
 

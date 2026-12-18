@@ -705,7 +705,7 @@ public class InvoiceService {
                 rs.getBigDecimal(3), rs.getLong(4), rs.getLong(5)), id);
         List<Payment> payments = jdbc.query("""
                 select p.id, p.amount, p.withheld_amount, p.wht_certificate, p.method, p.reference, p.paid_on, u.full_name, p.recorded_at,
-                       r.id is not null, r.reason, r.reversed_at
+                       r.id is not null, r.reason, r.reversed_at, p.receipt_number
                 from payments p join users u on u.id = p.recorded_by left join payment_reversals r on r.payment_id = p.id
                 where p.invoice_id = ? order by p.recorded_at
                 """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
@@ -719,6 +719,7 @@ public class InvoiceService {
             Proof proof = new Proof(rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getTimestamp(6).toInstant());
             payments.stream().filter(p -> p.id().equals(payment)).findFirst().ifPresent(p -> p.proofs().add(proof));
         }, id);
+                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13)), id);
         List<CreditNote> credits = jdbc.query("""
                 select c.id, c.credit_number, c.amount, c.reason, u.full_name, c.created_at from credit_notes c
                 join users u on u.id = c.created_by where c.invoice_id = ? order by c.created_at

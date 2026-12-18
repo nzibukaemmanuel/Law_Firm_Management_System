@@ -30,6 +30,8 @@ public class ClientAlertService {
     /** Notification kinds that reach a client, and the group each belongs to. */
     static final Map<String, Group> KINDS = Map.ofEntries(
             Map.entry("PORTAL_MESSAGE", Group.MESSAGES),
+            Map.entry("MATTER_UPDATE", Group.MESSAGES),
+            Map.entry("DOCUMENT_SHARED", Group.DOCUMENTS),
             Map.entry("DOCUMENT_REQUEST", Group.DOCUMENTS),
             Map.entry("SIGNATURE_REQUEST", Group.DOCUMENTS),
             Map.entry("PORTAL_UPLOAD_REVIEWED", Group.DOCUMENTS),

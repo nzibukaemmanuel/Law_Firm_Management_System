@@ -54,7 +54,7 @@ public class UnansweredMessageService {
             Set<UUID> who = new LinkedHashSet<>(jdbc.query("""
                     select distinct a.user_id from matter_assignments a join matters x on x.id = a.matter_id join users u on u.id = a.user_id
                     where a.role = 'LEAD' and u.status = 'ACTIVE'
-                      and (a.matter_id = ? or (? is null and x.client_id = ? and x.status not in ('CLOSED','ARCHIVED')))
+                      and (a.matter_id = ? or (?::uuid is null and x.client_id = ? and x.status not in ('CLOSED','ARCHIVED')))
                     """, (rs, i) -> rs.getObject(1, UUID.class), w.matterId(), w.matterId(), w.clientId()));
             for (UUID u : who) {
                 notifications.create(u, "CLIENT_MESSAGE_WAITING", "A client message has waited two days for a reply", "/clients/" + w.clientId());

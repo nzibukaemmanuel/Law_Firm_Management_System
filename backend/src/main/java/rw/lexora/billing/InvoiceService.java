@@ -364,6 +364,7 @@ public class InvoiceService {
         jdbc.update("update invoices set paid_amount = paid_amount + ? where id = ?", amount, id);
         refreshStatus(id);
         audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", amount, "method", "TRUST"));
+        closeClaimIfSettled(id);
         return jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, id);
     }
 
@@ -392,6 +393,7 @@ public class InvoiceService {
         jdbc.update("update invoices set credited_amount = credited_amount + ? where id = ?", req.amount(), id);
         refreshStatus(id);
         audit.record("CREDIT_NOTE_ISSUED", "INVOICE", id.toString(), Map.of("number", number, "amount", req.amount()));
+        closeClaimIfSettled(id);
         return detail(id);
     }
 

@@ -23,6 +23,7 @@ const NAV: NavItem[] = [
   { label: 'Approvals', path: '/approvals', any: ['APPROVAL_DECIDE', 'BILLING_WRITE', 'PAYMENT_RECORD'], icon: 'check', group: 'Finance' },
   { label: 'Tasks', path: '/tasks', any: ['TASK_READ'], icon: 'tasks', group: 'Work' },
   { label: 'Billing', path: '/billing', any: ['BILLING_READ'], icon: 'receipt', group: 'Finance' },
+  { label: 'Day-end close', path: '/billing/day-end', any: ['BILLING_READ'], icon: 'coins', group: 'Finance' },
   { label: 'Trust accounts', path: '/trust', any: ['TRUST_READ'], icon: 'lock', group: 'Finance' },
   { label: 'Reports', path: '/reports', any: ['REPORT_OPERATIONS', 'REPORT_FINANCE', 'REPORT_STAFF'], icon: 'chart', group: 'Finance' },
   { label: 'Client requests', path: '/portal-requests', any: ['PORTAL_MANAGE', 'PAYMENT_RECORD'], icon: 'inbox', group: 'Practice' },

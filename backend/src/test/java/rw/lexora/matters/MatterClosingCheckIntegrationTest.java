@@ -67,4 +67,13 @@ class MatterClosingCheckIntegrationTest extends ApiTestBase {
         org.assertj.core.api.Assertions.assertThat(((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.items[1].amount")).longValue()).isEqualTo(7000L);
         org.assertj.core.api.Assertions.assertThat(((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.items[2].amount")).longValue()).isEqualTo(50000L);
     }
+
+    @Test
+    void aLawyerWithoutAccessToTheMatterCannotSeeItsClosingCheck() throws Exception {
+        String owner = token(user("LAWYER"));
+        String other = token(user("LAWYER"));
+        String m = createMatter(owner, createClient(owner, name(), "Hidden"), "Private");
+        mvc.perform(as(get("/api/v1/matters/" + m + "/closing-check"), other)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/matters/" + m + "/closing-check")).andExpect(status().isUnauthorized());
+    }
 }

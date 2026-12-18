@@ -18,6 +18,8 @@ function open() {
 }
 
 describe('LetterTemplates', () => {
+  beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+
   it('lists the templates with their on or off status', () => {
     const { el } = open();
     expect(el.textContent).toContain('Engagement letter');

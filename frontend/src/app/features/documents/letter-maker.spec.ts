@@ -27,6 +27,8 @@ function choose(f: ReturnType<typeof open>['f'], id: string) {
 }
 
 describe('LetterMaker', () => {
+  beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+
   it('loads the templates only when opened and shows the filled-in text before saving', () => {
     const { f, ctl } = open();
     expect(document.body.textContent).toContain('Engagement letter');

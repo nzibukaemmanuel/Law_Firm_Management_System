@@ -47,7 +47,7 @@ final class ReportExporter {
     enum Kind { COUNT, MONEY, HOURS }
 
     static Kind kindOf(String report, String column) {
-        if ("finance".equals(report)) return "Invoices".equals(column) || "Entries".equals(column) ? Kind.COUNT : Kind.MONEY;
+        if ("finance".equals(report)) return "Invoices".equals(column) || "Entries".equals(column) || "Payments".equals(column) ? Kind.COUNT : Kind.MONEY;
         if ("staff".equals(report)) return Kind.HOURS;
         return Kind.COUNT;
     }

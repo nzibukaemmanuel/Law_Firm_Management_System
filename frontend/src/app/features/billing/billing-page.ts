@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -180,13 +181,17 @@ const VOID_REASONS = [
             }
             <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
             <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
-            <div><label class="lx-label" for="py-r">Reference</label><input id="py-r" class="lx-input" formControlName="reference" /></div>
+            <div><label class="lx-label" for="py-r">Reference{{ refRequired() ? ' (required)' : ' (optional)' }}</label><input id="py-r" class="lx-input" formControlName="reference" [attr.aria-required]="refRequired()" placeholder="Number on the receipt or statement" (blur)="checkReference()" /></div>
             <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" [max]="maxDate" [attr.min]="d.summary.issuedOn" /></div>
             <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
             <div><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
+            @if (refUses().length) {
+              <p class="rounded-lg bg-warning/10 p-3 text-sm sm:col-span-2" role="status">This reference was already used on invoice {{ refUses()[0].invoiceNumber }} (RWF {{ refUses()[0].amount | number }}, {{ refUses()[0].paidOn }}). Check it is not the same payment entered twice.</p>
+            }
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger sm:col-span-2" role="alert">{{ formError() }}</p> }
             <div class="flex justify-end gap-2 sm:col-span-2">
               <button class="lx-btn-ghost" type="button" (click)="payOpen.set(false)">Cancel</button>
+              @if (duplicateAsked()) { <button class="lx-btn-ghost" type="button" [disabled]="busy()" (click)="recordAnyway(d)">It is a different payment - record it</button> }
               <button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button>
             </div>
           </form>
@@ -502,7 +507,7 @@ export class BillingPage {
     this.voidReason.set('');
     this.voidChoice.set('');
     this.api.get<InvoiceDetail>(`/billing/invoices/${id}`).subscribe({
-      next: (d) => { this.detail.set(d); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); if (intent) this.applyIntent(d, intent); },
+      next: (d) => { this.detail.set(d); this.duplicateAsked.set(false); this.confirmDuplicate.set(false); this.refUses.set([]); this.payForm.reset({ amount: d.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); this.adjust.set(null); if (intent) this.applyIntent(d, intent); },
       error: (e) => this.error.set(errorMessage(e)),
     });
   }
@@ -544,6 +549,17 @@ export class BillingPage {
 
   /** One idempotency key per form submission attempt: a retry after a timeout cannot record twice. */
   private payKey: string | null = null;
+  /** Methods that leave a trace at the bank or operator; the server needs the reference for these. */
+  /** Where the typed reference was used before, shown under the field. */
+  protected readonly refUses = signal<{ invoiceNumber: string; amount: number; paidOn: string }[]>([]);
+  protected checkReference(): void {
+    const ref = (this.payForm.controls.reference.value ?? '').trim();
+    if (!ref) { this.refUses.set([]); return; }
+    this.api.get<{ invoiceNumber: string; amount: number; paidOn: string }[]>('/billing/payments/reference-check?reference=' + encodeURIComponent(ref))
+      .subscribe({ next: (u) => this.refUses.set(u), error: () => this.refUses.set([]) });
+  }
+  protected readonly traceable = ['BANK_TRANSFER', 'MOBILE_MONEY', 'CARD', 'CHEQUE'];
+  protected refRequired(): boolean { return this.traceable.includes(this.payForm.controls.method.value ?? ''); }
   protected pay(d: InvoiceDetail): void {
     const v = this.payForm.getRawValue();
     const withheld = Math.round(v.withheldAmount || 0);
@@ -551,16 +567,26 @@ export class BillingPage {
     if (withheld > 0 && !v.whtCertificate.trim()) { this.formError.set('Enter the withholding tax certificate number.'); return; }
     const dateProblem = this.paymentDateProblem(v.paidOn, d.summary.issuedOn);
     if (dateProblem) { this.formError.set(dateProblem); return; }
+    if (this.refRequired() && !(v.reference ?? '').trim()) { this.formError.set('Enter the reference from the receipt or statement so this payment can be matched.'); return; }
     this.payKey ??= crypto.randomUUID();
     this.busy.set(true);
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {
       amount: Math.round(v.amount), withheldAmount: withheld, whtCertificate: withheld > 0 ? v.whtCertificate.trim() : null,
       method: v.method, reference: v.reference || null, paidOn: v.paidOn, idempotencyKey: this.payKey,
+      confirmDuplicate: this.confirmDuplicate(),
     }).subscribe({
-      next: (r) => { this.payKey = null; this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
-      error: (e) => this.fail(e),
+      next: (r) => { this.payKey = null; this.confirmDuplicate.set(false); this.duplicateAsked.set(false); this.refUses.set([]); this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
+      error: (e) => {
+        this.duplicateAsked.set(e instanceof HttpErrorResponse && (e.error as { error?: { code?: string } } | null)?.error?.code === 'DUPLICATE_REFERENCE');
+        this.fail(e);
+      },
     });
   }
+
+  /** The server said the reference was used before; the person may confirm it is a different payment. */
+  protected readonly duplicateAsked = signal(false);
+  protected readonly confirmDuplicate = signal(false);
+  protected recordAnyway(d: InvoiceDetail): void { this.confirmDuplicate.set(true); this.pay(d); }
 
   /** The same rules the server enforces, so the person sees them before sending. */
   paymentDateProblem(paidOn: string, issuedOn: string | null | undefined): string | null {

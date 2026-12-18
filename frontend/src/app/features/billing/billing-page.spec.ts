@@ -40,6 +40,7 @@ describe('BillingPage', () => {
 
     set('#py-a', '100000');
     set('#py-w', '18000');
+    set('#py-r', 'BK-2026-001');
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     ctl.expectNone('/api/v1/billing/invoices/i1/payments'); // a certificate number is required
     f.detectChanges();
@@ -79,6 +80,9 @@ describe('BillingPage', () => {
     f.detectChanges();
 
     const submit = () => (f.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const ref = f.nativeElement.querySelector('#py-r') as HTMLInputElement;
+    ref.value = 'MM-2026-001';
+    ref.dispatchEvent(new Event('input'));
     submit();
     const first = ctl.expectOne('/api/v1/billing/invoices/i1/payments');
     expect(first.request.body.amount).toBe(118000);

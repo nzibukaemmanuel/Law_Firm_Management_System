@@ -33,6 +33,8 @@ import rw.lexora.matters.MatterService;
 @Transactional
 public class InvoiceService {
     static final Set<String> METHODS = Set.of("CASH", "BANK_TRANSFER", "MOBILE_MONEY", "CARD", "CHEQUE");
+    /** Methods that leave a trace at the bank or operator: the payment must carry the reference printed on that trace. */
+    static final Set<String> TRACEABLE = Set.of("BANK_TRANSFER", "MOBILE_MONEY", "CARD", "CHEQUE");
 
     private final JdbcTemplate jdbc;
     private final MatterAccessService matters;
@@ -250,6 +252,10 @@ public class InvoiceService {
     public InvoiceDetail recordPayment(UUID id, PaymentRequest req) {
         String method = req.method().toUpperCase();
         if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
+        String reference = req.reference() == null || req.reference().isBlank() ? null : req.reference().trim();
+        if (reference == null && TRACEABLE.contains(method)) {
+            throw ApiException.badRequest("REFERENCE_REQUIRED", "Enter the reference from the bank, card or mobile money receipt so the payment can be matched");
+        }
         long withheld = req.withheldAmount() == null ? 0 : req.withheldAmount();
         if (req.amount() + withheld <= 0) throw ApiException.badRequest("NOTHING_TO_RECORD", "Enter the amount received or the tax withheld");
         if (withheld > 0 && (req.whtCertificate() == null || req.whtCertificate().isBlank())) {
@@ -265,6 +271,7 @@ public class InvoiceService {
         }
         if (!"ISSUED".equals(r.status()) && !"PARTIALLY_PAID".equals(r.status())) throw invalid("This invoice cannot take payments");
         requireNotBeforeIssue(id, req.paidOn());
+        requireFreshReference(reference, req.confirmDuplicate());
         long balance = r.balance();
         if (req.amount() + withheld > balance) {
             throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment and tax withheld exceed the balance of " + balance);
@@ -273,7 +280,7 @@ public class InvoiceService {
             jdbc.update("""
                     insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by)
                     values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, id, req.amount(), withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, req.reference(), Date.valueOf(req.paidOn()), req.idempotencyKey(),
+                    """, id, req.amount(), withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, reference, Date.valueOf(req.paidOn()), req.idempotencyKey(),
                     CurrentUser.require().id());
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was already used");
@@ -288,6 +295,28 @@ public class InvoiceService {
         if (!fromClaim && !matched) tellClientOfPayment(id, req.amount() + withheld); // a matched report was already answered above
         if (!fromClaim) closeClaimIfSettled(id);
         return detail(id);
+    }
+
+    /** Where a payment reference has been used before: the invoice, the amount and the date. Case and spaces do not matter. */
+    public record ReferenceUse(String invoiceNumber, long amount, LocalDate paidOn) {}
+
+    @Transactional(readOnly = true)
+    public java.util.List<ReferenceUse> referenceUses(String reference) {
+        if (reference == null || reference.isBlank()) return java.util.List.of();
+        return jdbc.query("""
+                select i.invoice_number, p.amount, p.paid_on from payments p join invoices i on i.id = p.invoice_id
+                where lower(btrim(p.reference)) = lower(btrim(?)) order by p.paid_on desc, p.recorded_at desc limit 5
+                """, (rs, n) -> new ReferenceUse(rs.getString(1), rs.getLong(2), rs.getDate(3).toLocalDate()), reference);
+    }
+
+    /** A reference seen before usually means the same money is being entered twice; the person must confirm it is not. */
+    private void requireFreshReference(String reference, Boolean confirmed) {
+        if (reference == null || Boolean.TRUE.equals(confirmed)) return;
+        var uses = referenceUses(reference);
+        if (uses.isEmpty()) return;
+        ReferenceUse u = uses.get(0);
+        throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_REFERENCE", "The reference " + reference + " was already used on invoice "
+                + u.invoiceNumber() + " (RWF " + String.format("%,d", u.amount()) + " on " + u.paidOn() + "). Check it is not the same payment entered twice.");
     }
 
     /**

@@ -140,6 +140,13 @@ public class BillingController {
         return ResponseEntity.status(o.approval() == null ? HttpStatus.OK : HttpStatus.ACCEPTED).body(ApiResponse.ok(o));
     }
 
+    /** Has this payment reference been used before? Lets the form warn while the person types. */
+    @GetMapping("/payments/reference-check")
+    @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
+    public ApiResponse<java.util.List<InvoiceService.ReferenceUse>> referenceCheck(@RequestParam String reference) {
+        return ApiResponse.ok(invoices.referenceUses(reference));
+    }
+
     @PostMapping("/invoices/{id}/payments")
     @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
     public ApiResponse<InvoiceDetail> pay(@PathVariable UUID id, @Valid @RequestBody PaymentRequest req) {

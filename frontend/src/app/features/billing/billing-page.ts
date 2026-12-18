@@ -63,7 +63,7 @@ const VOID_REASONS = [
       <div class="lx-card mt-4 overflow-x-auto p-0">
         <table class="lx-table">
           <thead class="border-b border-navy/10 bg-soft text-xs uppercase tracking-wide text-navy/70">
-            <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Client / matter</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3 text-right">Balance</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
+            <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Client / matter</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3 text-right">Paid</th><th class="px-4 py-3 text-right">Balance</th><th class="px-4 py-3">Due</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             @for (i of paging.rows(); track i.id) {
@@ -71,6 +71,7 @@ const VOID_REASONS = [
                 <td class="px-4 py-3 font-medium">{{ i.invoiceNumber || 'Draft' }}</td>
                 <td class="px-4 py-3">{{ i.clientName }}<span class="block text-xs text-navy/70">{{ i.matterReference || 'No matter' }}</span></td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.total) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.paidAmount) }}</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
                 <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="badge(i.status)">{{ pretty(i.status) }}</span></td>

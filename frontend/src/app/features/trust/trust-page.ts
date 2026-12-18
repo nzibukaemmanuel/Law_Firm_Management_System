@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage } from '../../core/api.service';
+import { downloadFile } from '../../core/ui/list-export';
 import { AuthService } from '../../core/auth/auth.service';
 import { ClientSummary, PAYMENT_METHODS, TrustAccount, TrustEntry, TrustReconciliation, TrustResult, TrustSummary, pretty, rwf } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
@@ -29,7 +30,11 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h1 class="font-serif text-3xl font-semibold text-navy">Trust accounts</h1>
           <p class="text-navy/60">Money the firm holds for clients. This is a record only; amounts are in Rwandan francs.</p></div>
+        <div class="flex flex-wrap gap-2">
+        <button class="lx-btn-ghost" type="button" (click)="pdf('/trust/accounts.pdf', 'trust-balances.pdf')" [disabled]="downloading()">Balances (PDF)</button>
+        <button class="lx-btn-ghost" type="button" (click)="pdf('/trust/reconciliations.pdf', 'trust-reconciliations.pdf')" [disabled]="downloading()">Reconciliations (PDF)</button>
         @for (b of headerButtons(); track b.id) { <button class="lx-btn-primary" type="button" (click)="act(b.id)">{{ b.label }}</button> }
+        </div>
       </div>
       @if (notice()) { <p class="mt-4 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
@@ -106,6 +111,7 @@ const KIND_LABEL: Record<string, string> = { DEPOSIT: 'Deposit', WITHDRAWAL: 'Wi
     @if (ledger(); as l) {
       <lx-modal [heading]="'Ledger: ' + l.clientName" (closed)="ledger.set(null)">
         <p class="text-sm text-navy/60">Balance held: <strong class="text-navy">{{ rwf(l.balance) }}</strong>. Entries are never edited; a mistake is corrected by a reversal.</p>
+        <button class="lx-btn-ghost mt-2" type="button" (click)="pdf('/trust/accounts/' + l.clientId + '/ledger.pdf', 'trust-ledger.pdf')" [disabled]="downloading()">Download ledger (PDF)</button>
         <div class="mt-3 max-h-96 overflow-auto">
           <table class="lx-table">
             <thead><tr><th class="p-2">Date</th><th class="p-2">What</th><th class="p-2 text-right">Amount</th><th class="p-2"><span class="sr-only">Actions</span></th></tr></thead>
@@ -178,6 +184,14 @@ export class TrustPage {
   protected readonly error = signal<string | null>(null);
   protected readonly paging = new ClientPaging(() => this.accounts());
   protected readonly canWrite = computed(() => this.auth.hasAny(['TRUST_WRITE']));
+  protected readonly downloading = signal(false);
+
+  /** Downloads a printable trust record; the server records each download in the audit trail. */
+  protected pdf(path: string, filename: string): void {
+    this.downloading.set(true);
+    downloadFile(this.api, path, {}, filename, (e) => { this.downloading.set(false); this.error.set(e); });
+  }
+
   protected readonly canReconcile = computed(() => this.auth.hasAny(['TRUST_RECONCILE']));
   protected readonly methods = PAYMENT_METHODS;
   private readonly fb = inject(FormBuilder).nonNullable;

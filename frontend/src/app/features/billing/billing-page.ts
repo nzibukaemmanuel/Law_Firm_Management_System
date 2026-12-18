@@ -104,7 +104,10 @@ const VOID_REASONS = [
         @if (d.voidReason) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm">Voided: {{ d.voidReason }}</p> }
         <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Payments</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
-          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/70">by {{ p.recordedBy }}</span></span><span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
+          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5" [class.opacity-60]="p.reversed"><span [class.line-through]="p.reversed">{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/70">by {{ p.recordedBy }}</span></span>
+            @if (p.reversed) { <span class="text-xs text-danger">Reversed: {{ p.reversalReason }}</span> }
+            @else if (canReverse() && p.method !== 'TRUST' && d.summary.status !== 'VOID') { <button type="button" class="text-xs underline" [attr.aria-label]="'Reverse payment of ' + rwf(p.amount)" (click)="startReverse(p.id)">Reverse</button> }
+            <span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
           } @empty { <li class="py-1.5 text-navy/70">No payments yet.</li> }
         </ul>
         @if (d.creditNotes?.length) {

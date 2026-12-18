@@ -163,6 +163,7 @@ public class PaymentClaimService {
         String reference = req.reference() != null ? req.reference() : c.reference();
         invoices.recordPayment(c.invoiceId(), new PaymentRequest(amount, 0L, null, method, reference, paidOn, "claim-" + claimId, req.confirmDuplicate()));
         jdbc.update("update payment_claims set status = 'ACCEPTED', decided_by = ?, decided_at = now() where id = ?", CurrentUser.require().id(), claimId);
+        invoices.keepClaimReceiptAsProof(claimId, "claim-" + claimId); // the client's receipt becomes the proof of the payment
         audit.record("PAYMENT_CLAIM_ACCEPTED", "INVOICE", c.invoiceId().toString(), Map.of("claimId", claimId.toString(), "amount", amount));
         tell(c.createdBy(), "PAYMENT_CLAIM_ACCEPTED", "The firm confirmed your payment. Thank you.");
     }

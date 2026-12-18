@@ -30,7 +30,7 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         return token(u);
     }
 
-    private MvcResult put(String token, String path, String body) throws Exception {
+    private MvcResult putJson(String token, String path, String body) throws Exception {
         return mvc.perform(as(put(path), token).contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
     }
 
@@ -44,12 +44,12 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         String c = createClient(lawyer, name(), "Step");
         String m = createMatter(lawyer, c, "Step matter");
         String portal = portalLogin(lawyer, c);
-        MvcResult r = put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':'We are preparing your reply to the court','on':'2027-01-20'}");
+        MvcResult r = putJson(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':'We are preparing your reply to the court','on':'2027-01-20'}");
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
         mvc.perform(as(get("/api/v1/portal/matters"), portal)).andExpect(jsonPath("$.data[0].nextStep").value("We are preparing your reply to the court"))
                 .andExpect(jsonPath("$.data[0].nextStepOn").value("2027-01-20"));
         mvc.perform(as(get("/api/v1/matters/" + m + "/client-updates/next-step"), lawyer)).andExpect(jsonPath("$.data.text").value("We are preparing your reply to the court"));
-        put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':''}");
+        putJson(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':''}");
         mvc.perform(as(get("/api/v1/portal/matters"), portal)).andExpect(jsonPath("$.data[0].nextStep").doesNotExist());
     }
 
@@ -57,7 +57,7 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
     void aDateAloneIsRefused() throws Exception {
         String lawyer = token(user("LAWYER"));
         String m = createMatter(lawyer, createClient(lawyer, name(), "Date"), "Date matter");
-        MvcResult r = put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'on':'2027-01-20'}");
+        MvcResult r = putJson(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'on':'2027-01-20'}");
         assertThat(r.getResponse().getStatus()).isEqualTo(400);
         assertThat(r.getResponse().getContentAsString()).contains("NEXT_STEP_REQUIRED");
     }
@@ -68,8 +68,8 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         String m = createMatter(lawyer, c, "Told matter");
         portalLogin(lawyer, c);
         String body = "{'text':'Waiting for the court to set a date'}";
-        put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", body);
-        put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", body);
+        putJson(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", body);
+        putJson(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", body);
         Long n = jdbc.queryForObject("select count(*) from notifications n join client_users cu on cu.user_id = n.user_id where cu.client_id = ?::uuid and n.title like 'The next step%'", Long.class, c);
         assertThat(n).isEqualTo(1);
     }
@@ -79,7 +79,7 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         String lawyer = token(user("LAWYER"));
         String other = token(user("LAWYER"));
         String m = createMatter(lawyer, createClient(lawyer, name(), "Mine"), "Not theirs");
-        assertThat(put(other, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':'x'}").getResponse().getStatus()).isEqualTo(404);
+        assertThat(putJson(other, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':'x'}").getResponse().getStatus()).isEqualTo(404);
     }
     @Test
     void theNextHearingShowsDateAndCourtButNotTheInternalTitle() throws Exception {

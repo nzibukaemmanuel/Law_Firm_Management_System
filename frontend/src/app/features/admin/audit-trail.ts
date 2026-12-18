@@ -45,7 +45,8 @@ interface Facets { actions: string[]; entityTypes: string[] }
         <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
           <button class="lx-btn-primary" type="submit">Search</button>
           <button class="lx-btn-ghost" type="button" (click)="clear()">Clear</button>
-          <button class="lx-btn-ghost ml-auto" type="button" (click)="exportCsv()" [disabled]="exporting()">Download as spreadsheet</button>
+          <button class="lx-btn-ghost ml-auto" type="button" (click)="exportFile('csv')" [disabled]="exporting()">Download as spreadsheet</button>
+          <button class="lx-btn-ghost" type="button" (click)="exportFile('pdf')" [disabled]="exporting()">Download as PDF</button>
         </div>
       </form>
 
@@ -104,10 +105,10 @@ export class AuditTrail {
   }
 
   /** Downloads what the current filters match (the newest 5000 entries). */
-  protected exportCsv(): void {
+  protected exportFile(ext: 'csv' | 'pdf'): void {
     this.exporting.set(true);
-    this.api.blob(`/audit/export.csv?${this.query()}`).subscribe({
-      next: (r) => { saveBlob(r.body as Blob, 'audit-trail.csv'); this.exporting.set(false); },
+    this.api.blob(`/audit/export.${ext}?${this.query()}`).subscribe({
+      next: (r) => { saveBlob(r.body as Blob, `audit-trail.${ext}`); this.exporting.set(false); },
       error: (e) => { this.error.set(errorMessage(e)); this.exporting.set(false); },
     });
   }

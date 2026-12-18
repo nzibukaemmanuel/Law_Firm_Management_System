@@ -62,7 +62,7 @@ public final class BillingDtos {
             String recordedBy, Instant recordedAt) {}
 
     public record Payment(UUID id, long amount, long withheldAmount, String whtCertificate, String method, String reference, LocalDate paidOn, String recordedBy,
-            Instant recordedAt, boolean reversed, String reversalReason, Instant reversedAt) {}
+            Instant recordedAt, boolean reversed, String reversalReason, Instant reversedAt, String receiptNumber) {}
 
     public record Item(int lineNo, String description, BigDecimal quantity, long unitAmount, long amount) {}
 

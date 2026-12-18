@@ -33,4 +33,21 @@ class UnansweredMessageIntegrationTest extends ApiTestBase {
         String client = createClient(t, name(), "Wait");
         return new Setup(lead, client, createMatter(t, client, "Waiting matter"));
     }
+    @Test
+    void aMessageWaitingTwoDaysIsRaisedOnceWithTheLead() throws Exception {
+        Setup s = setup();
+        message(s.client(), s.matter(), "CLIENT", s.lead(), "3 days");
+        watch.runOnce();
+        assertThat(told(s.lead())).isEqualTo(1);
+        watch.runOnce();
+        assertThat(told(s.lead())).isEqualTo(1);
+    }
+
+    @Test
+    void aFreshMessageIsNotRaisedYet() throws Exception {
+        Setup s = setup();
+        message(s.client(), s.matter(), "CLIENT", s.lead(), "20 hours");
+        watch.runOnce();
+        assertThat(told(s.lead())).isZero();
+    }
 }

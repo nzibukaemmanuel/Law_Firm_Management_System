@@ -47,4 +47,14 @@ class OverpaymentToTrustIntegrationTest extends ApiTestBase {
         Assertions.assertTrue(r.getResponse().getContentAsString().contains("30000"), "the message names the excess");
         Assertions.assertEquals(0, trustBalance(s[1]));
     }
+    @Test
+    void theExcessGoesToTrustAndTheInvoiceIsPaid() throws Exception {
+        String[] s = issued();
+        MvcResult r = pay(s, 130000, 0, ",'excessToTrust':true");
+        Assertions.assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        Assertions.assertEquals(100000, ((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.summary.paidAmount")).longValue());
+        Assertions.assertEquals(0, ((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.summary.balance")).longValue());
+        Assertions.assertEquals(30000, ((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.payments[0].excessToTrust")).longValue());
+        Assertions.assertEquals(30000, trustBalance(s[1]));
+    }
 }

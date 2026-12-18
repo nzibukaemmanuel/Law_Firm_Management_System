@@ -362,6 +362,7 @@ public class InvoiceService {
     public Outcome recordRefund(UUID id, RefundRequest req) {
         String method = req.method().toUpperCase();
         if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
+        requireNotFuture(req.refundedOn(), "The refund date cannot be in the future");
         Row r = lock(id);
         if (!approvals.required()) return new Outcome(applyRefund(id, req, CurrentUser.require().id()), null);
         checkRefund(r, req);

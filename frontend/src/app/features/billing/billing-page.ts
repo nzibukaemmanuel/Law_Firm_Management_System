@@ -163,7 +163,7 @@ const VOID_REASONS = [
             <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
             <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
             <div><label class="lx-label" for="py-r">Reference</label><input id="py-r" class="lx-input" formControlName="reference" /></div>
-            <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" /></div>
+            <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" [max]="maxDate" /></div>
             <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
             <div><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger sm:col-span-2" role="alert">{{ formError() }}</p> }

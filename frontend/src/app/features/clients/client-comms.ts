@@ -74,6 +74,7 @@ import { SignatureRequests } from './signature-requests';
                 @if (canDeleteMessage() && deleting()?.id !== m.id) { <button class="text-xs text-danger hover:underline" type="button" (click)="startDelete(m)">Delete</button> }
               </div>
               <p class="mt-1 whitespace-pre-line">{{ m.body }}</p>
+              @if (m.senderKind === 'STAFF') { <p class="mt-1 text-xs text-navy/70" data-testid="seen">@if (m.readAt) { Seen by the client - {{ m.readAt | date: 'medium' }} } @else { Not seen yet }</p> }
               @for (f of m.attachments ?? []; track f.id) {
                 <button type="button" class="mt-1 block text-left text-xs text-slate underline" (click)="downloadAttachment(f)">{{ f.filename }} ({{ (f.sizeBytes / 1024).toFixed(0) }} KB)</button>
               }

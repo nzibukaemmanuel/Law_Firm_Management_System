@@ -24,4 +24,21 @@ class SearchApiIntegrationTest extends ApiTestBase {
     private MvcResult postJson(String token, String path, String body) throws Exception {
         return mvc.perform(as(post(path), token).contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
     }
+    @Test
+    void aLawyerFindsTheirClientAndMatterByOneWord() throws Exception {
+        String t = token(user("LAWYER"));
+        String w = word();
+        String client = createClient(t, w, "Holdings");
+        createMatter(t, client, w + " land dispute");
+        mvc.perform(as(get("/api/v1/search?q=" + w), t)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.groups[?(@.type=='CLIENT')].hits[0].id").value(client))
+                .andExpect(jsonPath("$.data.groups[?(@.type=='MATTER')].hits[0].title").value(w + " land dispute"));
+    }
+
+    @Test
+    void aShortOrEmptyQueryFindsNothing() throws Exception {
+        String t = token(user("LAWYER"));
+        Assertions.assertTrue(types(t, "a").isEmpty());
+        Assertions.assertTrue(types(t, "").isEmpty());
+    }
 }

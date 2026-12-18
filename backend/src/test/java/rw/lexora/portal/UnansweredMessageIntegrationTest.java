@@ -75,4 +75,24 @@ class UnansweredMessageIntegrationTest extends ApiTestBase {
         watch.runOnce();
         assertThat(told(s.lead())).isZero();
     }
+    @Test
+    void aGeneralMessageGoesToTheLeadOfTheClientsOpenMatter() throws Exception {
+        Setup s = setup();
+        jdbc.update("""
+                insert into messages (client_id, sender_user_id, sender_kind, body, created_at)
+                values (?::uuid, ?, 'CLIENT', 'General question', now() - interval '3 days')
+                """, s.client(), s.lead().getId());
+        watch.runOnce();
+        assertThat(told(s.lead())).isEqualTo(1);
+    }
+
+    @Test
+    void theNotificationCarriesNoMessageText() throws Exception {
+        Setup s = setup();
+        jdbc.update("insert into messages (client_id, matter_id, sender_user_id, sender_kind, body, created_at) values (?::uuid, ?::uuid, ?, 'CLIENT', 'Secret settlement figure', now() - interval '3 days')",
+                s.client(), s.matter(), s.lead().getId());
+        watch.runOnce();
+        String text = jdbc.queryForObject("select string_agg(title || coalesce(link, ''), ' ') from notifications where user_id = ? and kind = 'CLIENT_MESSAGE_WAITING'", String.class, s.lead().getId());
+        assertThat(text).doesNotContain("Secret");
+    }
 }

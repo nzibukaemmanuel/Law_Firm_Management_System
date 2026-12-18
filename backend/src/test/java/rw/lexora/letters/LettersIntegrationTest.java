@@ -55,4 +55,27 @@ class LettersIntegrationTest extends ApiTestBase {
         String m = createMatter(lawyer, createClient(lawyer, name(), "Off"), "Off matter");
         Assertions.assertEquals(409, send("POST", lawyer, "/api/v1/matters/" + m + "/letters/preview", "{'templateId':'%s'}".formatted(read(r, "$.data.id"))).getResponse().getStatus());
     }
+
+    @Test
+    void previewFillsTheMatterDetailsAndTheLetterIsSavedAsAPdfOnTheMatter() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String lawyer = token(user("LAWYER"));
+        String first = name();
+        String client = createClient(lawyer, first, "Letterco");
+        String m = createMatter(lawyer, client, "Boundary dispute");
+        String tpl = template(admin, "Dear {{client.name}},\\n\\nRe: {{matter.title}} ({{matter.reference}}).\\n\\nYours, {{lead.name}} - {{today}} - {{matter.caseNumber}}");
+        MvcResult p = send("POST", lawyer, "/api/v1/matters/" + m + "/letters/preview", "{'templateId':'%s'}".formatted(tpl));
+        Assertions.assertEquals(200, p.getResponse().getStatus(), p.getResponse().getContentAsString());
+        String text = read(p, "$.data.text");
+        Assertions.assertTrue(text.contains("Dear " + first + " Letterco,"), text);
+        Assertions.assertTrue(text.contains("Boundary dispute"), text);
+        Assertions.assertFalse(text.contains("{{"), text);
+        Assertions.assertTrue(p.getResponse().getContentAsString().contains("matter.caseNumber"), "an empty value is reported as missing");
+        MvcResult g = send("POST", lawyer, "/api/v1/matters/" + m + "/letters", "{'templateId':'%s','title':'Letter of engagement'}".formatted(tpl));
+        Assertions.assertEquals(201, g.getResponse().getStatus(), g.getResponse().getContentAsString());
+        String doc = read(g, "$.data.id");
+        byte[] bytes = mvc.perform(as(get("/api/v1/documents/" + doc + "/download"), lawyer)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        Assertions.assertEquals("%PDF", new String(bytes, 0, 4));
+        mvc.perform(as(get("/api/v1/documents?matterId=" + m), lawyer)).andExpect(jsonPath("$.data.items[0].title").value("Letter of engagement"));
+    }
 }

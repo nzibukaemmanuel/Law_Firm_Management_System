@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
 public class ClientReminderService {
     private static final Logger log = LoggerFactory.getLogger(ClientReminderService.class);
 
+    /** An invoice the client still has to pay: open, with something left after payments, credits, withheld tax and refunds. */
+    private static final String STILL_OWED = "i.status in ('ISSUED', 'PARTIALLY_PAID') and i.paid_amount < i.total";
+
     private final JdbcTemplate jdbc;
     private final ClientSmsService sms;
 
@@ -57,7 +60,7 @@ public class ClientReminderService {
     private int invoices(String kind, String dateRule, LocalDate from, LocalDate to) {
         List<UUID[]> rows = jdbc.query("""
                 select i.id, cu.user_id from invoices i join client_users cu on cu.client_id = i.client_id
-                 where i.status in ('ISSUED', 'PARTIALLY_PAID') and i.paid_amount < i.total and
+                 where """ + STILL_OWED + """ and
                 """ + dateRule + """
                    and not exists (select 1 from client_reminders r where r.kind = ? and r.ref_id = i.id and r.user_id = cu.user_id)
                 """, (rs, i) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)},

@@ -527,6 +527,8 @@ export class BillingPage {
     const withheld = Math.round(v.withheldAmount || 0);
     if (this.payForm.invalid || (v.amount < 1 && withheld < 1)) { this.formError.set('Enter the amount received or the tax withheld.'); return; }
     if (withheld > 0 && !v.whtCertificate.trim()) { this.formError.set('Enter the withholding tax certificate number.'); return; }
+    const dateProblem = this.paymentDateProblem(v.paidOn, d.summary.issuedOn);
+    if (dateProblem) { this.formError.set(dateProblem); return; }
     this.payKey ??= crypto.randomUUID();
     this.busy.set(true);
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {
@@ -536,6 +538,14 @@ export class BillingPage {
       next: (r) => { this.payKey = null; this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
       error: (e) => this.fail(e),
     });
+  }
+
+  /** The same rules the server enforces, so the person sees them before sending. */
+  paymentDateProblem(paidOn: string, issuedOn: string | null | undefined): string | null {
+    if (!paidOn) return 'Enter the date the money was received.';
+    if (paidOn > this.maxDate) return 'The payment date cannot be in the future.';
+    if (issuedOn && paidOn < issuedOn) return 'The payment date is before the invoice was issued on ' + issuedOn + '.';
+    return null;
   }
 
   protected credit(d: InvoiceDetail): void {

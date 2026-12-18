@@ -121,4 +121,21 @@ class DeadlineRemindersIntegrationTest extends ApiTestBase {
         reminders.runOnce();
         Assertions.assertEquals(0, told(me, "EVENT_MISSED"));
     }
+    @Test
+    void aTaskTwoDaysOverdueIsToldToTheLeadAndTheCreatorNotTheAssignee() throws Exception {
+        User lead = user("LAWYER");
+        User assignee = user("LAWYER");
+        String t = token(lead);
+        String m = matter(t);
+        jdbc.update("insert into matter_assignments (matter_id, user_id, role) values (?::uuid, ?, 'SUPPORTING')", m, assignee.getId());
+        String task = read(mvc.perform(as(post("/api/v1/tasks"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'title':'File the reply','matterId':'%s','assigneeId':'%s','dueDate':'%s'}".formatted(m, assignee.getId(), java.time.LocalDate.now()))))
+                .andExpect(status().isCreated()).andReturn(), "$.data.id");
+        jdbc.update("update tasks set due_date = current_date - 3 where id = ?::uuid", task);
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(lead, "TASK_OVERDUE"));
+        Assertions.assertEquals(0, told(assignee, "TASK_OVERDUE"));
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(lead, "TASK_OVERDUE"), "once per due date");
+    }
 }

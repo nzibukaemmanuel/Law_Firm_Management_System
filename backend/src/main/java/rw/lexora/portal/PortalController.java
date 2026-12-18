@@ -20,9 +20,12 @@ public class PortalController {
     private final rw.lexora.billing.InvoiceService invoices;
     private final rw.lexora.billing.StatementService statements;
     private final DocumentRequestService docRequests;
+    private final rw.lexora.billing.ReceiptService receipts;
 
     public PortalController(PortalService service, rw.lexora.billing.InvoiceService invoices,
-                            rw.lexora.billing.StatementService statements, DocumentRequestService docRequests) {
+                            rw.lexora.billing.StatementService statements, DocumentRequestService docRequests,
+                            rw.lexora.billing.ReceiptService receipts) {
+        this.receipts = receipts;
         this.service = service;
         this.invoices = invoices;
         this.statements = statements;
@@ -32,6 +35,12 @@ public class PortalController {
     @GetMapping("/invoices/{id}/pdf")
     public ResponseEntity<byte[]> invoicePdf(@PathVariable UUID id) {
         return pdf(invoices.pdfForClient(id, service.currentClientId()), "invoice.pdf");
+    }
+
+    /** The receipt for a payment the firm recorded on one of this client's invoices. */
+    @GetMapping("/payments/{id}/receipt.pdf")
+    public ResponseEntity<byte[]> receipt(@PathVariable UUID id) {
+        return pdf(receipts.forClient(id, service.currentClientId()), "receipt.pdf");
     }
 
     /** Invoices issued in a period (default: the last 12 months) with what was paid and what is still owed. */

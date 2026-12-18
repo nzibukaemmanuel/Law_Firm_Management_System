@@ -16,10 +16,12 @@ import rw.lexora.common.api.PageResponse;
 public class BillingController {
     private final InvoiceService invoices;
     private final TimeExpenseService entries;
+    private final ReceiptService receipts;
 
-    public BillingController(InvoiceService invoices, TimeExpenseService entries) {
+    public BillingController(InvoiceService invoices, TimeExpenseService entries, ReceiptService receipts) {
         this.invoices = invoices;
         this.entries = entries;
+        this.receipts = receipts;
     }
 
     @PostMapping("/time-entries")
@@ -87,6 +89,17 @@ public class BillingController {
         return ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_PDF)
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
                         org.springframework.http.ContentDisposition.attachment().filename("invoice-" + id + ".pdf").build().toString())
+                .header("X-Content-Type-Options", "nosniff").body(bytes);
+    }
+
+    /** The receipt for one recorded payment. */
+    @GetMapping("/invoices/{id}/payments/{paymentId}/receipt.pdf")
+    @PreAuthorize("hasAuthority('BILLING_READ')")
+    public ResponseEntity<byte[]> receipt(@PathVariable UUID id, @PathVariable UUID paymentId) {
+        byte[] bytes = receipts.forStaff(id, paymentId);
+        return ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment().filename("receipt-" + paymentId + ".pdf").build().toString())
                 .header("X-Content-Type-Options", "nosniff").body(bytes);
     }
 

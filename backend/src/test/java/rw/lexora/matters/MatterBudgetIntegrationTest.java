@@ -1,0 +1,53 @@
+package rw.lexora.matters;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import rw.lexora.identity.domain.User;
+import rw.lexora.support.ApiTestBase;
+
+/** A matter fee budget: used = invoiced + billable work not yet invoiced; the lead is told once at 80% and at 100%. */
+class MatterBudgetIntegrationTest extends ApiTestBase {
+    @Autowired MatterBudgetService budgets;
+
+    private String name() { return "Bu" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    private MvcResult setBudget(String token, String matter, String amount) throws Exception {
+        return mvc.perform(as(MockMvcRequestBuilders.put("/api/v1/matters/" + matter + "/budget"), token)
+                .contentType(MediaType.APPLICATION_JSON).content(json("{'amount':" + amount + "}"))).andReturn();
+    }
+
+    private String status(String token, String matter) throws Exception {
+        return mvc.perform(as(get("/api/v1/matters/" + matter + "/budget"), token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private void time(User u, String matter, int hours, int rate) {
+        jdbc.update("insert into time_entries (matter_id, user_id, work_date, hours, hourly_rate, billable, description) values (?::uuid, ?, current_date, ?, ?, true, 'Work')", matter, u.getId(), hours, rate);
+    }
+
+    private int notices(User u, String matter) {
+        return jdbc.queryForObject("select count(*) from notifications where user_id = ? and kind = 'MATTER_BUDGET' and link = ?", Integer.class, u.getId(), "/matters/" + matter);
+    }
+
+    @Test
+    void withoutABudgetThereIsNoLevelAndWithOneTheUsedShareIsShown() throws Exception {
+        User lead = user("LAWYER");
+        String t = token(lead);
+        String m = createMatter(t, createClient(t, name(), "Bud"), "Budget matter");
+        Assertions.assertEquals("NONE", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        time(lead, m, 2, 10000);
+        MvcResult r = setBudget(t, m, "100000");
+        Assertions.assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        String s = status(t, m);
+        Assertions.assertEquals(20, (int) com.jayway.jsonpath.JsonPath.read(s, "$.data.percent"));
+        Assertions.assertEquals(20000, (int) com.jayway.jsonpath.JsonPath.read(s, "$.data.unbilled"));
+        Assertions.assertEquals("OK", com.jayway.jsonpath.JsonPath.read(s, "$.data.level"));
+    }
+}

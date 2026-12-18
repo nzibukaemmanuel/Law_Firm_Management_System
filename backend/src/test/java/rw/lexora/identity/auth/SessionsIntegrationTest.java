@@ -53,7 +53,7 @@ class SessionsIntegrationTest extends ApiTestBase {
                 .andExpect(status().isNoContent());
         mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(phone))).andExpect(status().isUnauthorized());
         assertThat(JsonPath.<List<String>>read(sessions(laptop), "$.data[*].device")).containsExactly("Chrome on Windows");
-        String mine = JsonPath.<List<String>>read(sessions(laptop), "$.data[0].id").get(0).toString();
+        String mine = JsonPath.<String>read(sessions(laptop), "$.data[0].id");
         mvc.perform(delete("/api/v1/auth/sessions/" + mine).header("Authorization", "Bearer " + access(laptop)).cookie(cookie(laptop)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("CURRENT_SESSION"));
     }
@@ -63,7 +63,7 @@ class SessionsIntegrationTest extends ApiTestBase {
         MvcResult a = signIn(user("LAWYER"), CHROME);
         User other = user("LAWYER");
         MvcResult b = signIn(other, PHONE);
-        String theirs = JsonPath.<List<String>>read(sessions(b), "$.data[0].id").get(0).toString();
+        String theirs = JsonPath.<String>read(sessions(b), "$.data[0].id");
         mvc.perform(delete("/api/v1/auth/sessions/" + theirs).header("Authorization", "Bearer " + access(a)).cookie(cookie(a)))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(b))).andExpect(status().isOk());

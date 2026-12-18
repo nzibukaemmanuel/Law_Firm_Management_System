@@ -132,7 +132,7 @@ public class CalendarService {
         }
         jdbc.update("""
                 update calendar_events set starts_at = ?, ends_at = ?, status_reason = ?, reschedule_count =
-                reschedule_count + 1, reminder_sent_at = null, updated_at = now() where id = ?
+                reschedule_count + 1, reminder_sent_at = null, reminder_stage = 0, missed_alerted_at = null, updated_at = now() where id = ?
                 """, Timestamp.from(req.startsAt()), req.endsAt() == null ? null : Timestamp.from(req.endsAt()),
                 req.reason().trim(), id);
         tell(id, "EVENT_RESCHEDULED", "A " + row.type().toLowerCase() + " was rescheduled");

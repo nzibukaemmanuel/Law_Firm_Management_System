@@ -41,4 +41,18 @@ class LettersIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(409, send("POST", admin, "/api/v1/letter-templates", "{'name':'X','body':'Hi'}").getResponse().getStatus());
         Assertions.assertEquals(200, send("PUT", admin, "/api/v1/letter-templates/" + id, "{'name':'%s','body':'Dear {{client.name}}, new'}".formatted(name())).getResponse().getStatus());
     }
+
+    @Test
+    void aSwitchedOffTemplateIsHiddenFromWritersButStillManaged() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String lawyer = token(user("LAWYER"));
+        String n = name();
+        MvcResult r = send("POST", admin, "/api/v1/letter-templates", "{'name':'%s','body':'Hello','active':false}".formatted(n));
+        Assertions.assertEquals(201, r.getResponse().getStatus());
+        Assertions.assertFalse(mvc.perform(as(get("/api/v1/letter-templates"), lawyer)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString().contains(n));
+        Assertions.assertTrue(mvc.perform(as(get("/api/v1/letter-templates/manage"), admin)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString().contains(n));
+        mvc.perform(as(get("/api/v1/letter-templates/manage"), lawyer)).andExpect(status().isForbidden());
+        String m = createMatter(lawyer, createClient(lawyer, name(), "Off"), "Off matter");
+        Assertions.assertEquals(409, send("POST", lawyer, "/api/v1/matters/" + m + "/letters/preview", "{'templateId':'%s'}".formatted(read(r, "$.data.id"))).getResponse().getStatus());
+    }
 }

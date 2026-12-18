@@ -33,6 +33,8 @@ import rw.lexora.matters.MatterService;
 @Transactional
 public class InvoiceService {
     static final Set<String> METHODS = Set.of("CASH", "BANK_TRANSFER", "MOBILE_MONEY", "CARD", "CHEQUE");
+    /** Methods that leave a trace at the bank or operator: the payment must carry the reference printed on that trace. */
+    static final Set<String> TRACEABLE = Set.of("BANK_TRANSFER", "MOBILE_MONEY", "CARD", "CHEQUE");
 
     private final JdbcTemplate jdbc;
     private final MatterAccessService matters;

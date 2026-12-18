@@ -84,4 +84,41 @@ class DeadlineRemindersIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(1, told(lead, "EVENT_REMINDER"));
         Assertions.assertEquals(1, told(support, "EVENT_REMINDER"));
     }
+    @Test
+    void reschedulingStartsTheStepsAgain() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String e = event(t, "HEARING", matter(t), Instant.now().plus(5, ChronoUnit.HOURS));
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(me, "EVENT_REMINDER"));
+        mvc.perform(as(post("/api/v1/calendar/events/" + e + "/reschedule"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'startsAt':'%s','reason':'Court moved it'}".formatted(Instant.now().plus(6, ChronoUnit.DAYS))))).andExpect(status().isOk());
+        reminders.runOnce();
+        Assertions.assertEquals(2, told(me, "EVENT_REMINDER"));
+    }
+
+    @Test
+    void aMissedHearingIsEscalatedToThePartnersOnce() throws Exception {
+        User me = user("LAWYER");
+        User partner = user("MANAGING_PARTNER");
+        String t = token(me);
+        String e = event(t, "HEARING", matter(t), Instant.now().plus(5, ChronoUnit.DAYS));
+        startsIn(e, "-3 hours");
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(me, "EVENT_MISSED"));
+        Assertions.assertEquals(1, told(partner, "EVENT_MISSED"));
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(partner, "EVENT_MISSED"));
+    }
+
+    @Test
+    void aCompletedHearingIsNotEscalated() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String e = event(t, "HEARING", matter(t), Instant.now().plus(5, ChronoUnit.DAYS));
+        startsIn(e, "-3 hours");
+        jdbc.update("update calendar_events set status = 'COMPLETED' where id = ?::uuid", e);
+        reminders.runOnce();
+        Assertions.assertEquals(0, told(me, "EVENT_MISSED"));
+    }
 }

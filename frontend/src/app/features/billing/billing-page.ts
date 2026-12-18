@@ -167,7 +167,7 @@ const VOID_REASONS = [
             <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
             <div><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
             @if (refUses().length) {
-              <p class="rounded-lg bg-warn/10 p-3 text-sm sm:col-span-2" role="status">This reference was already used on invoice {{ refUses()[0].invoiceNumber }} (RWF {{ refUses()[0].amount | number }}, {{ refUses()[0].paidOn }}). Check it is not the same payment entered twice.</p>
+              <p class="rounded-lg bg-warning/10 p-3 text-sm sm:col-span-2" role="status">This reference was already used on invoice {{ refUses()[0].invoiceNumber }} (RWF {{ refUses()[0].amount | number }}, {{ refUses()[0].paidOn }}). Check it is not the same payment entered twice.</p>
             }
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger sm:col-span-2" role="alert">{{ formError() }}</p> }
             <div class="flex justify-end gap-2 sm:col-span-2">

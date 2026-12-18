@@ -45,4 +45,27 @@ class MatterTimelineKindsIntegrationTest extends ApiTestBase {
         Assertions.assertTrue(k.contains("CALENDAR"), k.toString());
         Assertions.assertTrue(titles(t, m).contains("Hearing at the High Court"));
     }
+    @Test
+    void aTaskAppearsWhenSetAndWhenDone() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String m = matter(t);
+        String task = read(mvc.perform(as(post("/api/v1/tasks"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'title':'Draft the reply','matterId':'%s','assigneeId':'%s','dueDate':'%s'}".formatted(m, me.getId(), LocalDate.now().plusDays(3)))))
+                .andExpect(status().isCreated()).andReturn(), "$.data.id");
+        Assertions.assertTrue(titles(t, m).contains("Task set: Draft the reply"));
+        mvc.perform(as(post("/api/v1/tasks/" + task + "/complete"), t)).andExpect(status().isOk());
+        Assertions.assertTrue(titles(t, m).contains("Task completed: Draft the reply"));
+    }
+
+    @Test
+    void aCancelledEventIsLeftOut() throws Exception {
+        String t = token(user("LAWYER"));
+        String m = matter(t);
+        String e = read(mvc.perform(as(post("/api/v1/calendar/events"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'eventType':'DEADLINE','title':'Cancelled filing','matterId':'%s','startsAt':'%s'}".formatted(m, Instant.now().plus(4, ChronoUnit.DAYS)))))
+                .andExpect(status().isCreated()).andReturn(), "$.data.id");
+        mvc.perform(as(post("/api/v1/calendar/events/" + e + "/cancel"), t).contentType(MediaType.APPLICATION_JSON).content(json("{'reason':'Withdrawn'}"))).andExpect(status().isOk());
+        Assertions.assertFalse(titles(t, m).contains("Cancelled filing"));
+    }
 }

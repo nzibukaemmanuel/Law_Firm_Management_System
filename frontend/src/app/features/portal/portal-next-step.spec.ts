@@ -24,8 +24,8 @@ function setup(matter: unknown = MATTER) {
   return { f, ctl, el: f.nativeElement as HTMLElement };
 }
 
-function openMatters(f: { nativeElement: HTMLElement; detectChanges(): void }, ctl: HttpTestingController, matter: unknown) {
-  ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes('My matters')) as HTMLButtonElement).click();
+function openMatters(f: { nativeElement: HTMLElement; detectChanges(): void }, ctl: HttpTestingController, matter: unknown, tab = 'My matters') {
+  ([...f.nativeElement.querySelectorAll('[role=tab]')].find((b) => b.textContent?.includes(tab)) as HTMLButtonElement).click();
   ctl.expectOne('/api/v1/portal/matters').flush(env([matter]));
   f.detectChanges();
 }
@@ -75,7 +75,7 @@ describe('Portal next step and calendar', () => {
     const { f, ctl, el } = setup();
     (Array.from(el.querySelectorAll('lx-lang-switch button')).find((b) => b.textContent === 'Français') as HTMLButtonElement).click();
     f.detectChanges();
-    openMatters(f, ctl, MATTER);
+    openMatters(f, ctl, MATTER, 'Mes dossiers');
     expect(el.textContent).toContain('Prochaine étape');
     expect(el.textContent).toContain('Prochaine audience');
     expect(el.textContent).toContain('Ajouter au calendrier');

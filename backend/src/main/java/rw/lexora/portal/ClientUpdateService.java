@@ -34,8 +34,13 @@ public class ClientUpdateService {
     private final JdbcTemplate jdbc;
     private final MatterAccessService access;
     private final AuditService audit;
+    private final ClientAlertService alerts;
+    private final rw.lexora.notification.NotificationService notifications;
 
-    public ClientUpdateService(JdbcTemplate jdbc, MatterAccessService access, AuditService audit) {
+    public ClientUpdateService(JdbcTemplate jdbc, MatterAccessService access, AuditService audit,
+                               ClientAlertService alerts, rw.lexora.notification.NotificationService notifications) {
+        this.alerts = alerts;
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.access = access;
         this.audit = audit;
@@ -59,6 +64,8 @@ public class ClientUpdateService {
                 """, UUID.class, matterId, title.trim(), body == null || body.isBlank() ? null : body.trim(),
                 CurrentUser.require().id());
         audit.record("CLIENT_UPDATE_PUBLISHED", "MATTER", matterId.toString(), Map.of("updateId", id.toString()));
+        alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from matters where id = ?", UUID.class, matterId),
+                "MATTER_UPDATE", "Update on your matter: " + title.trim(), "/portal");
         return list(matterId).stream().filter(u -> u.id().equals(id)).findFirst().orElseThrow();
     }
 

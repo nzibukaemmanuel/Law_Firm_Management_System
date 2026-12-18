@@ -14,13 +14,30 @@ import { PortalHelp } from './portal-help';
 import { PortalAlerts } from './portal-alerts';
 import { PortalPay, PaymentClaim } from './portal-pay';
 import { LangSwitch } from '../../core/i18n/lang-switch';
+import { NotificationBell } from '../notifications/notification-bell';
 import { PortalSurvey } from './portal-survey';
 import { PortalSign } from './portal-sign';
 
 interface ContactDetails { phone: string | null; email: string | null; address: string | null; city: string | null }
 interface ContactMine { current: ContactDetails; pending: { id: string; createdAt: string } | null }
 
-type Tab = 'home' | 'help' | 'sign' | 'details' | 'funds' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+export type PortalTab = 'home' | 'help' | 'sign' | 'details' | 'funds' | 'matters' | 'documents' | 'send' | 'appointments' | 'invoices' | 'messages';
+type Tab = PortalTab;
+
+/** Which portal section a notification from the firm belongs to. */
+export function tabForNotification(kind: string): PortalTab {
+  switch (kind) {
+    case 'PORTAL_MESSAGE': return 'messages';
+    case 'MATTER_UPDATE': return 'matters';
+    case 'DOCUMENT_REQUEST': return 'send';
+    case 'SIGNATURE_REQUEST': return 'sign';
+    case 'DOCUMENT_SHARED': case 'PORTAL_UPLOAD_REVIEWED': return 'documents';
+    case 'CONTACT_CHANGE_ANSWERED': return 'details';
+    case 'APPOINTMENT_ANSWERED': case 'APPOINTMENT_CANCELLED': return 'appointments';
+    case 'INVOICE_ISSUED': case 'PAYMENT_RECEIVED': case 'PAYMENT_CLAIM_ACCEPTED': case 'PAYMENT_CLAIM_REJECTED': return 'invoices';
+    default: return 'home';
+  }
+}
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 interface PortalHome {
@@ -33,11 +50,11 @@ interface PortalHome {
 
 @Component({
   selector: 'lx-portal',
-  imports: [PortalHelp, PortalAlerts, PortalPay, TPipe, LangSwitch, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
+  imports: [PortalHelp, PortalAlerts, PortalPay, TPipe, LangSwitch, NotificationBell, PortalSurvey, PortalSign, TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe],
   template: `
     <section class="mx-auto max-w-7xl">
       <h1 class="font-serif text-3xl font-semibold text-navy">{{ 'Welcome' | t }}{{ me() ? ', ' + me()!.fullName : '' }}</h1>
-      <lx-lang-switch class="mt-2 block" />
+      <div class="mt-2 flex items-center gap-3"><lx-lang-switch class="block" /><lx-notification-bell (picked)="goTo($event.kind)" /></div>
       @if (me(); as m) { <p class="text-navy/70">{{ m.clientName }} - {{ 'client' | t }} {{ m.clientReference }}</p> }
       @if (error()) { <p class="mt-4 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
 
@@ -344,6 +361,8 @@ export class PortalPage {
     this.api.get<PortalMe>('/portal/me').subscribe({ next: (m) => this.me.set(m), error: (e) => this.error.set(errorMessage(e)) });
     this.open('home');
   }
+
+  protected goTo(kind: string): void { this.open(tabForNotification(kind)); }
 
   protected open(t: Tab): void {
     this.tab.set(t);

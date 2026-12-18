@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { TPipe } from '../../core/i18n/i18n';
@@ -43,6 +43,8 @@ export class NotificationBell {
   protected readonly unread = signal(0);
   protected readonly items = signal<NotificationItem[]>([]);
   protected readonly open = signal(false);
+  /** Lets a host page (the client portal) react to a click instead of navigating. */
+  readonly picked = output<NotificationItem>();
 
   constructor() {
     this.refresh();
@@ -61,6 +63,7 @@ export class NotificationBell {
   protected go(n: NotificationItem): void {
     this.open.set(false);
     if (!n.read) this.api.post(`/notifications/${n.id}/read`).subscribe(() => this.refresh());
+    this.picked.emit(n);
     if (n.link) this.router.navigateByUrl(n.link);
   }
   protected readAll(): void { this.api.post('/notifications/read-all').subscribe(() => this.refresh()); }

@@ -19,6 +19,7 @@ describe('PortalPage', () => {
     ctl.expectOne('/api/v1/portal/me').flush(env({ clientName: 'Acme Ltd', clientReference: 'CL-2026-00001', fullName: 'Aline' }));
     ctl.expectOne('/api/v1/portal/home').flush(env(HOME));
     ctl.expectOne('/api/v1/portal/feedback/pending').flush(env([]));
+    ctl.expectOne('/api/v1/notifications').flush(env({ unread: 0, items: [] }));
     f.detectChanges();
     return { f, ctl };
   }

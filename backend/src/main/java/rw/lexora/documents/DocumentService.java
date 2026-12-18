@@ -54,9 +54,14 @@ public class DocumentService {
     private final FileValidator validator;
     private final MatterAccessService matterAccess;
     private final AuditService audit;
+    private final rw.lexora.portal.ClientAlertService alerts;
+    private final rw.lexora.notification.NotificationService notifications;
 
     public DocumentService(JdbcTemplate jdbc, NamedParameterJdbcTemplate named, DocumentStorage storage,
-                           FileValidator validator, MatterAccessService matterAccess, AuditService audit) {
+                           FileValidator validator, MatterAccessService matterAccess, AuditService audit,
+                           rw.lexora.portal.ClientAlertService alerts, rw.lexora.notification.NotificationService notifications) {
+        this.alerts = alerts;
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.named = named;
         this.storage = storage;
@@ -252,6 +257,15 @@ public class DocumentService {
         jdbc.update("update documents set shared_with_client = ?, updated_at = now() where id = ?", shared, id);
         log(id, null, shared ? "SHARE" : "UNSHARE");
         audit.record(shared ? "DOCUMENT_SHARED" : "DOCUMENT_UNSHARED", DOCUMENT, id.toString(), null);
+        if (shared && !d.shared()) {
+            UUID clientId = jdbc.query("""
+                    select coalesce(d.client_id, m.client_id) from documents d left join matters m on m.id = d.matter_id
+                    where d.id = ?
+                    """, rs -> rs.next() ? rs.getObject(1, UUID.class) : null, id);
+            if (clientId != null) {
+                alerts.notifyClient(notifications, clientId, "DOCUMENT_SHARED", "Your law firm shared a document with you", "/portal");
+            }
+        }
         return detail(load(id), canManagePermissions(d));
     }
 

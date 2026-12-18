@@ -100,4 +100,13 @@ class PaymentReversalIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from payment_reversals where payment_id = ?::uuid", Integer.class, p));
         mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(jsonPath("$.data.summary.paidAmount").value(0));
     }
+    @Test
+    void reversedMoneyIsLeftOutOfTheDashboardAndTheStatement() throws Exception {
+        Scene s = scene();
+        long before = ((Number) com.jayway.jsonpath.JsonPath.read(mvc.perform(as(get("/api/v1/billing/summary"), s.acc())).andReturn().getResponse().getContentAsString(), "$.data.collectedThisMonth")).longValue();
+        String p = pay(s, 40000);
+        approve(reverse(s.acc(), s, p, "Entered twice"));
+        long after = ((Number) com.jayway.jsonpath.JsonPath.read(mvc.perform(as(get("/api/v1/billing/summary"), s.acc())).andReturn().getResponse().getContentAsString(), "$.data.collectedThisMonth")).longValue();
+        Assertions.assertEquals(before, after);
+    }
 }

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuditQueryService {
     public static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_EXPORT_ROWS = 5000;
 
     public record Entry(long id, String occurredAt, String actorEmail, String action, String entityType,
                         String entityId, String outcome, String ipAddress, String details) {}
@@ -35,7 +36,11 @@ public class AuditQueryService {
     private static boolean has(String s) { return s != null && !s.isBlank(); }
 
     public Page search(Filter f, int page, int size) {
-        int sz = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return search(f, page, size, MAX_PAGE_SIZE);
+    }
+
+    private Page search(Filter f, int page, int size, int cap) {
+        int sz = Math.min(Math.max(size, 1), cap);
         int pg = Math.max(page, 0);
         var where = new StringBuilder(" where 1=1");
         var args = new ArrayList<Object>();
@@ -66,6 +71,11 @@ public class AuditQueryService {
                         rs.getString("details")),
                 pageArgs.toArray());
         return new Page(rows, total == null ? 0 : total, pg, sz);
+    }
+
+    /** The newest matching entries (at most {@link #MAX_EXPORT_ROWS}) for a spreadsheet. */
+    public Page export(Filter f) {
+        return search(f, 0, MAX_EXPORT_ROWS, MAX_EXPORT_ROWS);
     }
 
     /** Distinct values for the filter drop-downs. */

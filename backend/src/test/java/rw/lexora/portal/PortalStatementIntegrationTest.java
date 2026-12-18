@@ -100,6 +100,23 @@ class PortalStatementIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void theStatementListsTheCertificateAndTheRefundAndLeavesOutReversedPayments() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, name(), "Lst");
+        String matter = createMatter(lawyer, c, "List matter");
+        String ref = "BK-LST-" + UUID.randomUUID();
+        String inv = settledInvoice(acc, matter, ref);
+        String ghost = "GHOST-" + UUID.randomUUID();
+        UUID by = jdbc.queryForObject("select recorded_by from payments where invoice_id = ?::uuid", UUID.class, inv);
+        UUID gp = UUID.randomUUID();
+        jdbc.update("insert into payments (id, invoice_id, amount, method, reference, paid_on, idempotency_key, recorded_by) values (?, ?::uuid, 1, 'CASH', ?, current_date, ?, ?)", gp, inv, ghost, "stm-" + UUID.randomUUID(), by);
+        jdbc.update("insert into payment_reversals (payment_id, reason, reversed_by) values (?, 'Typed twice', ?)", gp, by);
+        String s = text(mvc.perform(as(get("/api/v1/portal/statement.pdf"), portalLogin(lawyer, c))).andReturn().getResponse().getContentAsByteArray());
+        assertThat(s).contains(ref).contains("RRA-77").contains("Refunds paid back").contains("RF-1").doesNotContain(ghost);
+    }
+
+    @Test
     void periodsAreChecked() throws Exception {
         String lawyer = token(user("LAWYER"));
         String portal = portalLogin(lawyer, createClient(lawyer, name(), "Per"));

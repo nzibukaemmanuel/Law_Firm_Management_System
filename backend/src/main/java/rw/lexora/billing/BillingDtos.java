@@ -28,7 +28,8 @@ public final class BillingDtos {
     public record ManualItem(@NotBlank @Size(max = 500) String description, @NotNull @DecimalMin("0.01") BigDecimal quantity,
             @NotNull @PositiveOrZero Long unitAmount) {}
 
-    public record InvoiceRequest(@NotNull UUID matterId, LocalDate dueDate,
+    /** The invoice belongs to a client. Give the client, a matter of that client, or both; the matter is optional. */
+    public record InvoiceRequest(UUID clientId, UUID matterId, LocalDate dueDate,
             @DecimalMin("0") @DecimalMax("100") BigDecimal taxRate, @Size(max = 1000) String notes,
             List<UUID> timeEntryIds, List<UUID> expenseIds, @Valid List<ManualItem> items) {}
 

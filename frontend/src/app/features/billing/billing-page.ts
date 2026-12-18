@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
-  ActionOutcome, BillingSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
+  ActionOutcome, BillingSummary, ClientSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
 } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { PageResult, ServerPaging } from '../../core/ui/server-paging';
@@ -66,7 +66,7 @@ const VOID_REASONS = [
             @for (i of paging.rows(); track i.id) {
               <tr class="cursor-pointer border-b border-navy/5 last:border-0 hover:bg-soft/60" tabindex="0" (click)="view(i.id)" (keydown.enter)="view(i.id)">
                 <td class="px-4 py-3 font-medium">{{ i.invoiceNumber || 'Draft' }}</td>
-                <td class="px-4 py-3">{{ i.clientName }}<span class="block text-xs text-navy/70">{{ i.matterReference }}</span></td>
+                <td class="px-4 py-3">{{ i.clientName }}<span class="block text-xs text-navy/70">{{ i.matterReference || 'No matter' }}</span></td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.total) }}</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
                 <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
@@ -86,7 +86,7 @@ const VOID_REASONS = [
     @if (detail(); as d) {
       <lx-modal [heading]="d.summary.invoiceNumber || 'Draft invoice'" (closed)="detail.set(null)">
         <p class="flex flex-wrap items-center gap-2 text-sm"><span [class]="badge(d.summary.status)">{{ pretty(d.summary.status) }}</span>
-          <span class="text-navy/70">{{ d.summary.clientName }} - {{ d.summary.matterReference }}</span></p>
+          <span class="text-navy/70">{{ d.summary.clientName }}{{ d.summary.matterReference ? ' - ' + d.summary.matterReference : '' }}</span></p>
         <table class="mt-3 w-full text-sm">
           <thead class="text-xs uppercase text-navy/70"><tr><th class="py-1 text-left">Description</th><th class="w-16 py-1 pl-4 text-right">Qty</th><th class="w-28 py-1 pl-6 text-right">Unit price</th><th class="w-28 py-1 pl-6 text-right">Amount</th></tr></thead>
           <tbody>@for (it of d.items; track it.lineNo) {
@@ -203,9 +203,12 @@ const VOID_REASONS = [
     @if (mode() === 'invoice') {
       <lx-modal heading="New invoice" (closed)="mode.set(null)">
         <form [formGroup]="invForm" (ngSubmit)="createInvoice()" class="space-y-3" novalidate>
-          <div><label class="lx-label" for="iv-m">Matter</label>
-            <select id="iv-m" class="lx-input" formControlName="matterId" (change)="loadUnbilled()"><option value="">Choose a matter</option>
-              @for (m of matters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
+          <div><label class="lx-label" for="iv-c">Client</label>
+            <select id="iv-c" class="lx-input" formControlName="clientId" (change)="clientPicked()"><option value="">Choose a client</option>
+              @for (c of clients(); track c.id) { <option [value]="c.id">{{ c.displayName }} ({{ c.reference }})</option> }</select></div>
+          <div><label class="lx-label" for="iv-m">Matter (optional)</label>
+            <select id="iv-m" class="lx-input" formControlName="matterId" (change)="loadUnbilled()"><option value="">No matter - the client in general</option>
+              @for (m of clientMatters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
           @if (unbilledTime().length || unbilledExp().length) {
             <fieldset><legend class="lx-label">Unbilled work to include</legend>
               <div class="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-navy/10 p-2 text-sm">
@@ -272,6 +275,9 @@ export class BillingPage {
   protected readonly summary = signal<BillingSummary | null>(null);
   protected readonly detail = signal<InvoiceDetail | null>(null);
   protected readonly matters = signal<MatterSummary[]>([]);
+  protected readonly clients = signal<ClientSummary[]>([]);
+  private readonly pickedClient = signal('');
+  protected readonly clientMatters = computed(() => this.matters().filter((m) => m.clientId === this.pickedClient()));
   protected readonly unbilledTime = signal<TimeEntryItem[]>([]);
   protected readonly unbilledExp = signal<ExpenseItem[]>([]);
   protected readonly pickedTime = signal<Set<string>>(new Set());
@@ -298,7 +304,7 @@ export class BillingPage {
   protected readonly adjust = signal<'credit' | 'refund' | null>(null);
   protected readonly creditForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], reason: ['', Validators.required] });
   protected readonly refundForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['BANK_TRANSFER'], reference: [''], refundedOn: [this.today()], reason: ['', Validators.required] });
-  protected readonly invForm = this.fb.group({ matterId: ['', Validators.required], itemDescription: [''], itemQuantity: [1], itemUnit: [0], taxRate: [0], dueDate: [''] });
+  protected readonly invForm = this.fb.group({ clientId: ['', Validators.required], matterId: [''], itemDescription: [''], itemQuantity: [1], itemUnit: [0], taxRate: [0], dueDate: [''] });
   protected readonly timeForm = this.fb.group({ matterId: ['', Validators.required], workDate: [this.today()], hours: [1, [Validators.required, Validators.min(0.01)]], hourlyRate: [0, Validators.required], description: ['', Validators.required], billable: [true] });
   protected readonly expForm = this.fb.group({ matterId: [''], incurredOn: [this.today()], amount: [0, [Validators.required, Validators.min(1)]], description: ['', Validators.required], billable: [true] });
 
@@ -326,6 +332,16 @@ export class BillingPage {
     });
   }
 
+  private ensureClients(): void {
+    if (!this.clients().length) this.api.get<PageResponse<ClientSummary>>('/clients?size=100').subscribe({ next: (p) => this.clients.set(p.items), error: () => undefined });
+  }
+
+  protected clientPicked(): void {
+    this.pickedClient.set(this.invForm.controls.clientId.value);
+    this.invForm.controls.matterId.setValue('');
+    this.loadUnbilled();
+  }
+
   private ensureMatters(): void {
     if (!this.matters().length) this.api.get<PageResponse<MatterSummary>>('/matters?size=100').subscribe({ next: (p) => this.matters.set(p.items), error: () => undefined });
   }
@@ -344,7 +360,7 @@ export class BillingPage {
     if (st !== 'DRAFT') a.push({ id: 'pdf', label: 'Download PDF', icon: 'download' });
     if (['ISSUED', 'PARTIALLY_PAID', 'PAID'].includes(st) && write) a.push({ id: 'credit', label: 'Issue credit note', icon: 'receipt' });
     if (['PAID', 'CREDITED'].includes(st) && pay) a.push({ id: 'refund', label: 'Record refund', icon: 'refresh' });
-    a.push({ id: 'matter', label: 'Open matter', icon: 'briefcase', link: ['/matters', i.matterId], separator: true });
+    if (i.matterId) a.push({ id: 'matter', label: 'Open matter', icon: 'briefcase', link: ['/matters', i.matterId], separator: true });
     if (i.clientId) a.push({ id: 'client', label: 'Open client', icon: 'users', link: ['/clients', i.clientId] });
     if (st !== 'DRAFT' && i.invoiceNumber) a.push({ id: 'copy', label: 'Copy invoice number', icon: 'document' });
     if ((st === 'DRAFT' || st === 'ISSUED') && write) a.push({ id: 'void', label: 'Void invoice', icon: 'ban', danger: true, separator: true });
@@ -479,9 +495,9 @@ export class BillingPage {
   }
 
   protected openInvoice(): void {
-    this.invForm.reset({ matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '' });
+    this.pickedClient.set(''); this.invForm.reset({ clientId: '', matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '' });
     this.unbilledTime.set([]); this.unbilledExp.set([]); this.pickedTime.set(new Set()); this.pickedExp.set(new Set());
-    this.formError.set(null); this.ensureMatters(); this.mode.set('invoice');
+    this.formError.set(null); this.ensureMatters(); this.ensureClients(); this.mode.set('invoice');
   }
   protected pick(sig: typeof this.pickedTime, id: string): void {
     const s = new Set(sig()); if (s.has(id)) s.delete(id); else s.add(id); sig.set(s);
@@ -495,11 +511,11 @@ export class BillingPage {
   }
   protected createInvoice(): void {
     const v = this.invForm.getRawValue();
-    if (!v.matterId) { this.formError.set('Choose a matter.'); return; }
+    if (!v.clientId) { this.formError.set('Choose the client this invoice is for.'); return; }
     const items = v.itemDescription.trim() ? [{ description: v.itemDescription.trim(), quantity: v.itemQuantity, unitAmount: Math.round(v.itemUnit) }] : [];
     this.busy.set(true);
     this.api.post<InvoiceDetail>('/billing/invoices', {
-      matterId: v.matterId, taxRate: v.taxRate, dueDate: v.dueDate || null, timeEntryIds: [...this.pickedTime()], expenseIds: [...this.pickedExp()], items,
+      clientId: v.clientId, matterId: v.matterId || null, taxRate: v.taxRate, dueDate: v.dueDate || null, timeEntryIds: [...this.pickedTime()], expenseIds: [...this.pickedExp()], items,
     }).subscribe({
       next: (d) => { this.busy.set(false); this.mode.set(null); this.load(); this.refreshSummary(); this.detail.set(d); },
       error: (e) => this.fail(e),

@@ -26,6 +26,37 @@ class BillingApiIntegrationTest extends ApiTestBase {
         return read(r, "$.data.id");
     }
 
+    @Test
+    void anInvoiceBelongsToTheClientAndNeedsNoMatter() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String client = createClient(lawyer, name(), "Cli");
+        MvcResult inv = post(acc, "/api/v1/billing/invoices",
+                "{'clientId':'%s','taxRate':0,'items':[{'description':'Initial fee','quantity':1,'unitAmount':300000}]}".formatted(client));
+        Assertions.assertEquals(201, inv.getResponse().getStatus(), inv.getResponse().getContentAsString());
+        String id = read(inv, "$.data.summary.id");
+        Assertions.assertEquals(client, read(inv, "$.data.summary.clientId"));
+        mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/billing/invoices/" + id + "/issue"), acc))
+                .andExpect(status().isOk());
+        // the client paid an initial part
+        Assertions.assertEquals(200, pay(acc, id, 100000, "k-" + id).getResponse().getStatus());
+        mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/billing/invoices/" + id), acc))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.summary.status").value("PARTIALLY_PAID"))
+                .andExpect(jsonPath("$.data.summary.balance").value(200000))
+                .andExpect(jsonPath("$.data.summary.matterId").doesNotExist());
+        mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/billing/invoices/page?size=50"), acc))
+                .andExpect(status().isOk());
+        mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/billing/invoices/" + id + "/pdf"), acc))
+                .andExpect(status().isOk());
+        // asking for nothing at all, or for a matter that belongs to someone else, is refused
+        MvcResult none = post(acc, "/api/v1/billing/invoices", "{'items':[{'description':'x','quantity':1,'unitAmount':1}]}");
+        Assertions.assertEquals(400, none.getResponse().getStatus());
+        String other = createMatter(lawyer, createClient(lawyer, name(), "Oth"), "Matter of another client");
+        MvcResult mismatch = post(acc, "/api/v1/billing/invoices",
+                "{'clientId':'%s','matterId':'%s','items':[{'description':'x','quantity':1,'unitAmount':1}]}".formatted(client, other));
+        Assertions.assertEquals(400, mismatch.getResponse().getStatus());
+    }
+
     /** Lawyer matter + accountant-issued invoice of 100,000 + 18% tax = 118,000. */
     private record Setup(String lawyer, String accountant, String matter, String invoice) {}
 

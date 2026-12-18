@@ -51,7 +51,7 @@ final class InvoicePdf {
             meta.setSpacingAfter(10);
             doc.add(meta);
             doc.add(new Paragraph("Billed to: " + s.clientName(), bold));
-            doc.add(new Paragraph("Matter: " + s.matterReference(), body));
+            if (s.matterReference() != null) doc.add(new Paragraph("Matter: " + s.matterReference(), body));
             doc.add(new Paragraph("Issued: " + (s.issuedOn() == null ? "-" : s.issuedOn()) + "    Due: " + (s.dueDate() == null ? "-" : s.dueDate()), body));
             if ("VOID".equals(s.status()) && d.voidReason() != null) doc.add(new Paragraph("Voided: " + d.voidReason(), body));
 

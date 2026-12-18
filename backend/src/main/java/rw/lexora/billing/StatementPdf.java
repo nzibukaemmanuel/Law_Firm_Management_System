@@ -24,7 +24,9 @@ final class StatementPdf {
     private static final Color GOLD = new Color(0xC3, 0xA3, 0x6A);
     private static final Color SOFT = new Color(0xF5, 0xF6, 0xF8);
 
-    record InvoiceLine(String number, String matter, LocalDate issuedOn, LocalDate dueDate, String status, long total, long paid, long balance) {}
+    /** paid is the cash the firm kept (received less refunded); credited and withheld settle part of the invoice without cash. */
+    record InvoiceLine(String number, String matter, LocalDate issuedOn, LocalDate dueDate, String status, long total, long credited,
+                       long paid, long withheld, long balance) {}
 
     record PaymentLine(LocalDate paidOn, String invoiceNumber, String method, String reference, long amount) {}
 

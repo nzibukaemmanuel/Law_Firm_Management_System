@@ -40,12 +40,13 @@ public class StatementService {
                 from clients where id = ?
                 """, (rs, i) -> new String[] {rs.getString(1), rs.getString(2)}, clientId);
         List<StatementPdf.InvoiceLine> invoices = jdbc.query("""
-                select i.invoice_number, coalesce(m.reference, '-'), i.issued_on, i.due_date, i.status, i.total, i.paid_amount, i.balance
+                select i.invoice_number, coalesce(m.reference, '-'), i.issued_on, i.due_date, i.status, i.total, i.credited_amount,
+                       i.paid_amount - i.refunded_amount, i.withheld_amount, i.balance
                 from invoices i left join matters m on m.id = i.matter_id
                 where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED') and i.issued_on between ? and ?
                 order by i.issued_on, i.invoice_number
                 """, (rs, i) -> new StatementPdf.InvoiceLine(rs.getString(1), rs.getString(2), rs.getDate(3).toLocalDate(),
-                rs.getDate(4) == null ? null : rs.getDate(4).toLocalDate(), rs.getString(5), rs.getLong(6), rs.getLong(7), rs.getLong(8)),
+                rs.getDate(4) == null ? null : rs.getDate(4).toLocalDate(), rs.getString(5), rs.getLong(6), rs.getLong(7), rs.getLong(8), rs.getLong(9), rs.getLong(10)),
                 clientId, Date.valueOf(start), Date.valueOf(end));
         List<StatementPdf.PaymentLine> payments = jdbc.query("""
                 select p.paid_on, i.invoice_number, p.method, p.reference, p.amount

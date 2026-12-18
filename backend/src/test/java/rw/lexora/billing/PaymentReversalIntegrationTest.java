@@ -53,4 +53,21 @@ class PaymentReversalIntegrationTest extends ApiTestBase {
         MvcResult a = post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + read(pending, "$.data.approval.id") + "/approve", "{}");
         Assertions.assertEquals(200, a.getResponse().getStatus(), a.getResponse().getContentAsString());
     }
+    @Test
+    void aReversedPaymentStopsCountingAndTheBalanceComesBack() throws Exception {
+        Scene s = scene();
+        String keep = pay(s, 20000);
+        String wrong = pay(s, 30000);
+        MvcResult asked = reverse(s.acc(), s, wrong, "Typed the wrong amount");
+        Assertions.assertEquals(202, asked.getResponse().getStatus()); // a second person approves
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(jsonPath("$.data.summary.paidAmount").value(50000));
+        approve(asked);
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.summary.paidAmount").value(20000)).andExpect(jsonPath("$.data.summary.balance").value(80000))
+                .andExpect(jsonPath("$.data.summary.status").value("PARTIALLY_PAID"))
+                .andExpect(jsonPath("$.data.payments.length()").value(2))
+                .andExpect(jsonPath("$.data.payments[1].reversed").value(true)).andExpect(jsonPath("$.data.payments[1].reversalReason").value("Typed the wrong amount"))
+                .andExpect(jsonPath("$.data.payments[0].reversed").value(false));
+        Assertions.assertNotNull(keep);
+    }
 }

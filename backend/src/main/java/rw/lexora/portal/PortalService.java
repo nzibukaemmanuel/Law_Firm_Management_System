@@ -115,7 +115,13 @@ public class PortalService {
                         """, Integer.class, c, c),
                 count("select count(*) from portal_uploads where client_id = ? and status = 'PENDING'", c),
                 count("select count(*) from appointment_requests where client_id = ? and status = 'PENDING'", c),
-                count("select count(*) from matters where client_id = ? and status not in ('CLOSED','ARCHIVED')", c));
+                count("select count(*) from matters where client_id = ? and status not in ('CLOSED','ARCHIVED')", c),
+                jdbc.queryForObject("select coalesce(sum(paid_amount), 0) from invoices where client_id = ? and status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED')", Long.class, c),
+                jdbc.query("""
+                        select p.amount, p.paid_on, i.invoice_number from payments p join invoices i on i.id = p.invoice_id
+                        where i.client_id = ? and i.status <> 'VOID' and i.invoice_number is not null
+                        order by p.paid_on desc, p.recorded_at desc limit 1
+                        """, rs -> rs.next() ? new LastPayment(rs.getLong(1), rs.getDate(2).toLocalDate(), rs.getString(3)) : null, c));
     }
 
     private int count(String sql, UUID clientId) {
@@ -195,8 +201,10 @@ public class PortalService {
             long total = rs.getLong(5);
             long paid = rs.getLong(6);
             LocalDate due = rs.getDate(8) == null ? null : rs.getDate(8).toLocalDate();
+            List<PortalPayment> payments = jdbc.query("select paid_on, amount, method from payments where invoice_id = ? order by paid_on desc, recorded_at desc",
+                    (r, k) -> new PortalPayment(r.getDate(1).toLocalDate(), r.getLong(2), r.getString(3)), id);
             return new PortalInvoice(id, rs.getString(2), rs.getString(3), rs.getString(4), total, paid, rs.getLong(9),
-                    rs.getDate(7).toLocalDate(), due, lines);
+                    rs.getDate(7).toLocalDate(), due, lines, payments);
         }, clientId());
     }
 

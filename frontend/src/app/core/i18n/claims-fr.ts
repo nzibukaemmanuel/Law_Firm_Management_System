@@ -30,4 +30,5 @@ export const CLAIMS_FR: Record<string, string> = {
   'Change number': 'Changer de numéro', 'Confirm': 'Confirmer', 'Your mobile number': 'Votre numéro de mobile', 'Text me a code': 'M\'envoyer un code',
   'Messages': 'Messages', 'Documents and requests': 'Documents et demandes', 'Appointments': 'Rendez-vous', 'Invoices and payments': 'Factures et paiements',
   'Save': 'Enregistrer', 'Saved.': 'Enregistré.', 'Enter your mobile number.': 'Saisissez votre numéro de mobile.', 'Enter the 6-digit code.': 'Saisissez le code à 6 chiffres.',
+  'paid so far': 'déjà payé', 'Last payment': 'Dernier paiement', 'Paid': 'Payé', 'Payments received': 'Paiements reçus',
 };

@@ -30,4 +30,5 @@ export const CLAIMS_RW: Record<string, string> = {
   'Change number': 'Hindura nimero', 'Confirm': 'Emeza', 'Your mobile number': 'Nimero yawe ya telefoni', 'Text me a code': 'Mpa kode kuri SMS',
   'Messages': 'Ubutumwa', 'Documents and requests': 'Inyandiko n\'ibyifuzo', 'Appointments': 'Ibiganiro', 'Invoices and payments': 'Inyemezabwishyu n\'ubwishyu',
   'Save': 'Bika', 'Saved.': 'Byabitswe.', 'Enter your mobile number.': 'Andika nimero yawe ya telefoni.', 'Enter the 6-digit code.': 'Andika kode y\'imibare 6.',
+  'paid so far': 'amaze kwishyurwa', 'Last payment': 'Ubwishyu bwa nyuma', 'Paid': 'Yishyuwe', 'Payments received': 'Ubwishyu bwakiriwe',
 };

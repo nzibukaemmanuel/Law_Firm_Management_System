@@ -37,6 +37,7 @@ public class ClientAlertService {
             Map.entry("APPOINTMENT_ANSWERED", Group.APPOINTMENTS),
             Map.entry("APPOINTMENT_CANCELLED", Group.APPOINTMENTS),
             Map.entry("INVOICE_ISSUED", Group.INVOICES),
+            Map.entry("PAYMENT_RECEIVED", Group.INVOICES),
             Map.entry("PAYMENT_CLAIM_ACCEPTED", Group.INVOICES),
             Map.entry("PAYMENT_CLAIM_REJECTED", Group.INVOICES));
 
@@ -146,6 +147,10 @@ public class ClientAlertService {
 
         /** Invoice events say what happened to the payment claim (never an amount or an invoice number). {kind -> en, fr, rw} */
         private static final Map<String, String[][]> BY_KIND = Map.of(
+                "PAYMENT_RECEIVED", new String[][]{
+                        {"Your law firm recorded a payment on your invoice", "Your law firm recorded a payment on one of your invoices. Sign in to see what you have paid and what is left:"},
+                        {"Votre cabinet a enregistré un paiement sur votre facture", "Votre cabinet a enregistré un paiement sur l'une de vos factures. Connectez-vous pour voir ce que vous avez payé et ce qui reste :"},
+                        {"Ikigo cyawe cyanditse ubwishyu ku nyemezabwishyu yawe", "Ikigo cyawe cyanditse ubwishyu ku imwe mu nyemezabwishyu zawe. Injira urebe ibyo wishyuye n'ibisigaye:"}},
                 "INVOICE_ISSUED", new String[][]{
                         {"You have a new invoice from your law firm", "You have a new invoice from your law firm. Sign in to see it:"},
                         {"Vous avez une nouvelle facture de votre cabinet", "Vous avez une nouvelle facture de votre cabinet. Connectez-vous pour la voir :"},

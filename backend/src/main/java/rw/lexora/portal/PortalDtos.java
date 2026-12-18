@@ -46,7 +46,13 @@ public final class PortalDtos {
                                  Instant updatedAt) {}
 
     public record PortalInvoice(UUID id, String invoiceNumber, String matterReference, String status, long total,
-                                long paidAmount, long balance, LocalDate issuedOn, LocalDate dueDate, List<Line> lines) {}
+                                long paidAmount, long balance, LocalDate issuedOn, LocalDate dueDate, List<Line> lines,
+                                List<PortalPayment> payments) {}
+
+    /** A payment the firm recorded on an invoice, newest first. */
+    public record PortalPayment(LocalDate paidOn, long amount, String method) {}
+
+    public record LastPayment(long amount, LocalDate paidOn, String invoiceNumber) {}
 
     public record Line(String description, long amount) {}
 
@@ -59,5 +65,6 @@ public final class PortalDtos {
     public record NextAppointment(String topic, Instant startsAt, int durationMinutes, String location) {}
 
     public record Home(NextAppointment nextAppointment, int unreadMessages, int unpaidInvoices, int overdueInvoices,
-                       long balanceDue, int newDocuments, int pendingUploads, int pendingAppointments, int activeMatters) {}
+                       long balanceDue, int newDocuments, int pendingUploads, int pendingAppointments, int activeMatters,
+                       long paidTotal, LastPayment lastPayment) {}
 }

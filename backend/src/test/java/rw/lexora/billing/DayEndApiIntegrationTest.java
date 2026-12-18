@@ -16,8 +16,17 @@ import rw.lexora.support.ApiTestBase;
 class DayEndApiIntegrationTest extends ApiTestBase {
     private String name() { return "De" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
 
-    /** A day long ago that no other test uses, so the figures are exactly what this test puts in. */
-    private LocalDate oldDay() { return LocalDate.of(1990, 1, 1).plusDays((long) (Math.random() * 9000)); }
+    /**
+     * A day long ago that nothing else has used, so the figures are exactly what this test puts in. A random day alone could
+     * land on a day another test already paid into or closed (the tests share one database), so days in use are skipped.
+     */
+    private LocalDate oldDay() {
+        while (true) {
+            LocalDate d = LocalDate.of(1990, 1, 1).plusDays((long) (Math.random() * 9000));
+            Integer used = jdbc.queryForObject("select (select count(*) from payments where paid_on = ?) + (select count(*) from daily_closes where close_date = ?)", Integer.class, d, d);
+            if (used != null && used == 0) return d;
+        }
+    }
 
     private ResultActions send(String token, String path, String body) throws Exception {
         return mvc.perform(as(post(path), token).contentType(MediaType.APPLICATION_JSON).content(json(body)));

@@ -92,4 +92,22 @@ class PaymentProofIntegrationTest extends ApiTestBase {
         jdbc.update("insert into payment_reversals (payment_id, reason, reversed_by) select id, 'Typed twice', recorded_by from payments where id = ?::uuid", s.payment());
         assertThat(attach(s.acc(), s, "slip.pdf", "application/pdf", PDF).getResponse().getStatus()).isEqualTo(404);
     }
+    @Test
+    void theReceiptTheClientSentBecomesTheProofWhenTheReportIsAccepted() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String client = createClient(lawyer, name(), "Clm");
+        String inv = invoice(acc, createMatter(lawyer, client, "Claim matter"), 50000);
+        MvcResult pu = post(lawyer, "/api/v1/clients/" + client + "/portal-users", "{'email':'c-%s@client.rw','fullName':'Portal Person'}".formatted(UUID.randomUUID()));
+        UUID uid = UUID.fromString(read(pu, "$.data.userId"));
+        jdbc.update("update users set status = 'ACTIVE', password_hash = ? where id = ?", encoder.encode(PW), uid);
+        String portal = token(users.findById(uid).orElseThrow());
+        MvcResult made = mvc.perform(as(multipart("/api/v1/portal/invoices/" + inv + "/payment-claims")
+                .file(new MockMultipartFile("receipt", "my-receipt.pdf", "application/pdf", PDF))
+                .param("amount", "20000").param("method", "BANK_TRANSFER").param("reference", "BK-" + UUID.randomUUID())
+                .param("paidOn", LocalDate.now().toString()), portal)).andReturn();
+        String claim = read(made, "$.data.id");
+        mvc.perform(as(post("/api/v1/portal-requests/payment-claims/" + claim + "/accept"), acc)).andExpect(status().isNoContent());
+        mvc.perform(as(get("/api/v1/billing/invoices/" + inv), acc)).andExpect(jsonPath("$.data.payments[0].proofs[0].filename").value("my-receipt.pdf"));
+    }
 }

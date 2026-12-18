@@ -33,4 +33,21 @@ class MatterClosingCheckIntegrationTest extends ApiTestBase {
         org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<java.util.List<?>>read(body, "$.data.items")).isEmpty();
         close(t, m, "").andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CLOSED"));
     }
+
+    @Test
+    void openTasksAndAheadEventsBlockClosingUntilConfirmed() throws Exception {
+        User lead = user("LAWYER");
+        String t = token(lead);
+        String m = createMatter(t, createClient(t, name(), "Tasks"), "Open tasks");
+        mvc.perform(as(post("/api/v1/tasks"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'title':'File the reply','matterId':'%s','assigneeId':'%s'}".formatted(m, lead.getId())))).andExpect(status().isCreated());
+        jdbc.update("insert into calendar_events (event_type, title, matter_id, starts_at, created_by) values ('HEARING','Hearing',?::uuid, now() + interval '5 days', ?)", m, lead.getId());
+        String body = check(t, m);
+        org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<Boolean>read(body, "$.data.ready")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<java.util.List<String>>read(body, "$.data.items[*].code"))
+                .containsExactly("OPEN_TASKS", "UPCOMING_EVENTS");
+        close(t, m, "").andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("OPEN_ITEMS"));
+        close(t, m, ",'acknowledgeOpenItems':false").andExpect(status().isConflict());
+        close(t, m, ",'acknowledgeOpenItems':true").andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CLOSED"));
+    }
 }

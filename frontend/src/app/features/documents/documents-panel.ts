@@ -7,6 +7,7 @@ import { Category, DocDetail, DocSummary, fileSize, LawyerOption, pretty } from 
 import { PageResponse } from '../../core/models';
 import { ClientPaging } from '../../core/ui/client-paging';
 import { Modal } from '../../core/ui/modal';
+import { LetterMaker } from './letter-maker';
 import { Pager } from '../../core/ui/pager';
 import { RowAction, RowMenu } from '../../core/ui/row-menu';
 import { LxSelect } from '../../core/ui/lx-select';
@@ -18,11 +19,16 @@ const MAX = 25 * 1024 * 1024;
 /** Document list for one matter (or the whole firm when no matterId is given), with upload and version management. */
 @Component({
   selector: 'lx-documents-panel',
-  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal, DocumentPreview],
+  imports: [LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, Modal, DocumentPreview, LetterMaker],
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <input class="lx-input max-w-xs" type="search" placeholder="Search documents" aria-label="Search documents" [value]="initialQuery()" (input)="search($event)" />
-      @if (matterId() && canUpload()) { <button class="lx-btn-primary" type="button" (click)="openUpload()">Upload document</button> }
+      @if (matterId() && canUpload()) {
+        <div class="flex flex-wrap gap-2">
+          <lx-letter-maker [matterId]="matterId()!" (created)="flash('Letter saved as a document.'); load()" />
+          <button class="lx-btn-primary" type="button" (click)="openUpload()">Upload document</button>
+        </div>
+      }
     </div>
     @if (error()) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error() }}</p> }
     @if (notice()) { <p class="mt-3 rounded-lg bg-success/10 p-3 text-sm text-success" role="status">{{ notice() }}</p> }
@@ -291,5 +297,5 @@ export class DocumentsPanel {
     });
   }
 
-  private flash(m: string): void { this.notice.set(m); setTimeout(() => this.notice.set(null), 4000); }
+  protected flash(m: string): void { this.notice.set(m); setTimeout(() => this.notice.set(null), 4000); }
 }

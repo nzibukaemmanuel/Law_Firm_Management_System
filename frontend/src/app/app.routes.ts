@@ -46,6 +46,7 @@ export const routes: Routes = [
       { path: 'admin/status', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/system-status').then((m) => m.SystemStatus) },
       { path: 'admin/sms', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/sms-admin').then((m) => m.SmsAdmin) },
       { path: 'admin/firm', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/firm-profile').then((m) => m.FirmProfile) },
+      { path: 'admin/letters', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/letter-templates').then((m) => m.LetterTemplates) },
       { path: 'admin/checklists', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/checklists-admin').then((m) => m.ChecklistsAdmin) },
       { path: 'admin/email', ...perm('SETTINGS_MANAGE'), loadComponent: () => import('./features/admin/email-check').then((m) => m.EmailCheck) },
       { path: 'admin/audit', ...perm('AUDIT_READ'), loadComponent: () => import('./features/admin/audit-trail').then((m) => m.AuditTrail) },

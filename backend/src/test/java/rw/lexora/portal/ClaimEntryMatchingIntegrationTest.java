@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import rw.lexora.support.ApiTestBase;
 
@@ -62,5 +63,19 @@ class ClaimEntryMatchingIntegrationTest extends ApiTestBase {
         MvcResult r = mvc.perform(as(get("/api/v1/notifications"), token)).andExpect(status().isOk()).andReturn();
         java.util.List<String> kinds = com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.items[*].kind");
         return (int) kinds.stream().filter(kind::equals).count();
+    }
+    @Test
+    void aStaffEntryWithTheClientsReferenceSettlesTheirReportInsteadOfDoubling() throws Exception {
+        String ref = "BK-" + UUID.randomUUID();
+        Scene s = scene(ref, 100000);
+        Assertions.assertEquals(200, staffPays(s, 40000, ref.toLowerCase()).getResponse().getStatus());
+        assertThat(claimStatus(s)).isEqualTo("ACCEPTED");
+        // the client hears that the firm confirmed it, once, and not a second announcement of the same payment
+        assertThat(notices(s.portal(), "PAYMENT_CLAIM_ACCEPTED")).isEqualTo(1);
+        assertThat(notices(s.portal(), "PAYMENT_RECEIVED")).isZero();
+        // the report cannot be accepted again: the money is already in
+        mvc.perform(as(post("/api/v1/portal-requests/payment-claims/" + s.claim() + "/accept"), s.acc())).andExpect(status().isConflict());
+        mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(jsonPath("$.data.summary.paidAmount").value(40000))
+                .andExpect(jsonPath("$.data.waitingClaim").doesNotExist());
     }
 }

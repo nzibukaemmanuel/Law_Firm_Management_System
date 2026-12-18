@@ -520,6 +520,9 @@ export class BillingPage {
 
   /** One idempotency key per form submission attempt: a retry after a timeout cannot record twice. */
   private payKey: string | null = null;
+  /** Methods that leave a trace at the bank or operator; the server needs the reference for these. */
+  protected readonly traceable = ['BANK_TRANSFER', 'MOBILE_MONEY', 'CARD', 'CHEQUE'];
+  protected refRequired(): boolean { return this.traceable.includes(this.payForm.controls.method.value ?? ''); }
   protected pay(d: InvoiceDetail): void {
     const v = this.payForm.getRawValue();
     const withheld = Math.round(v.withheldAmount || 0);

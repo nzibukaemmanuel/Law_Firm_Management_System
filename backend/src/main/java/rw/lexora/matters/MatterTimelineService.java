@@ -51,8 +51,31 @@ public class MatterTimelineService {
             if (e.isPrivileged() && !privilegedOk) continue;
             out.add(eventEntry(e, names));
         }
+        out.addAll(assignments(id, names));
+        if (CurrentUser.has("CALENDAR_READ")) out.addAll(calendar(id));
         out.sort(Comparator.comparing(TimelineEntry::at).reversed());
         return out;
+    }
+
+    /** Who was put on the matter, and when. */
+    private List<TimelineEntry> assignments(UUID id, Map<UUID, String> names) {
+        return jdbc.query("""
+                select a.id, a.assigned_at, a.role, u.full_name, a.assigned_by from matter_assignments a join users u on u.id = a.user_id
+                where a.matter_id = ?
+                """, (rs, i) -> new TimelineEntry("ASSIGNMENT", rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), null, "ASSIGNMENT",
+                rs.getString(4) + " assigned as " + rs.getString(3).toLowerCase() + " lawyer", null, false, names.get(rs.getObject(5, UUID.class))), id);
+    }
+
+    /** Hearings, deadlines, meetings and appointments of the matter, past and coming. */
+    private List<TimelineEntry> calendar(UUID id) {
+        return jdbc.query("""
+                select e.id, e.starts_at, e.event_type, e.title, e.status, e.court, e.location, u.full_name
+                from calendar_events e join users u on u.id = e.created_by where e.matter_id = ? and e.status <> 'CANCELLED'
+                """, (rs, i) -> new TimelineEntry("CALENDAR", rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(),
+                rs.getTimestamp(2).toInstant().atZone(MatterService.FIRM_ZONE).toLocalDate(), rs.getString(3), rs.getString(4),
+                ("COMPLETED".equals(rs.getString(5)) ? "Completed" : "Scheduled")
+                        + (rs.getString(6) == null ? "" : " - " + rs.getString(6)) + (rs.getString(7) == null ? "" : " - " + rs.getString(7)),
+                false, rs.getString(8)), id);
     }
 
     @Transactional(readOnly = true)

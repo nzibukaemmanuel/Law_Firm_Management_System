@@ -39,8 +39,11 @@ public final class PortalDtos {
     // ---- what a client sees ----
     public record Me(String clientName, String clientReference, String fullName) {}
 
+    /** The next hearing is only its date and court; its title and notes are internal and never shown. */
+    public record NextHearing(UUID id, Instant startsAt, String court) {}
+
     public record PortalMatter(UUID id, String reference, String title, String status, String category, LocalDate openedOn,
-                               String leadLawyer) {}
+                               String leadLawyer, String nextStep, LocalDate nextStepOn, NextHearing nextHearing) {}
 
     public record PortalDocument(UUID id, String title, String category, String matterReference, int versionNo,
                                  Instant updatedAt) {}

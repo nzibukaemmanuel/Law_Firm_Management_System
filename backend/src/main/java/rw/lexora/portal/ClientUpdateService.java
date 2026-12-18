@@ -30,7 +30,9 @@ public class ClientUpdateService {
     public record NextStep(String text, LocalDate on) {}
 
     /** One line of the client's progress view: an update the firm wrote, or a plain status event. */
-    public record ProgressItem(String kind, String title, String body, Instant at) {}
+    public record ProgressItem(String kind, String title, String body, Instant at, UUID ref) {
+        public ProgressItem(String kind, String title, String body, Instant at) { this(kind, title, body, at, null); }
+    }
 
     private static final Map<String, String> STATUS = Map.of("NEW", "New", "UNDER_REVIEW", "Under review", "ACTIVE", "Active",
             "PENDING", "Waiting", "ON_HOLD", "On hold", "CLOSED", "Closed", "ARCHIVED", "Archived");

@@ -136,11 +136,21 @@ public class PortalService {
         return jdbc.query("""
                 select m.id, m.reference, m.title, m.status, cat.name, m.opened_on,
                        (select u.full_name from matter_assignments a join users u on u.id = a.user_id
-                        where a.matter_id = m.id and a.role = 'LEAD' limit 1)
+                        where a.matter_id = m.id and a.role = 'LEAD' limit 1),
+                       m.client_next_step, m.client_next_step_on,
+                       (select e.id from calendar_events e where e.matter_id = m.id and e.event_type = 'HEARING' and e.status = 'SCHEDULED'
+                          and e.starts_at > now() order by e.starts_at limit 1)
                 from matters m left join matter_categories cat on cat.id = m.category_id
                 where m.client_id = ? order by m.opened_on desc
                 """, (rs, i) -> new PortalMatter(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
-                rs.getString(5), rs.getDate(6).toLocalDate(), rs.getString(7)), clientId());
+                rs.getString(5), rs.getDate(6).toLocalDate(), rs.getString(7), rs.getString(8),
+                rs.getDate(9) == null ? null : rs.getDate(9).toLocalDate(), hearing(rs.getObject(10, UUID.class))), clientId());
+    }
+
+    private NextHearing hearing(UUID id) {
+        if (id == null) return null;
+        return jdbc.queryForObject("select starts_at, court from calendar_events where id = ?",
+                (rs, i) -> new NextHearing(id, rs.getTimestamp(1).toInstant(), rs.getString(2)), id);
     }
 
 
@@ -151,7 +161,18 @@ public class PortalService {
                 Boolean.class, matterId, clientId()))) {
             throw ApiException.notFound("Matter");
         }
-        return updates.progressFor(matterId);
+        List<ClientUpdateService.ProgressItem> items = new java.util.ArrayList<>(updates.progressFor(matterId));
+        // Coming hearings: only that there is one, where and when. The event's own title and notes stay internal.
+        jdbc.query("""
+                select id, starts_at, court from calendar_events
+                where matter_id = ? and event_type = 'HEARING' and status = 'SCHEDULED' and starts_at > now() order by starts_at
+                """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+            String court = rs.getString(3);
+            items.add(new ClientUpdateService.ProgressItem("HEARING", court == null ? "Court hearing" : "Court hearing at " + court, null,
+                    rs.getTimestamp(2).toInstant(), rs.getObject(1, UUID.class)));
+        }, matterId);
+        items.sort(java.util.Comparator.comparing(ClientUpdateService.ProgressItem::at).reversed());
+        return items;
     }
 
     @Transactional(readOnly = true)

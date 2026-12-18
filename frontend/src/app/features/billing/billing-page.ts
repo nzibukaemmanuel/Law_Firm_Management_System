@@ -162,10 +162,13 @@ const VOID_REASONS = [
             <p class="text-sm sm:col-span-2"><strong>{{ d.summary.invoiceNumber }}</strong> - {{ d.summary.clientName }}. Balance {{ rwf(d.summary.balance) }}.</p>
             <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
             <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
-            <div><label class="lx-label" for="py-r">Reference{{ refRequired() ? ' (required)' : ' (optional)' }}</label><input id="py-r" class="lx-input" formControlName="reference" [attr.aria-required]="refRequired()" placeholder="Number on the receipt or statement" /></div>
+            <div><label class="lx-label" for="py-r">Reference{{ refRequired() ? ' (required)' : ' (optional)' }}</label><input id="py-r" class="lx-input" formControlName="reference" [attr.aria-required]="refRequired()" placeholder="Number on the receipt or statement" (blur)="checkReference()" /></div>
             <div><label class="lx-label" for="py-d">Paid on</label><input id="py-d" type="date" class="lx-input" formControlName="paidOn" /></div>
             <div><label class="lx-label" for="py-w">Tax withheld by client (RWF)</label><input id="py-w" type="number" min="0" class="lx-input" formControlName="withheldAmount" /></div>
             <div><label class="lx-label" for="py-c">Withholding tax certificate no.</label><input id="py-c" class="lx-input" maxlength="100" formControlName="whtCertificate" /></div>
+            @if (refUses().length) {
+              <p class="rounded-lg bg-warn/10 p-3 text-sm sm:col-span-2" role="status">This reference was already used on invoice {{ refUses()[0].invoiceNumber }} (RWF {{ refUses()[0].amount | number }}, {{ refUses()[0].paidOn }}). Check it is not the same payment entered twice.</p>
+            }
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger sm:col-span-2" role="alert">{{ formError() }}</p> }
             <div class="flex justify-end gap-2 sm:col-span-2">
               <button class="lx-btn-ghost" type="button" (click)="payOpen.set(false)">Cancel</button>

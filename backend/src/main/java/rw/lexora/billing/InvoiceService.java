@@ -277,7 +277,7 @@ public class InvoiceService {
             jdbc.update("""
                     insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by)
                     values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, id, req.amount(), withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, req.reference(), Date.valueOf(req.paidOn()), req.idempotencyKey(),
+                    """, id, req.amount(), withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, reference, Date.valueOf(req.paidOn()), req.idempotencyKey(),
                     CurrentUser.require().id());
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was already used");

@@ -1,0 +1,50 @@
+package rw.lexora.billing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import rw.lexora.support.ApiTestBase;
+
+/** Each recorded payment has a numbered receipt, for the firm and for the client it belongs to. */
+class PaymentReceiptIntegrationTest extends ApiTestBase {
+    private String name() { return "Rc" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    private MvcResult post(String token, String path, String body) throws Exception {
+        return mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path), token)
+                .contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
+    }
+
+    private record Scene(String lawyer, String acc, String portal, String invoice, String payment, String receiptNumber) {}
+
+    /** A client with a portal login and an invoice of 100,000, of which 30,000 plus 5,000 withheld tax was paid. */
+    private Scene scene(String clientName) throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, clientName, "Rcp");
+        String matter = createMatter(lawyer, c, "Receipt matter");
+        String inv = read(post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':100000}]}".formatted(matter)), "$.data.summary.id");
+        post(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
+        MvcResult paid = post(acc, "/api/v1/billing/invoices/" + inv + "/payments",
+                "{'amount':30000,'withheldAmount':5000,'whtCertificate':'RRA-9','method':'BANK_TRANSFER','reference':'BK-%s','paidOn':'%s','idempotencyKey':'%s'}"
+                        .formatted(UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
+        List<String> ids = com.jayway.jsonpath.JsonPath.read(paid.getResponse().getContentAsString(), "$.data.payments[*].id");
+        List<String> numbers = com.jayway.jsonpath.JsonPath.read(paid.getResponse().getContentAsString(), "$.data.payments[*].receiptNumber");
+        MvcResult r = post(lawyer, "/api/v1/clients/" + c + "/portal-users", "{'email':'c-%s@client.rw','fullName':'Portal Person'}".formatted(UUID.randomUUID()));
+        UUID uid = UUID.fromString(read(r, "$.data.userId"));
+        jdbc.update("update users set status = 'ACTIVE', password_hash = ? where id = ?", encoder.encode(PW), uid);
+        return new Scene(lawyer, acc, token(users.findById(uid).orElseThrow()), inv, ids.get(0), numbers.get(0));
+    }
+
+    private static String text(byte[] pdf) throws Exception {
+        return new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1);
+    }
+}

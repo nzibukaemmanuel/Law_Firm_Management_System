@@ -21,6 +21,8 @@ const btn = (root: ParentNode, text: string) => Array.from(root.querySelectorAll
 const type = (root: ParentNode, sel: string, v: string) => { const i = root.querySelector(sel) as HTMLInputElement; i.value = v; i.dispatchEvent(new Event('input')); };
 
 describe('ChecklistsAdmin', () => {
+  beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+
   it('lists checklists with their number of steps and status', () => {
     const { el } = open();
     expect(el.textContent).toContain('New litigation');

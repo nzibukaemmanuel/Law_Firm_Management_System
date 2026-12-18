@@ -31,6 +31,8 @@ function openDialog(f: Awaited<ReturnType<typeof open>>['f'], ctl: HttpTestingCo
 }
 
 describe('MatterChecklist', () => {
+  beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+
   it('shows what was applied, and says so when nothing was', async () => {
     const a = await open();
     expect(a.el.textContent).toContain('No checklist applied yet.');

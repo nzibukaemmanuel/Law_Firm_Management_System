@@ -53,7 +53,8 @@ class LettersIntegrationTest extends ApiTestBase {
         Assertions.assertTrue(mvc.perform(as(get("/api/v1/letter-templates/manage"), admin)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString().contains(n));
         mvc.perform(as(get("/api/v1/letter-templates/manage"), lawyer)).andExpect(status().isForbidden());
         String m = createMatter(lawyer, createClient(lawyer, name(), "Off"), "Off matter");
-        Assertions.assertEquals(409, send("POST", lawyer, "/api/v1/matters/" + m + "/letters/preview", "{'templateId':'%s'}".formatted(read(r, "$.data.id"))).getResponse().getStatus());
+        String off = read(r, "$.data.id");
+        Assertions.assertEquals(409, send("POST", lawyer, "/api/v1/matters/" + m + "/letters/preview", "{'templateId':'%s'}".formatted(off)).getResponse().getStatus());
     }
 
     @Test
@@ -88,6 +89,6 @@ class LettersIntegrationTest extends ApiTestBase {
         String tpl = template(admin, "Hello {{client.name}}");
         Assertions.assertEquals(404, send("POST", other, "/api/v1/matters/" + m + "/letters/preview", "{'templateId':'%s'}".formatted(tpl)).getResponse().getStatus());
         Assertions.assertEquals(404, send("POST", other, "/api/v1/matters/" + m + "/letters", "{'templateId':'%s'}".formatted(tpl)).getResponse().getStatus());
-        Assertions.assertEquals(403, send("POST", admin, "/api/v1/matters/" + m + "/letters", "{'templateId':'%s'}".formatted(tpl)).getResponse().getStatus());
+        Assertions.assertEquals(403, send("POST", token(user("RECEPTIONIST")), "/api/v1/matters/" + m + "/letters", "{'templateId':'%s'}".formatted(tpl)).getResponse().getStatus());
     }
 }

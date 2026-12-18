@@ -100,7 +100,8 @@ const RWF = new Intl.NumberFormat('en-RW', { style: 'currency', currency: 'RWF',
             <div class="lx-card flex items-start gap-3">
               <span class="rounded-lg bg-success/10 p-2.5 text-success"><lx-icon name="coins" /></span>
               <div class="min-w-0"><dt class="text-xs font-semibold uppercase tracking-wide text-navy/70">Collected this month</dt>
-                <dd class="mt-1 break-words font-serif text-2xl font-semibold text-navy">{{ money(f.collectedThisMonth) }}</dd></div>
+                <dd class="mt-1 break-words font-serif text-2xl font-semibold text-navy">{{ money(f.collectedThisMonth) }}</dd>
+                @if ((f.withheldThisMonth ?? 0) > 0) { <p class="text-xs text-navy/70">plus {{ money(f.withheldThisMonth ?? 0) }} tax withheld</p> }</div>
             </div>
             <div class="lx-card relative flex items-start gap-3 transition hover:ring-gold">
               <span class="rounded-lg bg-navy/5 p-2.5 text-slate-brand"><lx-icon name="document" /></span>

@@ -1,0 +1,57 @@
+package rw.lexora.billing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MvcResult;
+import rw.lexora.support.ApiTestBase;
+
+/** A bank slip or screenshot is kept with the payment it proves; only people who record payments add it. */
+class PaymentProofIntegrationTest extends ApiTestBase {
+    static final byte[] PDF = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+
+    private String name() { return "Pf" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    private MvcResult post(String token, String path, String body) throws Exception {
+        return mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path), token)
+                .contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
+    }
+
+    private record Scene(String lawyer, String acc, String client, String matter, String invoice, String payment) {}
+
+    private String invoice(String acc, String matter, long amount) throws Exception {
+        String inv = read(post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':%d}]}".formatted(matter, amount)), "$.data.summary.id");
+        post(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
+        return inv;
+    }
+
+    private String pay(String acc, String inv, long amount) throws Exception {
+        MvcResult r = post(acc, "/api/v1/billing/invoices/" + inv + "/payments",
+                "{'amount':%d,'method':'BANK_TRANSFER','reference':'BK-%s','paidOn':'%s','idempotencyKey':'%s'}".formatted(amount, UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
+        List<String> ids = com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.payments[*].id");
+        return ids.get(ids.size() - 1);
+    }
+
+    /** An issued invoice of 100,000 with a payment of 10,000 recorded by an accountant. */
+    private Scene scene() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String client = createClient(lawyer, name(), "Prf");
+        String matter = createMatter(lawyer, client, "Proof matter");
+        String inv = invoice(acc, matter, 100000);
+        return new Scene(lawyer, acc, client, matter, inv, pay(acc, inv, 10000));
+    }
+
+    private MvcResult attach(String token, Scene s, String filename, String type, byte[] bytes) throws Exception {
+        return mvc.perform(as(multipart("/api/v1/billing/invoices/" + s.invoice() + "/payments/" + s.payment() + "/proofs")
+                .file(new MockMultipartFile("file", filename, type, bytes)), token)).andReturn();
+    }
+}

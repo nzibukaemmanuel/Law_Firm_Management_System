@@ -1,6 +1,7 @@
 package rw.lexora.letters;
 
 import com.lowagie.text.Document;
+import rw.lexora.common.api.PdfBrand;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
@@ -28,10 +29,10 @@ public final class LetterPdf {
             doc.open();
             Font name = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, NAVY);
             Font small = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.GRAY);
-            for (int i = 0; i < letterhead.size(); i++) {
-                Paragraph p = new Paragraph(letterhead.get(i), i == 0 ? name : small);
-                p.setAlignment(Element.ALIGN_LEFT);
-                doc.add(p);
+            if (letterhead.isEmpty()) {
+                PdfBrand.header(doc, "LEXORA", List.of(), name, small, 44);
+            } else {
+                PdfBrand.header(doc, letterhead.get(0), letterhead.subList(1, letterhead.size()), name, small, 44);
             }
             Paragraph rule = new Paragraph(" ", FontFactory.getFont(FontFactory.HELVETICA, 4, GOLD));
             rule.setSpacingAfter(14);

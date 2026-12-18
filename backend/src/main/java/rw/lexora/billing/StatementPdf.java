@@ -120,7 +120,7 @@ final class StatementPdf {
                             + (r.reference() == null || r.reference().isBlank() ? "" : " " + r.reference()) + "  RWF " + n.format(r.amount()), body));
                 }
             }
-            Paragraph foot = new Paragraph("Amounts are in Rwandan francs (RWF). Credit notes and refunds are reflected in each invoice's balance. "
+            Paragraph foot = new Paragraph("Amounts are in Rwandan francs (RWF). For each invoice: total, less credit notes, less what you paid (after any refund) and tax withheld, is the balance. "
                     + "If something looks wrong, please contact your lawyer.", small);
             foot.setSpacingBefore(18);
             doc.add(foot);

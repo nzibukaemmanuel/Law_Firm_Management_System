@@ -157,4 +157,26 @@ class ClientReminderIntegrationTest extends ApiTestBase {
         assertThat(to(credited.phone())).isEmpty();
         assertThat(to(partly.phone())).hasSize(1);
     }
+    @Test
+    void aClientWhoReportedAPaymentIsNotChasedUntilTheFirmAnswers() throws Exception {
+        at("2026-12-16T08:00:00Z");
+        var lawyer = user("LAWYER");
+        String lt = token(lawyer);
+        Client cl = client(lt);
+        confirmPhone(cl, false, true);
+        dueSoonThen(cl, createMatter(lt, cl.id(), "Reported matter"), lawyer.getId().toString(), "total = 1000");
+        jdbc.update("""
+                insert into payment_claims (invoice_id, client_id, amount, method, paid_on, receipt_name, receipt_type, receipt_size, receipt_sha256, storage_key, created_by)
+                select id, client_id, 500, 'BANK_TRANSFER', date '2026-12-15', 'r.pdf', 'application/pdf', 4, 'x', 'k-' || gen_random_uuid(), ?
+                from invoices where client_id = ?::uuid
+                """, cl.userId(), cl.id());
+        reminders.runOnce();
+        Thread.sleep(300);
+        assertThat(to(cl.phone())).isEmpty();
+        // the firm rejects the report: the invoice is still owed, so the reminder goes out on the next run
+        jdbc.update("update payment_claims set status = 'REJECTED', reject_reason = 'Not received', decided_at = now(), decided_by = ? where client_id = ?::uuid", cl.userId(), cl.id());
+        reminders.runOnce();
+        Thread.sleep(300);
+        assertThat(to(cl.phone())).hasSize(1);
+    }
 }

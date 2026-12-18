@@ -57,4 +57,18 @@ class PaymentReceiptIntegrationTest extends ApiTestBase {
         assertThat(t).contains("Payment receipt").contains(s.receiptNumber()).contains("30,000").contains("5,000").contains("RRA-9").contains("65,000");
         assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'PAYMENT_RECEIPT_DOWNLOADED' and entity_id = ?", Integer.class, s.receiptNumber())).isEqualTo(1);
     }
+    @Test
+    void aClientGetsTheirOwnReceiptButNotAnotherClientsOrAReversedOne() throws Exception {
+        Scene mine = scene(name());
+        Scene other = scene(name());
+        mvc.perform(as(get("/api/v1/portal/invoices"), mine.portal())).andExpect(jsonPath("$.data[0].payments[0].receiptNumber").value(mine.receiptNumber()));
+        mvc.perform(as(get("/api/v1/portal/payments/" + mine.payment() + "/receipt.pdf"), mine.portal())).andExpect(status().isOk());
+        mvc.perform(as(get("/api/v1/portal/payments/" + other.payment() + "/receipt.pdf"), mine.portal())).andExpect(status().isNotFound());
+        mvc.perform(as(get("/api/v1/portal/payments/" + UUID.randomUUID() + "/receipt.pdf"), mine.portal())).andExpect(status().isNotFound());
+        // staff cannot use the client route, a lawyer without billing access cannot download the staff receipt
+        mvc.perform(as(get("/api/v1/portal/payments/" + mine.payment() + "/receipt.pdf"), mine.acc())).andExpect(status().isForbidden());
+        jdbc.update("insert into payment_reversals (payment_id, reason, reversed_by) select id, 'Typed twice', recorded_by from payments where id = ?::uuid", mine.payment());
+        mvc.perform(as(get("/api/v1/portal/payments/" + mine.payment() + "/receipt.pdf"), mine.portal())).andExpect(status().isConflict());
+        mvc.perform(as(get("/api/v1/billing/invoices/" + mine.invoice() + "/payments/" + mine.payment() + "/receipt.pdf"), mine.acc())).andExpect(status().isConflict());
+    }
 }

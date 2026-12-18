@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-type Variant = 'full' | 'compact' | 'icon';
+type Variant = 'full' | 'compact' | 'icon' | 'stacked';
 type Size = 'sm' | 'md' | 'lg';
 
 const SHIELD: Record<Size, string> = { sm: 'h-9', md: 'h-12', lg: 'h-28' };
@@ -14,11 +14,21 @@ const TAG: Record<Size, string> = { sm: 'text-[0.55rem]', md: 'text-xs', lg: 'te
  * The words are real text, so they stay sharp at every size and can be read by a screen reader as one label.
  *  - full: shield, name, descriptor and tagline (sign-in screens)
  *  - compact: shield, name and descriptor (headers)
+ *  - stacked: a centred hero for wide empty spaces: large shield, name below it, descriptor between gold rules
  *  - icon: the shield alone (collapsed menu, small spaces)
  */
 @Component({
   selector: 'lx-logo',
   template: `
+    @if (variant() === 'stacked') {
+      <span class="flex flex-col items-center text-center text-navy" role="img" aria-label="LEXORA Law Firm Management System">
+        <img src="brand/lexora-shield.png" alt="" aria-hidden="true" width="309" height="360" class="h-40 w-auto [@media(min-height:880px)]:h-52" />
+        <span class="mt-6 font-serif text-6xl font-bold tracking-wide xl:text-7xl" aria-hidden="true">LEXORA</span>
+        <span class="mt-4 flex items-center gap-4 text-xs font-medium uppercase tracking-[0.3em] text-slate-brand xl:text-sm" aria-hidden="true">
+          <span class="h-px w-10 bg-gold xl:w-16"></span>Law Firm Management System<span class="h-px w-10 bg-gold xl:w-16"></span>
+        </span>
+      </span>
+    } @else {
     <span class="inline-flex items-center gap-3 text-navy" role="img" aria-label="LEXORA Law Firm Management System">
       <img src="brand/lexora-shield.png" alt="" aria-hidden="true" width="309" height="360" class="w-auto shrink-0" [class]="shield()" />
       @if (variant() !== 'icon') {
@@ -33,6 +43,7 @@ const TAG: Record<Size, string> = { sm: 'text-[0.55rem]', md: 'text-xs', lg: 'te
         </span>
       }
     </span>
+    }
   `,
 })
 export class Logo {

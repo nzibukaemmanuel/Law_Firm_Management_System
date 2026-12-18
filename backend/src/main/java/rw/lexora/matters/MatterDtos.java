@@ -42,7 +42,7 @@ public final class MatterDtos {
     public record MatterSearchCriteria(String q, String status, String category, String priority, String client,
                                        String lead) {}
 
-    public record StatusChangeRequest(@NotNull MatterStatus status, @Size(max = 500) String reason) {}
+    public record StatusChangeRequest(@NotNull MatterStatus status, @Size(max = 500) String reason, Boolean acknowledgeOpenItems) {}
 
     /** moveOpenTasks: open tasks of lawyers who leave the matter move to the new lead. */
     public record LawyersRequest(@NotNull UUID leadUserId, List<UUID> supportingUserIds, Boolean moveOpenTasks) {}

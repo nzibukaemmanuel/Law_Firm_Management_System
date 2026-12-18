@@ -71,7 +71,10 @@ const VOID_REASONS = [
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
                 <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="badge(i.status)">{{ pretty(i.status) }}</span></td>
-                <td class="lx-actions"><lx-row-menu [actions]="rowActions(i)" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="rowAction(i, $event)" /></td>
+                <td class="lx-actions"><div class="flex items-center justify-end gap-2">
+                  @if (canPay(i)) { <button type="button" class="lx-btn-primary whitespace-nowrap px-3 py-1 text-xs" [attr.data-pay]="i.id" (click)="$event.stopPropagation(); rowAction(i, 'pay')">Record payment</button> }
+                  <lx-row-menu [actions]="rowActions(i)" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="rowAction(i, $event)" />
+                </div></td>
               </tr>
             } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No invoices.</td></tr> }
           </tbody>
@@ -346,6 +349,11 @@ export class BillingPage {
     if (st !== 'DRAFT' && i.invoiceNumber) a.push({ id: 'copy', label: 'Copy invoice number', icon: 'document' });
     if ((st === 'DRAFT' || st === 'ISSUED') && write) a.push({ id: 'void', label: 'Void invoice', icon: 'ban', danger: true, separator: true });
     return a;
+  }
+
+  /** The money is still owed and the user may record it: show the button on the row, not only in the menu. */
+  protected canPay(i: InvoiceSummary): boolean {
+    return (i.status === 'ISSUED' || i.status === 'PARTIALLY_PAID') && this.auth.hasAny(['PAYMENT_RECORD']);
   }
 
   protected rowAction(i: InvoiceSummary, id: string): void {

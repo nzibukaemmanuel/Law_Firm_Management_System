@@ -34,6 +34,23 @@ describe('Invoice row menu', () => {
     expect(l).toEqual(['View invoice', 'Record payment', 'Download PDF', 'Issue credit note', 'Open matter', 'Open client', 'Copy invoice number', 'Void invoice']);
   });
 
+  it('shows a visible Record payment button on rows that still owe money, for people who may record it', () => {
+    const { el } = setup([inv('ISSUED'), inv('PARTIALLY_PAID', { id: 'i-part' }), inv('DRAFT'), inv('PAID', { id: 'i-paid', balance: 0 }), inv('VOID')]);
+    const buttons = Array.from(el.querySelectorAll('button[data-pay]')).map((b) => b.getAttribute('data-pay'));
+    expect(buttons).toEqual(['i-ISSUED', 'i-part']);
+    TestBed.resetTestingModule();
+    const noPay = setup([inv('ISSUED')], ['BILLING_WRITE']);
+    expect(noPay.el.querySelector('button[data-pay]')).toBeNull();
+  });
+
+  it('opens the payment form from the visible button', () => {
+    const { f, ctl, el } = setup([inv('ISSUED')]);
+    (el.querySelector('button[data-pay]') as HTMLButtonElement).click();
+    f.detectChanges();
+    const req = ctl.expectOne((r) => r.url === '/api/v1/billing/invoices/i-ISSUED');
+    expect(req.request.method).toBe('GET');
+  });
+
   it('offers only issuing and voiding on a draft (no PDF, no number to copy)', () => {
     const { f, el } = setup([inv('DRAFT')]);
     expect(menuLabels(f, el)).toEqual(['View invoice', 'Issue invoice', 'Open matter', 'Open client', 'Void invoice']);

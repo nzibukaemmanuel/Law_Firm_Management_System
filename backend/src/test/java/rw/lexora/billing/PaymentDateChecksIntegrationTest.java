@@ -44,4 +44,13 @@ class PaymentDateChecksIntegrationTest extends ApiTestBase {
         Assertions.assertEquals("INVALID_DATE", read(r, "$.error.code"));
         Assertions.assertEquals(200, pay(s, LocalDate.now(), "today-0001").getResponse().getStatus());
     }
+
+    @Test
+    void aPaymentBeforeTheInvoiceExistedIsRefused() throws Exception {
+        String[] s = issued();
+        MvcResult r = pay(s, LocalDate.now().minusDays(3), "early-0001");
+        Assertions.assertEquals(400, r.getResponse().getStatus());
+        Assertions.assertEquals("PAID_BEFORE_ISSUE", read(r, "$.error.code"));
+        Assertions.assertEquals(0, jdbc.queryForObject("select count(*) from payments where invoice_id = ?::uuid", Integer.class, s[1]));
+    }
 }

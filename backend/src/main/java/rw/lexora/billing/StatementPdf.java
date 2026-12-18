@@ -30,10 +30,12 @@ final class StatementPdf {
 
     record PaymentLine(LocalDate paidOn, String invoiceNumber, String method, String reference, long amount, long withheld, String certificate) {}
 
+    record RefundLine(LocalDate refundedOn, String invoiceNumber, String method, String reference, long amount) {}
+
     private StatementPdf() {}
 
     static byte[] render(rw.lexora.firm.FirmProfile firm, String clientName, String clientReference, LocalDate from, LocalDate to, LocalDate asAt,
-                         List<InvoiceLine> invoices, List<PaymentLine> payments) throws IOException {
+                         List<InvoiceLine> invoices, List<PaymentLine> payments, List<RefundLine> refunds) throws IOException {
         NumberFormat n = NumberFormat.getIntegerInstance(Locale.ENGLISH);
         Font brand = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, GOLD);
         Font title = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 20, NAVY);
@@ -106,6 +108,16 @@ final class StatementPdf {
                     doc.add(new Paragraph(p.paidOn() + "  " + p.invoiceNumber() + "  " + p.method().replace('_', ' ')
                             + (p.reference() == null || p.reference().isBlank() ? "" : " " + p.reference()) + "  RWF " + n.format(p.amount())
                             + (p.withheld() > 0 ? "  + RWF " + n.format(p.withheld()) + " tax withheld" + (p.certificate() == null ? "" : " (certificate " + p.certificate() + ")") : ""), body));
+                }
+            }
+            if (!refunds.isEmpty()) {
+                Paragraph h = new Paragraph("Refunds paid back to you", bold);
+                h.setSpacingBefore(14);
+                h.setSpacingAfter(4);
+                doc.add(h);
+                for (RefundLine r : refunds) {
+                    doc.add(new Paragraph(r.refundedOn() + "  " + r.invoiceNumber() + "  " + r.method().replace('_', ' ')
+                            + (r.reference() == null || r.reference().isBlank() ? "" : " " + r.reference()) + "  RWF " + n.format(r.amount()), body));
                 }
             }
             Paragraph foot = new Paragraph("Amounts are in Rwandan francs (RWF). Credit notes and refunds are reflected in each invoice's balance. "

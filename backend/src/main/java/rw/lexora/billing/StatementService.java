@@ -56,8 +56,15 @@ public class StatementService {
                 order by p.paid_on, i.invoice_number
                 """, (rs, i) -> new StatementPdf.PaymentLine(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getLong(5), rs.getLong(6), rs.getString(7)), clientId, Date.valueOf(start), Date.valueOf(end));
+        List<StatementPdf.RefundLine> refunds = jdbc.query("""
+                select f.refunded_on, i.invoice_number, f.method, f.reference, f.amount
+                from refunds f join invoices i on i.id = f.invoice_id
+                where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED') and i.issued_on between ? and ?
+                order by f.refunded_on, i.invoice_number
+                """, (rs, i) -> new StatementPdf.RefundLine(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getString(3), rs.getString(4), rs.getLong(5)),
+                clientId, Date.valueOf(start), Date.valueOf(end));
         try {
-            byte[] bytes = StatementPdf.render(firm.get(), who[0], who[1], start, end, today, invoices, payments);
+            byte[] bytes = StatementPdf.render(firm.get(), who[0], who[1], start, end, today, invoices, payments, refunds);
             audit.record("PORTAL_STATEMENT_DOWNLOADED", "CLIENT", clientId.toString(), Map.of("from", start.toString(), "to", end.toString()));
             return bytes;
         } catch (IOException e) {

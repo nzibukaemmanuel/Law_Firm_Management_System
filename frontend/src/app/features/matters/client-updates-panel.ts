@@ -20,6 +20,19 @@ interface Update { id: string; title: string; body: string | null; createdAt: st
           <button class="lx-btn-primary" type="submit" [disabled]="busy()">Share with the client</button>
         </form>
       }
+      <div class="mt-3 border-b border-navy/10 pb-4" data-testid="next-step-box">
+        <p class="text-sm font-medium">Next step the client sees</p>
+        @if (canWrite()) {
+          <form [formGroup]="stepForm" (ngSubmit)="saveStep()" class="mt-2 grid gap-2 sm:grid-cols-[1fr_10rem_auto]" novalidate>
+            <input id="ns-text" class="lx-input" formControlName="text" maxlength="300" placeholder="For example: We are preparing your reply to the court" aria-label="Next step" />
+            <input id="ns-on" class="lx-input" type="date" formControlName="on" aria-label="Date of the next step (optional)" />
+            <button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button>
+          </form>
+          <p class="mt-1 text-xs text-navy/70">Leave it empty and save to clear it.</p>
+        } @else {
+          <p class="mt-1 text-sm text-navy/80">{{ step()?.text || 'None set.' }}</p>
+        }
+      </div>
       <ul class="mt-3 space-y-3 text-sm">
         @for (u of items(); track u.id) {
           <li class="border-l-2 pl-3" [class]="u.retracted ? 'border-navy/10 opacity-60' : 'border-gold'">
@@ -41,9 +54,27 @@ export class ClientUpdatesPanel {
   protected readonly items = signal<Update[]>([]);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  protected readonly step = signal<{ text: string | null; on: string | null } | null>(null);
+  protected readonly stepForm = this.fb.group({ text: [''], on: [''] });
   protected readonly form = this.fb.group({ title: ['', [Validators.required, Validators.maxLength(150)]], body: [''] });
 
-  constructor() { queueMicrotask(() => this.load()); }
+  constructor() { queueMicrotask(() => { this.load(); this.loadStep(); }); }
+
+  private loadStep(): void {
+    this.api.get<{ text: string | null; on: string | null }>(`/matters/${this.matterId()}/client-updates/next-step`).subscribe({
+      next: (s) => { this.step.set(s); this.stepForm.reset({ text: s.text ?? '', on: s.on ?? '' }); }, error: () => undefined,
+    });
+  }
+
+  protected saveStep(): void {
+    const v = this.stepForm.getRawValue();
+    if (!v.text.trim() && v.on) { this.error.set('Write the next step, or clear the date.'); return; }
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.put<{ text: string | null; on: string | null }>(`/matters/${this.matterId()}/client-updates/next-step`, { text: v.text.trim() || null, on: v.on || null }).subscribe({
+      next: (s) => { this.busy.set(false); this.step.set(s); }, error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
+  }
 
   private load(): void {
     this.api.get<Update[]>(`/matters/${this.matterId()}/client-updates`).subscribe({ next: (r) => this.items.set(r), error: (e) => this.error.set(errorMessage(e)) });

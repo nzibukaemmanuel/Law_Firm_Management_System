@@ -17,6 +17,8 @@ import rw.lexora.portal.ClientUpdateService.Update;
 public class ClientUpdateController {
     public record UpdateRequest(@NotBlank @Size(max = 150) String title, @Size(max = 1000) String body) {}
 
+    public record NextStepRequest(@Size(max = 300) String text, java.time.LocalDate on) {}
+
     private final ClientUpdateService service;
 
     public ClientUpdateController(ClientUpdateService service) {
@@ -34,6 +36,18 @@ public class ClientUpdateController {
     @PreAuthorize("hasAuthority('MATTER_WRITE')")
     public ApiResponse<Update> publish(@PathVariable UUID matterId, @Valid @RequestBody UpdateRequest req) {
         return ApiResponse.ok(service.publish(matterId, req.title(), req.body()));
+    }
+
+    @GetMapping("/next-step")
+    @PreAuthorize("hasAnyAuthority('MATTER_READ','MATTER_READ_ALL')")
+    public ApiResponse<ClientUpdateService.NextStep> nextStep(@PathVariable UUID matterId) {
+        return ApiResponse.ok(service.nextStep(matterId));
+    }
+
+    @PutMapping("/next-step")
+    @PreAuthorize("hasAuthority('MATTER_WRITE')")
+    public ApiResponse<ClientUpdateService.NextStep> setNextStep(@PathVariable UUID matterId, @Valid @RequestBody NextStepRequest req) {
+        return ApiResponse.ok(service.setNextStep(matterId, req.text(), req.on()));
     }
 
     @PostMapping("/{updateId}/retract")

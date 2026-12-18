@@ -21,10 +21,12 @@ public class PortalController {
     private final rw.lexora.billing.StatementService statements;
     private final DocumentRequestService docRequests;
     private final rw.lexora.billing.ReceiptService receipts;
+    private final PortalCalendarService calendar;
 
     public PortalController(PortalService service, rw.lexora.billing.InvoiceService invoices,
                             rw.lexora.billing.StatementService statements, DocumentRequestService docRequests,
-                            rw.lexora.billing.ReceiptService receipts) {
+                            rw.lexora.billing.ReceiptService receipts, PortalCalendarService calendar) {
+        this.calendar = calendar;
         this.receipts = receipts;
         this.service = service;
         this.invoices = invoices;
@@ -35,6 +37,14 @@ public class PortalController {
     @GetMapping("/invoices/{id}/pdf")
     public ResponseEntity<byte[]> invoicePdf(@PathVariable UUID id) {
         return pdf(invoices.pdfForClient(id, service.currentClientId()), "invoice.pdf");
+    }
+
+    /** A hearing or appointment of this client as an iCalendar file for their own calendar app. */
+    @GetMapping("/events/{id}/calendar.ics")
+    public ResponseEntity<byte[]> eventIcs(@PathVariable UUID id) {
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"lexora-event.ics\"")
+                .header("X-Content-Type-Options", "nosniff").contentType(MediaType.parseMediaType("text/calendar; charset=utf-8"))
+                .body(calendar.ics(id, service.currentClientId()));
     }
 
     /** The receipt for a payment the firm recorded on one of this client's invoices. */

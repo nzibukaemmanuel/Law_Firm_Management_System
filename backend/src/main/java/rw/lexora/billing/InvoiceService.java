@@ -269,6 +269,7 @@ public class InvoiceService {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was used for a different payment");
         }
         if (!"ISSUED".equals(r.status()) && !"PARTIALLY_PAID".equals(r.status())) throw invalid("This invoice cannot take payments");
+        requireFreshReference(reference, req.confirmDuplicate());
         long balance = r.balance();
         if (req.amount() + withheld > balance) {
             throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment and tax withheld exceed the balance of " + balance);
@@ -301,6 +302,16 @@ public class InvoiceService {
                 select i.invoice_number, p.amount, p.paid_on from payments p join invoices i on i.id = p.invoice_id
                 where lower(btrim(p.reference)) = lower(btrim(?)) order by p.paid_on desc, p.recorded_at desc limit 5
                 """, (rs, n) -> new ReferenceUse(rs.getString(1), rs.getLong(2), rs.getDate(3).toLocalDate()), reference);
+    }
+
+    /** A reference seen before usually means the same money is being entered twice; the person must confirm it is not. */
+    private void requireFreshReference(String reference, Boolean confirmed) {
+        if (reference == null || Boolean.TRUE.equals(confirmed)) return;
+        var uses = referenceUses(reference);
+        if (uses.isEmpty()) return;
+        ReferenceUse u = uses.get(0);
+        throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_REFERENCE", "The reference " + reference + " was already used on invoice "
+                + u.invoiceNumber() + " (RWF " + String.format("%,d", u.amount()) + " on " + u.paidOn() + "). Check it is not the same payment entered twice.");
     }
 
     /** The client is told what was received and what is left, in the portal and (if they chose emails) by a short email without amounts. */

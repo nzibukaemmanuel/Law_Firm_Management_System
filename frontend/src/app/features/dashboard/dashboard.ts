@@ -125,7 +125,16 @@ const RWF = new Intl.NumberFormat('en-RW', { style: 'currency', currency: 'RWF',
           @if (d.workload; as w) {
             <section class="lx-card min-w-0" aria-labelledby="h-work"><h2 id="h-work" class="text-sm font-semibold text-navy">Lawyer workload (open matters)</h2>
               <lx-bar-chart class="mt-3 block" label="Open matters per lawyer" [items]="workloadItems()" />
-              <p class="mt-2 text-xs text-navy/70">Counts matters where the lawyer is lead or supporting.</p></section>
+              <p class="mt-2 text-xs text-navy/70">Counts matters where the lawyer is lead or supporting.</p>
+              <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm" data-testid="workload-table">
+                <caption class="sr-only">What each lawyer is carrying</caption>
+                <thead><tr class="text-xs uppercase tracking-wide text-navy/70"><th class="py-1 pr-3" scope="col">Lawyer</th><th class="px-2 py-1 text-right" scope="col">Matters</th><th class="px-2 py-1 text-right" scope="col">Open tasks</th><th class="px-2 py-1 text-right" scope="col">Overdue</th><th class="py-1 pl-2 text-right" scope="col">Hearings and deadlines, 14 days</th></tr></thead>
+                <tbody>
+                  @for (r of w; track r.userId) {
+                    <tr class="border-t border-navy/5"><td class="py-1.5 pr-3">{{ r.name }}</td><td class="px-2 text-right tabular-nums">{{ r.leadMatters + r.supportingMatters }}</td><td class="px-2 text-right tabular-nums">{{ r.openTasks ?? 0 }}</td>
+                      <td class="px-2 text-right tabular-nums" [class.font-semibold]="(r.overdueTasks ?? 0) > 0" [class.text-danger]="(r.overdueTasks ?? 0) > 0">{{ r.overdueTasks ?? 0 }}</td><td class="py-1.5 pl-2 text-right tabular-nums">{{ r.upcomingDeadlines ?? 0 }}</td></tr>
+                  }
+                </tbody></table></div></section>
           }
         </div>
 

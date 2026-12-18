@@ -4,7 +4,7 @@ export interface Dashboard {
   firmWide: boolean;
   matters?: { total: number; open: number; openedLast30Days: number; byStatus: Count[]; byCategory: Count[] };
   clients?: { total: number; active: number; newThisMonth: number; byStatus: Count[] };
-  workload?: { userId: string; name: string; leadMatters: number; supportingMatters: number }[];
+  workload?: { userId: string; name: string; leadMatters: number; supportingMatters: number; openTasks?: number; overdueTasks?: number; upcomingDeadlines?: number }[];
   conflictsAwaitingReview?: number;
   recentActivity: { type: string; title: string; reference: string; matterId: string; at: string }[];
   myTasks?: { open: number; overdue: number; dueThisWeek: number };

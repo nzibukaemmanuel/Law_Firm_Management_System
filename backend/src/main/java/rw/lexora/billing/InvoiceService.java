@@ -714,7 +714,7 @@ public class InvoiceService {
         jdbc.query("""
                 select pr.payment_id, pr.id, pr.filename, pr.size_bytes, u.full_name, pr.uploaded_at from payment_proofs pr
                 join payments p on p.id = pr.payment_id join users u on u.id = pr.uploaded_by where p.invoice_id = ? order by pr.uploaded_at
-                """, rs -> {
+                """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
             UUID payment = rs.getObject(1, UUID.class);
             payments.stream().filter(p -> p.id().equals(payment)).findFirst().ifPresent(p -> p.proofs().add(new Proof(rs.getObject(2, UUID.class),
                     rs.getString(3), rs.getLong(4), rs.getString(5), rs.getTimestamp(6).toInstant())));

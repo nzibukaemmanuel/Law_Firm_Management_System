@@ -24,7 +24,7 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
                 .contentType(MediaType.APPLICATION_JSON).content(json("{'amount':" + amount + "}"))).andReturn();
     }
 
-    private String status(String token, String matter) throws Exception {
+    private String budgetOf(String token, String matter) throws Exception {
         return mvc.perform(as(get("/api/v1/matters/" + matter + "/budget"), token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
 
@@ -41,11 +41,11 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         User lead = user("LAWYER");
         String t = token(lead);
         String m = createMatter(t, createClient(t, name(), "Bud"), "Budget matter");
-        Assertions.assertEquals("NONE", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        Assertions.assertEquals("NONE", com.jayway.jsonpath.JsonPath.read(budgetOf(t, m), "$.data.level"));
         time(lead, m, 2, 10000);
         MvcResult r = setBudget(t, m, "100000");
         Assertions.assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
-        String s = status(t, m);
+        String s = budgetOf(t, m);
         Assertions.assertEquals(20, (int) com.jayway.jsonpath.JsonPath.read(s, "$.data.percent"));
         Assertions.assertEquals(20000, (int) com.jayway.jsonpath.JsonPath.read(s, "$.data.unbilled"));
         Assertions.assertEquals("OK", com.jayway.jsonpath.JsonPath.read(s, "$.data.level"));
@@ -62,11 +62,11 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(1, notices(lead, m));
         budgets.runOnce();
         Assertions.assertEquals(1, notices(lead, m), "once per level");
-        Assertions.assertEquals("WATCH", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        Assertions.assertEquals("WATCH", com.jayway.jsonpath.JsonPath.read(budgetOf(t, m), "$.data.level"));
         time(lead, m, 3, 10000);
         budgets.runOnce();
         Assertions.assertEquals(2, notices(lead, m));
-        Assertions.assertEquals("OVER", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        Assertions.assertEquals("OVER", com.jayway.jsonpath.JsonPath.read(budgetOf(t, m), "$.data.level"));
         budgets.runOnce();
         Assertions.assertEquals(2, notices(lead, m));
     }
@@ -84,7 +84,7 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         budgets.runOnce();
         Assertions.assertEquals(2, notices(lead, m), "80% and 100% reached together");
         setBudget(t, m, "500000");
-        Assertions.assertEquals("OK", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        Assertions.assertEquals("OK", com.jayway.jsonpath.JsonPath.read(budgetOf(t, m), "$.data.level"));
         time(lead, m, 41, 10000);
         budgets.runOnce();
         Assertions.assertEquals(3, notices(lead, m), "80% fires again after the budget was raised");
@@ -101,6 +101,6 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(403, setBudget(token(user("RECEPTIONIST")), m, "1000").getResponse().getStatus());
         Assertions.assertEquals(200, setBudget(owner, m, "1000").getResponse().getStatus());
         Assertions.assertEquals(200, setBudget(owner, m, "null").getResponse().getStatus());
-        Assertions.assertEquals("NONE", com.jayway.jsonpath.JsonPath.read(status(owner, m), "$.data.level"));
+        Assertions.assertEquals("NONE", com.jayway.jsonpath.JsonPath.read(budgetOf(owner, m), "$.data.level"));
     }
 }

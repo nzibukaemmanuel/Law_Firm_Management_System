@@ -358,6 +358,17 @@ public class InvoiceService {
         return detail(id);
     }
 
+    /** Reversing a payment waits for a second person's approval when the firm asks for that, like a refund. */
+    public Outcome reversePayment(UUID invoiceId, UUID paymentId, ReversalRequest req) {
+        Row r = lock(invoiceId);
+        if (!approvals.required()) return new Outcome(applyPaymentReversal(invoiceId, paymentId, req.reason(), CurrentUser.require().id()), null);
+        if (r.paid() == 0) throw invalid("This invoice has no payments to reverse");
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("paymentId", paymentId.toString());
+        payload.put("reason", req.reason().trim());
+        return pending("PAYMENT_REVERSAL", invoiceId, "Reverse a payment on " + label(invoiceId) + ": " + req.reason().trim(), payload);
+    }
+
     /**
      * Takes a wrongly recorded payment out of the books. The payment row stays, with a reversal that says who, when and why.
      * Payments from trust money are reversed in the trust ledger; a payment that was partly refunded needs that refund undone first.

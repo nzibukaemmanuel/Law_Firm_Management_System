@@ -75,4 +75,15 @@ class OverpaymentToTrustIntegrationTest extends ApiTestBase {
         Assertions.assertTrue(again.getResponse().getStatus() == 200 || again.getResponse().getStatus() == 409);
         Assertions.assertEquals(25000, trustBalance(s[1]));
     }
+    @Test
+    void aPaymentWithMoneyInTrustCannotBeReversedUntilTheDepositIs() throws Exception {
+        String[] s = issued();
+        MvcResult r = pay(s, 110000, 0, ",'excessToTrust':true");
+        String payment = com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.payments[0].id");
+        MvcResult asked = post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments/" + payment + "/reverse", "{'reason':'Wrong client'}");
+        String approval = read(asked, "$.data.approval.id");
+        MvcResult done = post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + approval + "/approve", "{}");
+        Assertions.assertTrue(done.getResponse().getContentAsString().contains("EXCESS_IN_TRUST") || done.getResponse().getStatus() >= 400, done.getResponse().getContentAsString());
+        Assertions.assertEquals(10000, trustBalance(s[1]));
+    }
 }

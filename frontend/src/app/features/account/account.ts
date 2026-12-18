@@ -1,4 +1,5 @@
 import { PasswordToggle } from '../../core/ui/password-toggle';
+import { SignIns } from './signins';
 import { StaffDigest } from './staff-digest';
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -13,7 +14,7 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
 
 @Component({
   selector: 'lx-account',
-  imports: [ReactiveFormsModule, PasswordToggle, StaffDigest],
+  imports: [ReactiveFormsModule, PasswordToggle, StaffDigest, SignIns],
   template: `
     <section class="mx-auto max-w-3xl space-y-6">
       <h1 class="font-serif text-3xl font-semibold text-navy">Account & security</h1>
@@ -78,7 +79,8 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
 
       <div class="lx-card">
         <h2 class="text-lg font-semibold">Sessions</h2>
-        <p class="mt-2 text-sm text-navy/70">Sign out of every device where you are signed in.</p>
+        <p class="mt-2 text-sm text-navy/70">These are the places you are signed in. Sign out of any you do not recognise, or of every device at once.</p>
+        <lx-signins />
         <button class="lx-btn-ghost mt-4" type="button" (click)="signOutEverywhere()">Sign out everywhere</button>
       </div>
     </section>

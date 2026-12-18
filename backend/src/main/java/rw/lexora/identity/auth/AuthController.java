@@ -22,10 +22,12 @@ public class AuthController {
 
     private final AuthService auth;
     private final SecurityProperties props;
+    private final SessionService sessions;
 
-    public AuthController(AuthService auth, SecurityProperties props) {
+    public AuthController(AuthService auth, SecurityProperties props, SessionService sessions) {
         this.auth = auth;
         this.props = props;
+        this.sessions = sessions;
     }
 
     @PostMapping("/login")
@@ -64,6 +66,23 @@ public class AuthController {
     public void logoutAll(HttpServletResponse res) {
         auth.logoutAll(CurrentUser.require().id());
         clearCookie(res);
+    }
+
+    /** Where the person is signed in. The browser sends its own cookie, so the one making the request is marked current. */
+    @GetMapping("/sessions")
+    public ApiResponse<java.util.List<SessionService.SignIn>> sessions(@CookieValue(name = COOKIE, required = false) String cookieToken) {
+        return ApiResponse.ok(sessions.list(CurrentUser.require().id(), cookieToken));
+    }
+
+    @DeleteMapping("/sessions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void endSession(@PathVariable java.util.UUID id, @CookieValue(name = COOKIE, required = false) String cookieToken) {
+        sessions.end(CurrentUser.require().id(), id, cookieToken);
+    }
+
+    @PostMapping("/sessions/end-others")
+    public ApiResponse<java.util.Map<String, Integer>> endOthers(@CookieValue(name = COOKIE, required = false) String cookieToken) {
+        return ApiResponse.ok(java.util.Map.of("ended", sessions.endOthers(CurrentUser.require().id(), cookieToken)));
     }
 
     @GetMapping("/me")

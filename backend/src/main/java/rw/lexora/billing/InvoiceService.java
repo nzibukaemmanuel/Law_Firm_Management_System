@@ -264,6 +264,7 @@ public class InvoiceService {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was used for a different payment");
         }
         if (!"ISSUED".equals(r.status()) && !"PARTIALLY_PAID".equals(r.status())) throw invalid("This invoice cannot take payments");
+        requireNotBeforeIssue(id, req.paidOn());
         long balance = r.balance();
         if (req.amount() + withheld > balance) {
             throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment and tax withheld exceed the balance of " + balance);
@@ -289,6 +290,14 @@ public class InvoiceService {
     /** A date typed by hand must not be later than today (firm time): a future date would count money that has not arrived. */
     private static void requireNotFuture(LocalDate date, String message) {
         if (date.isAfter(LocalDate.now(MatterService.FIRM_ZONE))) throw ApiException.badRequest("INVALID_DATE", message);
+    }
+
+    /** Money cannot have been paid on an invoice before the invoice existed. */
+    private void requireNotBeforeIssue(UUID id, LocalDate paidOn) {
+        LocalDate issued = jdbc.query("select issued_on from invoices where id = ?", rs -> rs.next() && rs.getDate(1) != null ? rs.getDate(1).toLocalDate() : null, id);
+        if (issued != null && paidOn.isBefore(issued)) {
+            throw ApiException.badRequest("PAID_BEFORE_ISSUE", "The payment date is before the invoice was issued on " + issued);
+        }
     }
 
     /** The client is told what was received and what is left, in the portal and (if they chose emails) by a short email without amounts. */

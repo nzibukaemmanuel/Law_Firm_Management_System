@@ -50,4 +50,22 @@ class FinanceWithheldReportIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(5000, ((java.util.List<?>) JsonPath.read(after, "$.data.sections[5].rows[?(@.label=='" + clientName + " Wht')].b")).stream().mapToLong(o -> ((Number) o).longValue()).sum());
     }
 
+    @Test
+    void aReversedPaymentLeavesTheWithheldFigures() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String matter = createMatter(lawyer, createClient(lawyer, name(), "Rev"), "Reversed withholding");
+        String inv = read(post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':50000}]}".formatted(matter)), "$.data.summary.id");
+        post(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
+        String before = report(acc, "/api/v1/reports/finance");
+        MvcResult r = post(acc, "/api/v1/billing/invoices/" + inv + "/payments",
+                "{'amount':20000,'withheldAmount':3000,'whtCertificate':'RRA-78','method':'BANK_TRANSFER','reference':'BK-%s','paidOn':'%s','idempotencyKey':'%s'}"
+                        .formatted(UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
+        String payment = JsonPath.read(r.getResponse().getContentAsString(), "$.data.payments[0].id");
+        MvcResult asked = post(acc, "/api/v1/billing/invoices/" + inv + "/payments/" + payment + "/reverse", "{'reason':'Typed twice'}");
+        post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + read(asked, "$.data.approval.id") + "/approve", "{}");
+        String after = report(acc, "/api/v1/reports/finance");
+        Assertions.assertEquals(month(before, 4, "a"), month(after, 4, "a"));
+    }
+
 }

@@ -255,6 +255,7 @@ public class InvoiceService {
         if (withheld > 0 && (req.whtCertificate() == null || req.whtCertificate().isBlank())) {
             throw ApiException.badRequest("CERTIFICATE_REQUIRED", "Enter the withholding tax certificate number");
         }
+        requireNotFuture(req.paidOn(), "The payment date cannot be in the future");
         Row r = lock(id); // row lock serialises concurrent payments on this invoice
         var existing = jdbc.query("select invoice_id, amount, withheld_amount from payments where idempotency_key = ?",
                 (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3)}, req.idempotencyKey());
@@ -263,6 +264,7 @@ public class InvoiceService {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was used for a different payment");
         }
         if (!"ISSUED".equals(r.status()) && !"PARTIALLY_PAID".equals(r.status())) throw invalid("This invoice cannot take payments");
+        requireNotBeforeIssue(id, req.paidOn());
         long balance = r.balance();
         if (req.amount() + withheld > balance) {
             throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment and tax withheld exceed the balance of " + balance);
@@ -283,6 +285,19 @@ public class InvoiceService {
         // An accepted payment claim already tells the client in its own words; every other payment is told here.
         if (req.idempotencyKey() == null || !req.idempotencyKey().startsWith("claim-")) tellClientOfPayment(id, req.amount() + withheld);
         return detail(id);
+    }
+
+    /** A date typed by hand must not be later than today (firm time): a future date would count money that has not arrived. */
+    private static void requireNotFuture(LocalDate date, String message) {
+        if (date.isAfter(LocalDate.now(MatterService.FIRM_ZONE))) throw ApiException.badRequest("INVALID_DATE", message);
+    }
+
+    /** Money cannot have been paid on an invoice before the invoice existed. */
+    private void requireNotBeforeIssue(UUID id, LocalDate paidOn) {
+        LocalDate issued = jdbc.query("select issued_on from invoices where id = ?", rs -> rs.next() && rs.getDate(1) != null ? rs.getDate(1).toLocalDate() : null, id);
+        if (issued != null && paidOn.isBefore(issued)) {
+            throw ApiException.badRequest("PAID_BEFORE_ISSUE", "The payment date is before the invoice was issued on " + issued);
+        }
     }
 
     /** The client is told what was received and what is left, in the portal and (if they chose emails) by a short email without amounts. */
@@ -347,6 +362,7 @@ public class InvoiceService {
     public Outcome recordRefund(UUID id, RefundRequest req) {
         String method = req.method().toUpperCase();
         if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
+        requireNotFuture(req.refundedOn(), "The refund date cannot be in the future");
         Row r = lock(id);
         if (!approvals.required()) return new Outcome(applyRefund(id, req, CurrentUser.require().id()), null);
         checkRefund(r, req);
@@ -494,13 +510,13 @@ public class InvoiceService {
         return jdbc.queryForObject("""
                 select coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID')), 0),
                        coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID') and due_date < ?), 0),
-                       (select coalesce(sum(amount), 0) from payments where paid_on >= date_trunc('month', ?::date))
-                         - (select coalesce(sum(amount), 0) from refunds where refunded_on >= date_trunc('month', ?::date)),
+                       (select coalesce(sum(amount), 0) from payments where paid_on >= date_trunc('month', ?::date) and paid_on <= ?::date)
+                         - (select coalesce(sum(amount), 0) from refunds where refunded_on >= date_trunc('month', ?::date) and refunded_on <= ?::date),
                        count(*) filter (where status = 'DRAFT'),
                        count(*) filter (where status in ('ISSUED','PARTIALLY_PAID'))
                 from invoices
                 """, (rs, i) -> new Summary(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)),
-                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
+                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------

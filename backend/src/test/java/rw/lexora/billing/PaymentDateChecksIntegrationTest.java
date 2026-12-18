@@ -35,4 +35,13 @@ class PaymentDateChecksIntegrationTest extends ApiTestBase {
         return post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments",
                 "{'amount':10000,'method':'MOBILE_MONEY','reference':'R-%s','paidOn':'%s','idempotencyKey':'%s'}".formatted(key, on, key));
     }
+
+    @Test
+    void aPaymentDatedTomorrowIsRefused() throws Exception {
+        String[] s = issued();
+        MvcResult r = pay(s, LocalDate.now().plusDays(2), "future-001");
+        Assertions.assertEquals(400, r.getResponse().getStatus());
+        Assertions.assertEquals("INVALID_DATE", read(r, "$.error.code"));
+        Assertions.assertEquals(200, pay(s, LocalDate.now(), "today-0001").getResponse().getStatus());
+    }
 }

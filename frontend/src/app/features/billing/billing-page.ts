@@ -110,6 +110,13 @@ const VOID_REASONS = [
             <span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
           } @empty { <li class="py-1.5 text-navy/70">No payments yet.</li> }
         </ul>
+        @if (reversing(); as pid) {
+          <form id="rv-form" class="mt-2 grid gap-2 rounded-lg bg-warning/10 p-3 sm:grid-cols-4" (submit)="$event.preventDefault(); reversePayment(d, pid)" novalidate>
+            <div class="sm:col-span-4"><label class="lx-label" for="rv-r">Why is this payment being reversed?</label><input id="rv-r" class="lx-input" maxlength="500" [value]="reverseReason()" (input)="reverseReason.set($any($event.target).value)" /></div>
+            <p class="text-xs text-navy/70 sm:col-span-4">The payment stays on record, marked as reversed. The balance goes back up and the client is told. Use this for a payment that was typed wrongly or never arrived.</p>
+            <div class="flex justify-end gap-2 sm:col-span-4"><button class="lx-btn-ghost" type="button" (click)="reversing.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Reverse payment</button></div>
+          </form>
+        }
         @if (d.creditNotes?.length) {
           <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Credit notes</h3>
           <ul class="mt-1 divide-y divide-navy/5 text-sm">

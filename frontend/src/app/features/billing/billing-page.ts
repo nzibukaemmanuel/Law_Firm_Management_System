@@ -346,6 +346,10 @@ export class BillingPage {
   protected readonly voidGroups = VOID_REASONS;
   protected readonly OTHER = OTHER_REASON;
   protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));
+  protected readonly canReverse = computed(() => this.auth.hasAny(['PAYMENT_RECORD']));
+  /** The payment being reversed (its id), while the person types the reason. */
+  protected readonly reversing = signal<string | null>(null);
+  protected readonly reverseReason = signal('');
   protected readonly canExpense = computed(() => this.auth.hasAny(['EXPENSE_WRITE']));
   protected readonly canLogTime = computed(() => this.auth.hasAny(['MATTER_WRITE']));
 

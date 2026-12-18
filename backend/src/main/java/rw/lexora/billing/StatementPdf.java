@@ -28,7 +28,7 @@ final class StatementPdf {
     record InvoiceLine(String number, String matter, LocalDate issuedOn, LocalDate dueDate, String status, long total, long credited,
                        long paid, long withheld, long balance) {}
 
-    record PaymentLine(LocalDate paidOn, String invoiceNumber, String method, String reference, long amount) {}
+    record PaymentLine(LocalDate paidOn, String invoiceNumber, String method, String reference, long amount, long withheld, String certificate) {}
 
     private StatementPdf() {}
 

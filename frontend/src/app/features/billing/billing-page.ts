@@ -572,6 +572,17 @@ export class BillingPage {
     });
   }
 
+  protected startReverse(paymentId: string): void { this.reverseReason.set(''); this.formError.set(null); this.reversing.set(paymentId); }
+  protected reversePayment(d: InvoiceDetail, paymentId: string): void {
+    const reason = this.reverseReason().trim();
+    if (!reason) { this.formError.set('Say why the payment is being reversed.'); return; }
+    this.busy.set(true);
+    this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/payments/${paymentId}/reverse`, { reason }).subscribe({
+      next: (r) => { this.reversing.set(null); this.reverseReason.set(''); this.outcome(r); },
+      error: (e) => this.fail(e),
+    });
+  }
+
   /** Like payments, a refund carries one key per attempt so a retry cannot record it twice. */
   private refundKey: string | null = null;
   protected refund(d: InvoiceDetail): void {

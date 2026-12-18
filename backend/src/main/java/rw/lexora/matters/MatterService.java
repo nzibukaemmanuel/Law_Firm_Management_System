@@ -49,6 +49,7 @@ public class MatterService {
     private final ReferenceGenerator references;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
+    private final MatterClosingService closing;
 
     public MatterService(MatterRepository matters, ClientRepository clients, MatterAccessService access,
                          MatterReferenceService reference, MatterTimelineService timeline,
@@ -65,6 +66,7 @@ public class MatterService {
         this.references = references;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.closing = new MatterClosingService(jdbc);
     }
 
     // ---- queries -------------------------------------------------------------------------------------------
@@ -186,6 +188,11 @@ public class MatterService {
         return detail(m);
     }
 
+    public MatterClosingService.ClosingCheck closingCheck(UUID id) {
+        access.requireReadable(id);
+        return closing.check(id);
+    }
+
     public MatterDetail changeStatus(UUID id, StatusChangeRequest req) {
         Matter m = access.requireWritable(id);
         MatterStatus from = m.getStatus();
@@ -197,6 +204,14 @@ public class MatterService {
         if (reasonNeeded && (req.reason() == null || req.reason().isBlank())) {
             throw ApiException.badRequest("REASON_REQUIRED", "A reason is required for this status change");
         }
+        int openItems = 0;
+        if (to == MatterStatus.CLOSED) {
+            openItems = closing.check(id).items().size();
+            if (openItems > 0 && !Boolean.TRUE.equals(req.acknowledgeOpenItems())) {
+                throw new ApiException(HttpStatus.CONFLICT, "OPEN_ITEMS", "This matter still has " + openItems
+                        + " open item(s). Review them and confirm to close anyway.");
+            }
+        }
         m.setStatus(to);
         if (to == MatterStatus.CLOSED) {
             m.setClosedOn(LocalDate.now(FIRM_ZONE));
@@ -207,7 +222,7 @@ public class MatterService {
         }
         matters.save(m);
         timeline.recordStatus(id, from, to, blankToNull(req.reason()));
-        audit.record("MATTER_STATUS_CHANGED", ENTITY, id.toString(), Map.of("from", from.name(), "to", to.name()));
+        audit.record("MATTER_STATUS_CHANGED", ENTITY, id.toString(), Map.of("from", from.name(), "to", to.name(), "openItems", openItems));
         return detail(m);
     }
 

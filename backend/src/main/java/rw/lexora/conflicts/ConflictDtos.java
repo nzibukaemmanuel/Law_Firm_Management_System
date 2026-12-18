@@ -25,6 +25,9 @@ public final class ConflictDtos {
                            String matchedName, String matchedField, String clientReference, String matterReference,
                            double score) {}
 
+    /** One possible match from a quick look-up; nothing is recorded. */
+    public record QuickMatch(String entityType, String matchedName, String clientReference, String matterReference, double score) {}
+
     public record SubjectDto(UUID id, String name, SubjectRole role, String identifier) {}
 
     public record CheckSummary(UUID id, String reference, String purpose, String status, String decision,

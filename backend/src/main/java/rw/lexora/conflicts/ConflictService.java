@@ -96,6 +96,29 @@ public class ConflictService {
         return Boolean.TRUE.equals(ok);
     }
 
+    /**
+     * A look-up for a single name that records nothing: used while a client or party is being typed in, so a possible
+     * conflict is seen before the full check. It never decides anything; the full check and its reviewer still do.
+     */
+    @Transactional(readOnly = true)
+    public List<QuickMatch> quick(String name) {
+        String n = name == null ? "" : name.trim();
+        if (n.length() < 3) return List.of();
+        return jdbc.query("""
+                select entity_type, matched_name, client_reference, matter_reference, score from (
+                    select 'CLIENT' as entity_type, c.display_name as matched_name, c.reference as client_reference, null::text as matter_reference,
+                           similarity(lower(c.display_name), lower(?)) as score from clients c
+                    union all
+                    select 'CLIENT_CONTACT', k.full_name, c.reference, null, similarity(lower(k.full_name), lower(?))
+                    from client_contacts k join clients c on c.id = k.client_id
+                    union all
+                    select 'MATTER_PARTY', p.name, c.reference, m.reference, similarity(lower(p.name), lower(?))
+                    from matter_parties p join matters m on m.id = p.matter_id join clients c on c.id = m.client_id) x
+                where score >= ? order by score desc, matched_name limit 5
+                """, (rs, i) -> new QuickMatch(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getDouble(5)),
+                n, n, n, NAME_THRESHOLD);
+    }
+
     // ---- internals -----------------------------------------------------------------------------------------
 
     private int match(UUID checkId, UUID subjectId, String name, String identifier) {

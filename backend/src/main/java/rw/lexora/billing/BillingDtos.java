@@ -64,7 +64,11 @@ public final class BillingDtos {
             String voidReason, List<Item> items, List<Payment> payments, boolean canIssue, boolean canVoid,
             boolean canRecordPayment, long creditedAmount, long withheldAmount, long refundedAmount, long refundableAmount,
             /** entryLineCount: the first lines come from time and expenses billed through this invoice; they are fixed, the rest are manual. */
-            List<CreditNote> creditNotes, List<Refund> refunds, boolean canCredit, boolean canRefund, int entryLineCount) {}
+            List<CreditNote> creditNotes, List<Refund> refunds, boolean canCredit, boolean canRefund, int entryLineCount,
+            /** The payment the client says they made and the firm has not yet confirmed (at most one per invoice), or null. */
+            WaitingClaim waitingClaim) {}
+
+    public record WaitingClaim(UUID id, long amount, String method, String reference, LocalDate paidOn, java.time.Instant reportedAt) {}
 
     /** Exactly one is set: the invoice when the action ran, or the approval request when it now awaits a second person. */
     public record Outcome(InvoiceDetail invoice, rw.lexora.approvals.ApprovalService.Request approval) {}

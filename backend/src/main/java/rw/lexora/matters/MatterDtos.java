@@ -47,6 +47,17 @@ public final class MatterDtos {
     /** moveOpenTasks: open tasks of lawyers who leave the matter move to the new lead. */
     public record LawyersRequest(@NotNull UUID leadUserId, List<UUID> supportingUserIds, Boolean moveOpenTasks) {}
 
+    /**
+     * Hand many matters to a new lead. Give either the matters, or the lawyer whose open matters are all handed over.
+     * keepPreviousLead: the old lead stays on as a supporting lawyer. Supporting lawyers are kept.
+     */
+    public record BulkReassignRequest(List<UUID> matterIds, UUID fromUserId, @NotNull UUID newLeadUserId,
+                                      Boolean keepPreviousLead, Boolean moveOpenTasks) {}
+
+    public record BulkReassignItem(UUID matterId, String reference, boolean done, String message) {}
+
+    public record BulkReassignResult(int requested, int done, int failed, List<BulkReassignItem> items) {}
+
     public record EventRequest(@NotNull EventType type, @NotBlank @Size(max = 250) String title,
                                @Size(max = 10000) String body, LocalDate eventDate, Boolean privileged) {}
 

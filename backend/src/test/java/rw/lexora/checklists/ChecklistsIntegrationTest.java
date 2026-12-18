@@ -75,4 +75,20 @@ class ChecklistsIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/matters/" + m + "/checklists"), t)).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].taskCount").value(3));
     }
+
+    @Test
+    void aSwitchedOffChecklistCannotBeAppliedAndAccessRulesHold() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String owner = token(user("LAWYER"));
+        String other = token(user("LAWYER"));
+        String m = createMatter(owner, createClient(owner, name(), "Chk"), "Private");
+        String n = name();
+        String off = read(send("POST", admin, "/api/v1/checklists", "{'name':'%s','active':false,'items':%s}".formatted(n, STEPS)), "$.data.id");
+        Assertions.assertFalse(mvc.perform(as(get("/api/v1/checklists"), owner)).andReturn().getResponse().getContentAsString().contains(n));
+        Assertions.assertTrue(mvc.perform(as(get("/api/v1/checklists/manage"), admin)).andReturn().getResponse().getContentAsString().contains(n));
+        Assertions.assertEquals(409, send("POST", owner, "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(off)).getResponse().getStatus());
+        String on = checklist(admin);
+        Assertions.assertEquals(404, send("POST", other, "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(on)).getResponse().getStatus());
+        Assertions.assertEquals(403, send("POST", token(user("RECEPTIONIST")), "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(on)).getResponse().getStatus());
+    }
 }

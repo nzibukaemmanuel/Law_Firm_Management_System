@@ -255,6 +255,7 @@ public class InvoiceService {
         if (withheld > 0 && (req.whtCertificate() == null || req.whtCertificate().isBlank())) {
             throw ApiException.badRequest("CERTIFICATE_REQUIRED", "Enter the withholding tax certificate number");
         }
+        requireNotFuture(req.paidOn(), 'The payment date cannot be in the future');
         Row r = lock(id); // row lock serialises concurrent payments on this invoice
         var existing = jdbc.query("select invoice_id, amount, withheld_amount from payments where idempotency_key = ?",
                 (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3)}, req.idempotencyKey());
@@ -283,6 +284,11 @@ public class InvoiceService {
         // An accepted payment claim already tells the client in its own words; every other payment is told here.
         if (req.idempotencyKey() == null || !req.idempotencyKey().startsWith("claim-")) tellClientOfPayment(id, req.amount() + withheld);
         return detail(id);
+    }
+
+    /** A date typed by hand must not be later than today (firm time): a future date would count money that has not arrived. */
+    private static void requireNotFuture(LocalDate date, String message) {
+        if (date.isAfter(LocalDate.now(MatterService.FIRM_ZONE))) throw ApiException.badRequest("INVALID_DATE", message);
     }
 
     /** The client is told what was received and what is left, in the portal and (if they chose emails) by a short email without amounts. */

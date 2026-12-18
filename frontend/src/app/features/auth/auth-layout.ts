@@ -7,8 +7,10 @@ import { Logo } from '../../core/ui/logo';
   imports: [Logo],
   template: `
     <div class="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <aside class="hidden flex-col justify-between bg-white p-12 text-navy lg:flex">
-        <lx-logo variant="compact" size="lg" />
+      <aside class="hidden flex-col justify-between gap-6 bg-white p-12 text-navy lg:flex">
+        <div class="flex flex-1 items-center justify-center py-4">
+          <lx-logo variant="stacked" />
+        </div>
         <div>
           <h1 class="font-serif text-4xl font-semibold leading-tight">Manage with clarity.<br />Practice with confidence.</h1>
           <p class="mt-4 max-w-md text-navy/70">A secure workspace for matters, clients, documents and billing - built for the way your firm works.</p>

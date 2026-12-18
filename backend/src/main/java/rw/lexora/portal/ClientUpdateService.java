@@ -1,6 +1,7 @@
 package rw.lexora.portal;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -24,6 +25,9 @@ import rw.lexora.matters.MatterAccessService;
 @Transactional
 public class ClientUpdateService {
     public record Update(UUID id, String title, String body, Instant createdAt, String author, boolean retracted) {}
+
+    /** The next step the client is told about, with an optional date. */
+    public record NextStep(String text, LocalDate on) {}
 
     /** One line of the client's progress view: an update the firm wrote, or a plain status event. */
     public record ProgressItem(String kind, String title, String body, Instant at) {}
@@ -55,6 +59,28 @@ public class ClientUpdateService {
                 where u.matter_id = ? order by u.created_at desc
                 """, (rs, i) -> new Update(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                 rs.getTimestamp(4).toInstant(), rs.getString(5), rs.getBoolean(6)), matterId);
+    }
+
+    @Transactional(readOnly = true)
+    public NextStep nextStep(UUID matterId) {
+        access.requireReadable(matterId);
+        return jdbc.queryForObject("select client_next_step, client_next_step_on from matters where id = ?",
+                (rs, i) -> new NextStep(rs.getString(1), rs.getDate(2) == null ? null : rs.getDate(2).toLocalDate()), matterId);
+    }
+
+    /** Sets (or, with blank text, clears) the next step. The client is told only when it changes to something new. */
+    public NextStep setNextStep(UUID matterId, String text, LocalDate on) {
+        access.requireWritable(matterId);
+        String t = text == null || text.isBlank() ? null : text.trim();
+        if (t == null && on != null) throw ApiException.badRequest("NEXT_STEP_REQUIRED", "Write the next step, or clear the date");
+        NextStep before = nextStep(matterId);
+        jdbc.update("update matters set client_next_step = ?, client_next_step_on = ? where id = ?", t, on == null ? null : java.sql.Date.valueOf(on), matterId);
+        audit.record("CLIENT_NEXT_STEP_SET", "MATTER", matterId.toString(), Map.of("cleared", t == null));
+        if (t != null && !t.equals(before.text())) {
+            alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from matters where id = ?", UUID.class, matterId),
+                    "MATTER_UPDATE", "The next step on your matter has changed", "/portal");
+        }
+        return new NextStep(t, on);
     }
 
     public Update publish(UUID matterId, String title, String body) {

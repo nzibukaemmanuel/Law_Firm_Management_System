@@ -66,5 +66,5 @@ public final class PortalDtos {
 
     public record Home(NextAppointment nextAppointment, int unreadMessages, int unpaidInvoices, int overdueInvoices,
                        long balanceDue, int newDocuments, int pendingUploads, int pendingAppointments, int activeMatters,
-                       long paidTotal, LastPayment lastPayment) {}
+                       long paidTotal, LastPayment lastPayment, int waitingPayments, long waitingPaymentAmount) {}
 }

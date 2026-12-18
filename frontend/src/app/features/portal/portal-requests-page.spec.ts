@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { AuthService } from '../../core/auth/auth.service';
 import { PortalRequestsPage } from './portal-requests-page';
 
 const env = (data: unknown) => ({ success: true, timestamp: 'x', data });
@@ -11,7 +12,8 @@ describe('PortalRequestsPage', () => {
   beforeEach(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
 
   function setup() {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('PORTAL_MANAGE') } }] });
     const ctl = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(PortalRequestsPage);
     f.detectChanges();

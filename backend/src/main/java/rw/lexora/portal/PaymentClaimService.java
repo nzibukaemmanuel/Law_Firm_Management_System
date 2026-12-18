@@ -105,6 +105,7 @@ public class PaymentClaimService {
             throw ApiException.conflict("A payment for this invoice is already waiting for the firm to confirm");
         }
         audit.record("PAYMENT_CLAIMED", "INVOICE", invoiceId.toString(), Map.of("claimId", id.toString(), "amount", amount, "method", m));
+        tellFinance(amount, (String) inv[2]);
         return mine(clientId).stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
     }
 
@@ -185,6 +186,20 @@ public class PaymentClaimService {
 
     /** The payment ledger calls a cash deposit CASH. */
     private static String payMethod(String m) { return "CASH_DEPOSIT".equals(m) ? "CASH" : m; }
+
+    /** Everyone who may confirm a payment is told that a client says they have paid, so it does not sit unseen. */
+    private void tellFinance(long amount, String invoiceNumber) {
+        try {
+            String title = "A client reported a payment of RWF %,d on invoice %s. Please check it and confirm or reject it.".formatted(amount, invoiceNumber);
+            for (UUID u : jdbc.queryForList("""
+                    select distinct ur.user_id from user_roles ur join role_permissions rp on rp.role_id = ur.role_id
+                    join permissions p on p.id = rp.permission_id join users u on u.id = ur.user_id
+                    where p.code = 'PAYMENT_RECORD' and u.status = 'ACTIVE'
+                    """, UUID.class)) {
+                notifications.create(u, "PAYMENT_CLAIM_SUBMITTED", title, "/portal-requests");
+            }
+        } catch (RuntimeException ignored) { /* the claim stands even if the notice fails */ }
+    }
 
     private void tell(UUID userId, String kind, String title) {
         try { notifications.create(userId, kind, title, "/portal"); } catch (RuntimeException ignored) { /* the decision stands even if the notice fails */ }

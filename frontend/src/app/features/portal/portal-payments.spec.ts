@@ -32,6 +32,13 @@ describe('Portal: what the client has paid', () => {
     expect(text).toContain('LEX-2026-0007');
   });
 
+  it('tells the client a payment is waiting for the firm to confirm', () => {
+    const { el } = setup({ ...HOME, paidTotal: 0, lastPayment: null, waitingPayments: 1, waitingPaymentAmount: 40000 });
+    const text = el.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).toContain('RWF 40,000');
+    expect(text).toContain('waiting for the firm to confirm your payment');
+  });
+
   it('shows no "paid so far" card before anything has been paid', () => {
     const { el } = setup({ ...HOME, paidTotal: 0, lastPayment: null });
     expect(el.textContent).not.toContain('paid so far');

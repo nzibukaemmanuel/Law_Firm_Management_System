@@ -45,6 +45,39 @@ class PaymentClaimIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void financeIsToldOfAClaimAndTheClientSeesItWaitingThenPaid() throws Exception {
+        User accountant = user("ACCOUNTANT");
+        String acc = token(accountant);
+        User otherLawyer = user("LAWYER");
+        String lawyer = token(user("LAWYER"));
+        String c = createClient(lawyer, name(), "Wait");
+        String inv = issued(acc, createMatter(lawyer, c, "Waiting matter"), 100000);
+        String portal = portalLogin(lawyer, c);
+
+        MvcResult made = claim(portal, inv, 40000, "BANK_TRANSFER", "BK-77", LocalDate.now());
+        assertThat(made.getResponse().getStatus()).isEqualTo(201);
+        String id = read(made, "$.data.id");
+
+        // the accountant (who may confirm payments) is told; a lawyer, who may not, is not
+        mvc.perform(as(get("/api/v1/notifications"), acc)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].kind").value("PAYMENT_CLAIM_SUBMITTED"))
+                .andExpect(jsonPath("$.data.items[0].link").value("/portal-requests"))
+                .andExpect(jsonPath("$.data.items[0].title").value(org.hamcrest.Matchers.containsString("40,000")));
+        assertThat(jdbc.queryForObject("select count(*) from notifications where user_id = ? and kind = 'PAYMENT_CLAIM_SUBMITTED'",
+                Integer.class, otherLawyer.getId())).isZero();
+
+        // the client's home shows a payment waiting for the firm, and nothing paid yet
+        mvc.perform(as(get("/api/v1/portal/home"), portal)).andExpect(jsonPath("$.data.waitingPayments").value(1))
+                .andExpect(jsonPath("$.data.waitingPaymentAmount").value(40000)).andExpect(jsonPath("$.data.paidTotal").value(0));
+
+        // once the accountant accepts, it is a real payment: it shows as paid and nothing is waiting
+        mvc.perform(as(post("/api/v1/portal-requests/payment-claims/" + id + "/accept"), acc)).andExpect(status().isNoContent());
+        mvc.perform(as(get("/api/v1/portal/home"), portal)).andExpect(jsonPath("$.data.waitingPayments").value(0))
+                .andExpect(jsonPath("$.data.paidTotal").value(40000)).andExpect(jsonPath("$.data.balanceDue").value(60000))
+                .andExpect(jsonPath("$.data.lastPayment.amount").value(40000));
+    }
+
+    @Test
     void aClaimWaitsForFinanceAndOnlyAcceptingRecordsThePayment() throws Exception {
         String lawyer = token(user("LAWYER"));
         String acc = token(user("ACCOUNTANT"));

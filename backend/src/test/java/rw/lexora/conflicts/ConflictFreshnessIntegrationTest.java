@@ -65,4 +65,33 @@ class ConflictFreshnessIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(before, (long) jdbc.queryForObject("select count(*) from conflict_checks", Long.class));
         mvc.perform(get("/api/v1/conflicts/checks/quick?name=" + name)).andExpect(status().isUnauthorized());
     }
+    @Test
+    void aPartyResemblingAnotherClientTellsTheReviewers() throws Exception {
+        User partner = user("MANAGING_PARTNER");
+        String t = token(user("LAWYER"));
+        String name = uniq();
+        createClient(t, name, "Holdings");
+        String matter = createMatter(t, createClient(t, uniq(), "Mine"), "Late party");
+        addParty(t, matter, name + " Holdings");
+        Assertions.assertEquals(1, told(partner));
+    }
+
+    @Test
+    void anUnrelatedPartyTellsNobody() throws Exception {
+        User partner = user("MANAGING_PARTNER");
+        String t = token(user("LAWYER"));
+        String matter = createMatter(t, createClient(t, uniq(), "Mine"), "Late party");
+        addParty(t, matter, uniq());
+        Assertions.assertEquals(0, told(partner));
+    }
+
+    @Test
+    void aPartyNamedLikeTheMattersOwnClientIsNotFlagged() throws Exception {
+        User partner = user("MANAGING_PARTNER");
+        String t = token(user("LAWYER"));
+        String name = uniq();
+        String matter = createMatter(t, createClient(t, name, "Own"), "Own client");
+        addParty(t, matter, name + " Own");
+        Assertions.assertEquals(0, told(partner));
+    }
 }

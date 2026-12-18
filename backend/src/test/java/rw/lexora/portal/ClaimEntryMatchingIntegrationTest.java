@@ -86,4 +86,12 @@ class ClaimEntryMatchingIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.acc())).andExpect(jsonPath("$.data.waitingClaim.amount").value(40000));
         mvc.perform(as(get("/api/v1/billing/invoices/" + s.invoice()), s.lawyer())).andExpect(jsonPath("$.data.waitingClaim").doesNotExist());
     }
+    @Test
+    void anEntryThatPaysTheInvoiceInFullClosesTheWaitingReport() throws Exception {
+        Scene s = scene("BK-" + UUID.randomUUID(), 50000);
+        Assertions.assertEquals(200, staffPays(s, 50000, "BK-" + UUID.randomUUID()).getResponse().getStatus());
+        assertThat(claimStatus(s)).isEqualTo("REJECTED");
+        assertThat(notices(s.portal(), "PAYMENT_CLAIM_REJECTED")).isEqualTo(1);
+        mvc.perform(as(get("/api/v1/portal/home"), s.portal())).andExpect(jsonPath("$.data.waitingPayments").value(0));
+    }
 }

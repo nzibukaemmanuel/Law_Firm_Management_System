@@ -306,6 +306,21 @@ public class InvoiceService {
         return true;
     }
 
+    /** When the invoice is fully settled, a payment report still waiting is answered, so the client is not left waiting for nothing. */
+    private void closeClaimIfSettled(UUID invoiceId) {
+        String status = jdbc.queryForObject("select status from invoices where id = ?", String.class, invoiceId);
+        if (!"PAID".equals(status) && !"CREDITED".equals(status)) return;
+        WaitingClaim c = waitingClaim(invoiceId);
+        if (c == null) return;
+        jdbc.update("""
+                update payment_claims set status = 'REJECTED', reject_reason = ?, decided_by = ?, decided_at = now()
+                where id = ? and status = 'WAITING'
+                """, "The invoice was fully settled before the firm reviewed this report. Nothing more is due.", CurrentUser.require().id(), c.id());
+        audit.record("PAYMENT_CLAIM_REJECTED", "INVOICE", invoiceId.toString(), Map.of("claimId", c.id().toString(), "reason", "INVOICE_SETTLED"));
+        alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, invoiceId),
+                "PAYMENT_CLAIM_REJECTED", "The invoice is already fully paid, so your payment report was closed. See the portal.", "/portal");
+    }
+
     /** A date typed by hand must not be later than today (firm time): a future date would count money that has not arrived. */
     private static void requireNotFuture(LocalDate date, String message) {
         if (date.isAfter(LocalDate.now(MatterService.FIRM_ZONE))) throw ApiException.badRequest("INVALID_DATE", message);

@@ -87,6 +87,19 @@ class PortalStatementIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void theStatementAddsUpWithCreditsTaxWithheldAndRefunds() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, name(), "Add");
+        settledInvoice(acc, createMatter(lawyer, c, "Add matter"), "BK-ADD-" + UUID.randomUUID());
+        String portal = portalLogin(lawyer, c);
+        MvcResult st = mvc.perform(as(get("/api/v1/portal/statement.pdf"), portal)).andExpect(status().isOk()).andReturn();
+        String s = text(st.getResponse().getContentAsByteArray());
+        // total 100,000 less credit 10,000 less paid 70,000 (80,000 received, 10,000 refunded) less tax withheld 5,000 = 15,000 owed
+        assertThat(s).contains("100,000").contains("Credit notes").contains("10,000").contains("70,000").contains("Tax withheld").contains("5,000").contains("15,000");
+    }
+
+    @Test
     void periodsAreChecked() throws Exception {
         String lawyer = token(user("LAWYER"));
         String portal = portalLogin(lawyer, createClient(lawyer, name(), "Per"));

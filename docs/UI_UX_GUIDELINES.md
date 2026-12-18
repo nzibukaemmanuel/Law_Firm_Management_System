@@ -4,7 +4,12 @@ Typography: serif display (Source Serif 4) for headlines, Inter for UI.
 Tokens live in `frontend/src/styles.css` (`@theme`). Primitives: `lx-card`, `lx-btn(-primary|-accent|-ghost)`, `lx-input`, `lx-label`, `lx-badge(-ok|-bad|-neutral)`.
 Principles: clear hierarchy, consistent spacing, visible focus ring (gold), WCAG 2.2 AA, skeleton loading, helpful empty states, confirm destructive actions. Tables, modals, dropdowns and navigation components are added as the first screens need them (Phase 2).
 ## Logo
-The supplied logo (`frontend/public/brand/lexora-logo.png`: scales of justice and column mark, LEXORA wordmark, tagline "Manage with clarity. Practice with confidence.") is shown on the sign-in screens. Rules: keep clear space around it, never recolor or stretch it, keep it on its own dark panel. **Known issue:** the supplied file has a black background and dark-navy lettering, so contrast is low; a transparent PNG/SVG in a light and a dark variant is needed before the shell header, favicon and print/email templates can use it.
+The official mark is the navy-and-gold shield with the scales of justice (`frontend/public/brand/lexora-shield.png`), shown with the name LEXORA, the descriptor "Law Firm Management System" and the line "Manage with clarity. Practice with confidence.". It is drawn by the `lx-logo` component (`core/ui/logo.ts`), which sets the words as real text so they stay sharp at every size and are read by screen readers as one label. Use the component, not a picture of the words.
+- `full`: shield, name, descriptor and tagline. Use it where there is room and the tagline is not already on the page.
+- `compact`: shield, name and descriptor. Sign-in screens (large beside the headline, medium on phones) and the menu header (small).
+- `icon`: the shield alone. The collapsed menu, favicon (`favicon.ico`, `favicon.png`) and home-screen icon (`brand/apple-touch-icon.png`, white background).
+Rules: keep clear space around it, never recolour or stretch it, and put it on white or the soft grey, not on the navy panel (the navy half of the shield disappears there).
+
 Phase 3 screens follow the same primitives; confidentiality badges and access states (read-only, no access) must always be visible, not hidden.
 
 ## Dashboard charts (Phase 3)

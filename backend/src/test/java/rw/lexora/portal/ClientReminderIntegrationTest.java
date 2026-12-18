@@ -179,4 +179,16 @@ class ClientReminderIntegrationTest extends ApiTestBase {
         Thread.sleep(300);
         assertThat(to(cl.phone())).hasSize(1);
     }
+    @Test
+    void aFullyPaidInvoiceIsNotChased() throws Exception {
+        at("2026-12-16T08:00:00Z");
+        var lawyer = user("LAWYER");
+        String lt = token(lawyer);
+        Client cl = client(lt);
+        confirmPhone(cl, false, true);
+        dueSoonThen(cl, createMatter(lt, cl.id(), "Paid matter"), lawyer.getId().toString(), "paid_amount = total, status = 'PAID'");
+        reminders.runOnce();
+        Thread.sleep(300);
+        assertThat(to(cl.phone())).isEmpty();
+    }
 }

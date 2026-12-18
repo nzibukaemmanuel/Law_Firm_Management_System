@@ -212,6 +212,11 @@ public class DocumentService {
         // lock the row so concurrent uploads cannot take the same version number
         Integer current = jdbc.queryForObject("select current_version_no from documents where id = ? for update",
                 Integer.class, id);
+        String same = jdbc.query("select sha256 from document_versions where document_id = ? and version_no = ?",
+                rs -> rs.next() ? rs.getString(1) : null, id, current);
+        if (same != null && same.equals(sha256(v.bytes()))) {
+            throw ApiException.conflict("This file is identical to the current version (v" + current + "), so no new version was added");
+        }
         int next = (current == null ? 0 : current) + 1;
         storeVersion(id, next, v, blank(comment), CurrentUser.require().id());
         jdbc.update("update documents set current_version_no = ?, updated_at = now() where id = ?", next, id);

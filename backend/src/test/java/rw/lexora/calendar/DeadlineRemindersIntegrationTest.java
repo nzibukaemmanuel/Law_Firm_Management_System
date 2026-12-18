@@ -54,4 +54,34 @@ class DeadlineRemindersIntegrationTest extends ApiTestBase {
         reminders.runOnce();
         Assertions.assertEquals(3, told(me, "EVENT_REMINDER"));
     }
+    @Test
+    void anEventCreatedLateSkipsTheStepsThatHavePassed() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        event(t, "DEADLINE", matter(t), Instant.now().plus(2, ChronoUnit.DAYS));
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(me, "EVENT_REMINDER"));
+    }
+
+    @Test
+    void anAppointmentFarAheadIsNotRemindedYet() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        event(t, "APPOINTMENT", null, Instant.now().plus(6, ChronoUnit.DAYS));
+        reminders.runOnce();
+        Assertions.assertEquals(0, told(me, "EVENT_REMINDER"));
+    }
+
+    @Test
+    void theMatterTeamIsRemindedToo() throws Exception {
+        User lead = user("LAWYER");
+        User support = user("LAWYER");
+        String t = token(lead);
+        String m = matter(t);
+        jdbc.update("insert into matter_assignments (matter_id, user_id, role) values (?::uuid, ?, 'SUPPORTING')", m, support.getId());
+        event(t, "HEARING", m, Instant.now().plus(2, ChronoUnit.DAYS));
+        reminders.runOnce();
+        Assertions.assertEquals(1, told(lead, "EVENT_REMINDER"));
+        Assertions.assertEquals(1, told(support, "EVENT_REMINDER"));
+    }
 }

@@ -85,7 +85,7 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(2, notices(lead, m), "80% and 100% reached together");
         setBudget(t, m, "500000");
         Assertions.assertEquals("OK", com.jayway.jsonpath.JsonPath.read(budgetOf(t, m), "$.data.level"));
-        time(lead, m, 41, 10000);
+        time(lead, m, 10, 41000);
         budgets.runOnce();
         Assertions.assertEquals(3, notices(lead, m), "80% fires again after the budget was raised");
     }

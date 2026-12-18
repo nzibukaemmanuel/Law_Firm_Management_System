@@ -43,7 +43,7 @@ class PortalHomeIntegrationTest extends ApiTestBase {
                 .andExpect(jsonPath("$.data.lastPayment").doesNotExist());
 
         MvcResult paid = postJson(acc, "/api/v1/billing/invoices/" + inv + "/payments",
-                "{'amount':100000,'method':'MOBILE_MONEY','reference':'MM1','paidOn':'%s','idempotencyKey':'k-%s'}".formatted(java.time.LocalDate.now(), inv));
+                "{'amount':100000,'method':'MOBILE_MONEY','reference':'MM-%s','paidOn':'%s','idempotencyKey':'k-%s'}".formatted(inv, java.time.LocalDate.now(), inv));
         org.junit.jupiter.api.Assertions.assertEquals(200, paid.getResponse().getStatus());
 
         // told in the portal: what was received and what is left

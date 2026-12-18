@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -172,6 +173,7 @@ const VOID_REASONS = [
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger sm:col-span-2" role="alert">{{ formError() }}</p> }
             <div class="flex justify-end gap-2 sm:col-span-2">
               <button class="lx-btn-ghost" type="button" (click)="payOpen.set(false)">Cancel</button>
+              @if (duplicateAsked()) { <button class="lx-btn-ghost" type="button" [disabled]="busy()" (click)="recordAnyway(d)">It is a different payment - record it</button> }
               <button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button>
             </div>
           </form>
@@ -545,11 +547,20 @@ export class BillingPage {
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {
       amount: Math.round(v.amount), withheldAmount: withheld, whtCertificate: withheld > 0 ? v.whtCertificate.trim() : null,
       method: v.method, reference: v.reference || null, paidOn: v.paidOn, idempotencyKey: this.payKey,
+      confirmDuplicate: this.confirmDuplicate(),
     }).subscribe({
-      next: (r) => { this.payKey = null; this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
-      error: (e) => this.fail(e),
+      next: (r) => { this.payKey = null; this.confirmDuplicate.set(false); this.duplicateAsked.set(false); this.refUses.set([]); this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
+      error: (e) => {
+        this.duplicateAsked.set(e instanceof HttpErrorResponse && (e.error as { error?: { code?: string } } | null)?.error?.code === 'DUPLICATE_REFERENCE');
+        this.fail(e);
+      },
     });
   }
+
+  /** The server said the reference was used before; the person may confirm it is a different payment. */
+  protected readonly duplicateAsked = signal(false);
+  protected readonly confirmDuplicate = signal(false);
+  protected recordAnyway(d: InvoiceDetail): void { this.confirmDuplicate.set(true); this.pay(d); }
 
   protected credit(d: InvoiceDetail): void {
     const v = this.creditForm.getRawValue();

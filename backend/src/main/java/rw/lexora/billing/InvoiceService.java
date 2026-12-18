@@ -263,7 +263,7 @@ public class InvoiceService {
         }
         requireNotFuture(req.paidOn(), "The payment date cannot be in the future");
         Row r = lock(id); // row lock serialises concurrent payments on this invoice
-        var existing = jdbc.query("select invoice_id, amount, withheld_amount from payments where idempotency_key = ?",
+        var existing = jdbc.query("select invoice_id, amount + excess_to_trust, withheld_amount from payments where idempotency_key = ?",
                 (rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3)}, req.idempotencyKey());
         if (!existing.isEmpty()) {
             if (existing.get(0)[0].equals(id) && (long) existing.get(0)[1] == req.amount() && (long) existing.get(0)[2] == withheld) return detail(id); // safe retry
@@ -273,28 +273,49 @@ public class InvoiceService {
         requireNotBeforeIssue(id, req.paidOn());
         requireFreshReference(reference, req.confirmDuplicate());
         long balance = r.balance();
-        if (req.amount() + withheld > balance) {
-            throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment and tax withheld exceed the balance of " + balance);
+        long excess = Math.max(0, req.amount() + withheld - balance);
+        if (excess > 0 && (!Boolean.TRUE.equals(req.excessToTrust()) || excess > req.amount())) {
+            // Tax withheld is never an overpayment of cash: only money received can be kept in trust.
+            throw new ApiException(HttpStatus.CONFLICT, "OVERPAYMENT", "The payment and tax withheld exceed the balance of " + balance
+                    + (excess <= req.amount() ? ". RWF " + excess + " is more than the invoice needs; you can keep it in the client trust account." : ""));
         }
+        long applied = req.amount() - excess;
+        UUID trustEntry = excess > 0 ? depositExcess(id, excess, method, reference, req.paidOn()) : null;
         try {
             jdbc.update("""
-                    insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, id, req.amount(), withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, reference, Date.valueOf(req.paidOn()), req.idempotencyKey(),
-                    CurrentUser.require().id());
+                    insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by,
+                                          excess_to_trust, excess_trust_entry_id)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, id, applied, withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, reference, Date.valueOf(req.paidOn()), req.idempotencyKey(),
+                    CurrentUser.require().id(), excess, trustEntry);
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was already used");
         }
         jdbc.update("update invoices set paid_amount = paid_amount + ?, withheld_amount = withheld_amount + ? where id = ?",
-                req.amount(), withheld, id);
+                applied, withheld, id);
         refreshStatus(id);
-        audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "withheld", withheld, "method", method));
+        audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", applied, "withheld", withheld, "method", method, "keptInTrust", excess));
         // An accepted payment claim already tells the client in its own words; every other payment is told here.
         boolean fromClaim = req.idempotencyKey() != null && req.idempotencyKey().startsWith("claim-");
         boolean matched = !fromClaim && matchWaitingClaim(id, req.reference(), req.amount(), req.paidOn(), req.idempotencyKey());
-        if (!fromClaim && !matched) tellClientOfPayment(id, req.amount() + withheld); // a matched report was already answered above
+        if (!fromClaim && !matched) tellClientOfPayment(id, applied + withheld); // a matched report was already answered above
         if (!fromClaim) closeClaimIfSettled(id);
         return detail(id);
+    }
+
+    /** Puts money received above an invoice balance into the invoice client trust account and returns the trust entry. */
+    private UUID depositExcess(UUID invoiceId, long excess, String method, String reference, LocalDate paidOn) {
+        UUID client = jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, invoiceId);
+        UUID actor = CurrentUser.require().id();
+        jdbc.update("insert into trust_accounts (client_id) values (?) on conflict do nothing", client);
+        jdbc.queryForObject("select balance from trust_accounts where client_id = ? for update", Long.class, client);
+        UUID entry = jdbc.queryForObject("""
+                insert into trust_entries (client_id, kind, signed_amount, method, reference, description, entry_date, recorded_by)
+                values (?, 'DEPOSIT', ?, ?, ?, ?, ?, ?) returning id
+                """, UUID.class, client, excess, method, reference, "Paid above the balance of invoice " + label(invoiceId), Date.valueOf(paidOn), actor);
+        jdbc.update("update trust_accounts set balance = balance + ?, updated_at = now() where client_id = ?", excess, client);
+        audit.record("TRUST_DEPOSIT_RECORDED", "TRUST_ENTRY", entry.toString(), Map.of("clientId", client.toString(), "amount", excess, "invoiceId", invoiceId.toString()));
+        return entry;
     }
 
     /** Where a payment reference has been used before: the invoice, the amount and the date. Case and spaces do not matter. */
@@ -454,14 +475,17 @@ public class InvoiceService {
     InvoiceDetail applyPaymentReversal(UUID invoiceId, UUID paymentId, String reason, UUID actor) {
         Row r = lock(invoiceId);
         if ("VOID".equals(r.status()) || "DRAFT".equals(r.status())) throw invalid("This invoice cannot take a payment reversal");
-        var pay = jdbc.query("select amount, withheld_amount, method from payments where id = ? and invoice_id = ? for update",
-                (rs, i) -> new Object[] {rs.getLong(1), rs.getLong(2), rs.getString(3)}, paymentId, invoiceId).stream().findFirst()
+        var pay = jdbc.query("select amount, withheld_amount, method, excess_trust_entry_id from payments where id = ? and invoice_id = ? for update",
+                (rs, i) -> new Object[] {rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, UUID.class)}, paymentId, invoiceId).stream().findFirst()
                 .orElseThrow(() -> ApiException.notFound("Payment"));
         long amount = (long) pay[0];
         long withheld = (long) pay[1];
         if ("TRUST".equals(pay[2])) throw invalid("A payment from trust money is reversed in the trust ledger");
         if (jdbc.queryForObject("select count(*) from payment_reversals where payment_id = ?", Integer.class, paymentId) > 0) {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_REVERSED", "This payment was already reversed");
+        }
+        if (pay[3] != null && jdbc.queryForObject("select count(*) from trust_entries where reverses_id = ?", Integer.class, pay[3]) == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "EXCESS_IN_TRUST", "Part of this payment was kept in the client trust account. Reverse that trust deposit first, then reverse the payment.");
         }
         if (r.paid() - amount < r.refunded()) {
             throw new ApiException(HttpStatus.CONFLICT, "REFUND_EXISTS", "Part of this money was refunded to the client, so the payment cannot be reversed");
@@ -709,12 +733,12 @@ public class InvoiceService {
                 rs.getBigDecimal(3), rs.getLong(4), rs.getLong(5)), id);
         List<Payment> payments = jdbc.query("""
                 select p.id, p.amount, p.withheld_amount, p.wht_certificate, p.method, p.reference, p.paid_on, u.full_name, p.recorded_at,
-                       r.id is not null, r.reason, r.reversed_at, p.receipt_number
+                       r.id is not null, r.reason, r.reversed_at, p.receipt_number, p.excess_to_trust
                 from payments p join users u on u.id = p.recorded_by left join payment_reversals r on r.payment_id = p.id
                 where p.invoice_id = ? order by p.recorded_at
                 """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getTimestamp(9).toInstant(), rs.getBoolean(10),
-                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), new java.util.ArrayList<>()), id);
+                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), rs.getLong(14), new java.util.ArrayList<>()), id);
         jdbc.query("""
                 select pr.payment_id, pr.id, pr.filename, pr.size_bytes, u.full_name, pr.uploaded_at from payment_proofs pr
                 join payments p on p.id = pr.payment_id join users u on u.id = pr.uploaded_by where p.invoice_id = ? order by pr.uploaded_at

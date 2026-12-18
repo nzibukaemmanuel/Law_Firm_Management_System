@@ -43,10 +43,16 @@ public final class BillingDtos {
             @Size(max = 100) String whtCertificate, @NotBlank String method, @Size(max = 100) String reference,
             @NotNull LocalDate paidOn, @NotBlank @Size(min = 8, max = 80) String idempotencyKey,
             /** True when the person has seen the duplicate-reference warning and confirms the payment is genuinely separate. */
-            Boolean confirmDuplicate) {
+            Boolean confirmDuplicate,
+            /** True when the person wants anything above the invoice balance kept in the client trust account instead of being refused. */
+            Boolean excessToTrust) {
         public PaymentRequest(Long amount, Long withheldAmount, String whtCertificate, String method, String reference,
                               LocalDate paidOn, String idempotencyKey) {
-            this(amount, withheldAmount, whtCertificate, method, reference, paidOn, idempotencyKey, null);
+            this(amount, withheldAmount, whtCertificate, method, reference, paidOn, idempotencyKey, null, null);
+        }
+        public PaymentRequest(Long amount, Long withheldAmount, String whtCertificate, String method, String reference,
+                              LocalDate paidOn, String idempotencyKey, Boolean confirmDuplicate) {
+            this(amount, withheldAmount, whtCertificate, method, reference, paidOn, idempotencyKey, confirmDuplicate, null);
         }
     }
 
@@ -63,7 +69,7 @@ public final class BillingDtos {
 
     public record Payment(UUID id, long amount, long withheldAmount, String whtCertificate, String method, String reference, LocalDate paidOn, String recordedBy,
             Instant recordedAt, boolean reversed, String reversalReason, Instant reversedAt, String receiptNumber,
-            List<Proof> proofs) {}
+            long excessToTrust, List<Proof> proofs) {}
 
     /** A file kept as proof of a payment (a bank slip, a Mobile Money screenshot). */
     public record Proof(UUID id, String filename, long sizeBytes, String uploadedBy, Instant uploadedAt) {}

@@ -103,6 +103,8 @@ export interface InvoiceDetail {
   items: InvoiceItem[]; payments: PaymentItem[]; canIssue: boolean; canVoid: boolean; canRecordPayment: boolean;
   creditedAmount?: number; withheldAmount?: number; refundedAmount?: number; refundableAmount?: number;
   creditNotes?: CreditNoteItem[]; refunds?: RefundItem[]; canCredit?: boolean; canRefund?: boolean;
+  /** The first lines are billed time and expenses and stay fixed; the rest are manual. */
+  entryLineCount?: number;
 }
 export interface TimeEntryItem { id: string; matterId: string; matterReference: string; userName: string; workDate: string; hours: number; hourlyRate: number; amount: number; billable: boolean; description: string; invoiceId?: string; }
 export interface ExpenseItem { id: string; matterId?: string; matterReference?: string; incurredOn: string; amount: number; description: string; billable: boolean; invoiceId?: string; }

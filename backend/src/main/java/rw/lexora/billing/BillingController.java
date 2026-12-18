@@ -97,6 +97,13 @@ public class BillingController {
         return ApiResponse.ok(invoices.create(req));
     }
 
+    /** Edit a draft: client, matter, tax rate, due date, notes and its manual lines. An issued invoice is corrected with a credit note. */
+    @PutMapping("/invoices/{id}")
+    @PreAuthorize("hasAuthority('BILLING_WRITE')")
+    public ApiResponse<InvoiceDetail> update(@PathVariable UUID id, @Valid @RequestBody InvoiceRequest req) {
+        return ApiResponse.ok(invoices.update(id, req));
+    }
+
     @PostMapping("/invoices/{id}/issue")
     @PreAuthorize("hasAuthority('BILLING_WRITE')")
     public ApiResponse<InvoiceDetail> issue(@PathVariable UUID id) {

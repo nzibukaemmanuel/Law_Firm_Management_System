@@ -115,6 +115,7 @@ const VOID_REASONS = [
             @if (!p.reversed && canReverse() && (p.proofs?.length ?? 0) < 3) {
               <label class="cursor-pointer text-xs underline">Add proof<input type="file" class="sr-only" accept="application/pdf,image/png,image/jpeg" [attr.aria-label]="'Add proof for payment of ' + rwf(p.amount)" (change)="addProof(d, p, $event)" /></label>
             }
+            @if ((p.excessToTrust ?? 0) > 0) { <span class="text-xs text-navy/70" data-testid="in-trust">{{ rwf(p.excessToTrust) }} kept in trust</span> }
             @if (p.reversed) { <span class="text-xs text-danger">Reversed: {{ p.reversalReason }}</span> }
             @else { <button type="button" class="text-xs underline" [attr.aria-label]="'Receipt for payment of ' + rwf(p.amount)" (click)="receipt(d, p)">Receipt</button> }
             @if (!p.reversed && canReverse() && p.method !== 'TRUST' && d.summary.status !== 'VOID') { <button type="button" class="text-xs underline" [attr.aria-label]="'Reverse payment of ' + rwf(p.amount)" (click)="startReverse(p.id)">Reverse</button> }

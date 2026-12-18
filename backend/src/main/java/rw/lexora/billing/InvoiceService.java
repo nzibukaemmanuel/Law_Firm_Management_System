@@ -286,6 +286,7 @@ public class InvoiceService {
         boolean fromClaim = req.idempotencyKey() != null && req.idempotencyKey().startsWith("claim-");
         boolean matched = !fromClaim && matchWaitingClaim(id, req.reference(), req.amount(), req.paidOn());
         if (!fromClaim && !matched) tellClientOfPayment(id, req.amount() + withheld); // a matched report was already answered above
+        if (!fromClaim) closeClaimIfSettled(id);
         return detail(id);
     }
 

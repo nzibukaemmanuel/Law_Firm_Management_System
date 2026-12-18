@@ -70,4 +70,23 @@ class MatterBudgetIntegrationTest extends ApiTestBase {
         budgets.runOnce();
         Assertions.assertEquals(2, notices(lead, m));
     }
+
+    @Test
+    void raisingTheBudgetLetsTheNoticesFireAgainAndInvoicedWorkCounts() throws Exception {
+        User lead = user("LAWYER");
+        String t = token(lead);
+        String acc = token(user("ACCOUNTANT"));
+        String m = createMatter(t, createClient(t, name(), "Bud"), "Raise matter");
+        setBudget(t, m, "50000");
+        String inv = read(mvc.perform(as(post("/api/v1/billing/invoices"), acc).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':50000}]}".formatted(m)))).andReturn(), "$.data.summary.id");
+        mvc.perform(as(post("/api/v1/billing/invoices/" + inv + "/issue"), acc)).andExpect(status().isOk());
+        budgets.runOnce();
+        Assertions.assertEquals(2, notices(lead, m), "80% and 100% reached together");
+        setBudget(t, m, "500000");
+        Assertions.assertEquals("OK", com.jayway.jsonpath.JsonPath.read(status(t, m), "$.data.level"));
+        time(lead, m, 41, 10000);
+        budgets.runOnce();
+        Assertions.assertEquals(3, notices(lead, m), "80% fires again after the budget was raised");
+    }
 }

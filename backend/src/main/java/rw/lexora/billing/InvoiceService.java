@@ -392,6 +392,10 @@ public class InvoiceService {
         jdbc.update("update invoices set paid_amount = paid_amount - ?, withheld_amount = withheld_amount - ? where id = ?", amount, withheld, invoiceId);
         refreshStatus(invoiceId);
         audit.record("PAYMENT_REVERSED", "INVOICE", invoiceId.toString(), Map.of("paymentId", paymentId.toString(), "amount", amount, "withheld", withheld));
+        jdbc.query("select client_id, invoice_number, balance from invoices where id = ?", rs -> {
+            alerts.notifyClient(notifications, rs.getObject(1, UUID.class), "PAYMENT_REVERSED",
+                    "The firm corrected a payment of RWF %,d on invoice %s. Still to pay: RWF %,d.".formatted(amount + withheld, rs.getString(2), rs.getLong(3)), "/portal");
+        }, invoiceId);
         return detail(invoiceId);
     }
 

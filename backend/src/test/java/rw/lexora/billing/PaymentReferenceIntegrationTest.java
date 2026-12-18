@@ -48,4 +48,16 @@ class PaymentReferenceIntegrationTest extends ApiTestBase {
         Assertions.assertEquals("REFERENCE_REQUIRED", read(r, "$.error.code"));
         Assertions.assertEquals(200, pay(s[0], s[1], "CASH", null, false).getResponse().getStatus()); // cash leaves no reference
     }
+    @Test
+    void theSameReferenceIsRefusedUntilThePersonConfirmsIt() throws Exception {
+        String[] s = twoInvoices();
+        String ref = "BK-" + UUID.randomUUID();
+        Assertions.assertEquals(200, pay(s[0], s[1], "BANK_TRANSFER", ref, false).getResponse().getStatus());
+        // the other invoice, upper case with stray spaces: still the same reference
+        MvcResult dup = pay(s[0], s[2], "BANK_TRANSFER", "  " + ref.toUpperCase() + " ", false);
+        Assertions.assertEquals(409, dup.getResponse().getStatus());
+        Assertions.assertEquals("DUPLICATE_REFERENCE", read(dup, "$.error.code"));
+        Assertions.assertEquals(0, jdbc.queryForObject("select count(*) from payments where invoice_id = ?::uuid", Integer.class, s[2]));
+        Assertions.assertEquals(200, pay(s[0], s[2], "BANK_TRANSFER", ref, true).getResponse().getStatus());
+    }
 }

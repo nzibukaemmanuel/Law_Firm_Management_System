@@ -38,4 +38,13 @@ class OverpaymentToTrustIntegrationTest extends ApiTestBase {
         Long b = jdbc.queryForObject("select coalesce((select balance from trust_accounts where client_id = (select client_id from invoices where id = ?::uuid)), 0)", Long.class, invoice);
         return b == null ? 0 : b;
     }
+    @Test
+    void anOverpaymentIsStillRefusedUnlessStaffAskForTrust() throws Exception {
+        String[] s = issued();
+        MvcResult r = pay(s, 130000, 0, "");
+        Assertions.assertEquals(409, r.getResponse().getStatus());
+        Assertions.assertTrue(r.getResponse().getContentAsString().contains("OVERPAYMENT"));
+        Assertions.assertTrue(r.getResponse().getContentAsString().contains("30000"), "the message names the excess");
+        Assertions.assertEquals(0, trustBalance(s[1]));
+    }
 }

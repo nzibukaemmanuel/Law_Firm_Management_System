@@ -70,6 +70,7 @@ public class ClientReminderService {
                 java.sql.Date.valueOf(from), java.sql.Date.valueOf(to), kind);
         int n = 0;
         for (UUID[] r : rows) n += send(kind, "INVOICES", r[0], r[1]);
+        if (n > 0) log.info("Client invoice reminders {} handled: {}", kind, n);
         return n;
     }
 

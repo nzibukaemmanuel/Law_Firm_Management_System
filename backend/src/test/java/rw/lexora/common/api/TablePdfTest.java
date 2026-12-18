@@ -22,7 +22,15 @@ class TablePdfTest {
         for (int i = 0; i < 400; i++) rows.add(List.of("Row " + i, "x"));
         byte[] small = TablePdf.build("T", "", List.of("A", "B"), List.of(List.of("1", "2")));
         byte[] big = TablePdf.build("T", "", List.of("A", "B"), rows);
-        Assertions.assertTrue(big.length > small.length * 2);
+        Assertions.assertEquals(1, pages(small));
+        Assertions.assertTrue(pages(big) > 3);
+    }
+
+    private static int pages(byte[] pdf) {
+        var m = java.util.regex.Pattern.compile("/Type\\s*/Page(?![s])").matcher(new String(pdf, StandardCharsets.ISO_8859_1));
+        int n = 0;
+        while (m.find()) n++;
+        return n;
     }
 
     @Test

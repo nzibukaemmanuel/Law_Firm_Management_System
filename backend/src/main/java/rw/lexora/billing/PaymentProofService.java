@@ -64,7 +64,6 @@ public class PaymentProofService {
     }
 
     /** Opens a proof file for staff who may see the invoice. */
-    @Transactional(readOnly = true)
     public FileContent open(UUID invoiceId, UUID paymentId, UUID proofId) {
         invoices.get(invoiceId);
         var row = jdbc.query("""

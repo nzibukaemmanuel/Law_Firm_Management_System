@@ -31,7 +31,18 @@ class MatterTimelineKindsIntegrationTest extends ApiTestBase {
         return JsonPath.read(body, "$.data[*].title");
     }
 
-    private void json(String token, String path, String body) throws Exception {
+    private void create(String token, String path, String body) throws Exception {
         mvc.perform(as(post(path), token).contentType(MediaType.APPLICATION_JSON).content(json(body))).andExpect(status().isCreated());
+    }
+    @Test
+    void theLeadAssignmentAndAHearingAppear() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String m = matter(t);
+        create(t, "/api/v1/calendar/events", "{'eventType':'HEARING','title':'Hearing at the High Court','matterId':'%s','startsAt':'%s','court':'High Court'}".formatted(m, Instant.now().plus(9, ChronoUnit.DAYS)));
+        List<String> k = kinds(t, m);
+        Assertions.assertTrue(k.contains("ASSIGNMENT"), k.toString());
+        Assertions.assertTrue(k.contains("CALENDAR"), k.toString());
+        Assertions.assertTrue(titles(t, m).contains("Hearing at the High Court"));
     }
 }

@@ -105,7 +105,10 @@ export interface InvoiceDetail {
   creditNotes?: CreditNoteItem[]; refunds?: RefundItem[]; canCredit?: boolean; canRefund?: boolean;
   /** The first lines are billed time and expenses and stay fixed; the rest are manual. */
   entryLineCount?: number;
+  /** A payment the client says they made, waiting for the firm to confirm. Only people who confirm payments receive it. */
+  waitingClaim?: WaitingClaim | null;
 }
+export interface WaitingClaim { id: string; amount: number; method: string; reference?: string | null; paidOn: string; reportedAt: string; }
 export interface TimeEntryItem { id: string; matterId: string; matterReference: string; userName: string; workDate: string; hours: number; hourlyRate: number; amount: number; billable: boolean; description: string; invoiceId?: string; }
 export interface ExpenseItem { id: string; matterId?: string; matterReference?: string; incurredOn: string; amount: number; description: string; billable: boolean; invoiceId?: string; }
 export interface BillingSummary { outstanding: number; overdue: number; collectedThisMonth: number; draftCount: number; issuedCount: number; }

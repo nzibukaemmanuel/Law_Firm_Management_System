@@ -510,13 +510,13 @@ public class InvoiceService {
         return jdbc.queryForObject("""
                 select coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID')), 0),
                        coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID') and due_date < ?), 0),
-                       (select coalesce(sum(amount), 0) from payments where paid_on >= date_trunc('month', ?::date))
-                         - (select coalesce(sum(amount), 0) from refunds where refunded_on >= date_trunc('month', ?::date)),
+                       (select coalesce(sum(amount), 0) from payments where paid_on >= date_trunc('month', ?::date) and paid_on <= ?::date)
+                         - (select coalesce(sum(amount), 0) from refunds where refunded_on >= date_trunc('month', ?::date) and refunded_on <= ?::date),
                        count(*) filter (where status = 'DRAFT'),
                        count(*) filter (where status in ('ISSUED','PARTIALLY_PAID'))
                 from invoices
                 """, (rs, i) -> new Summary(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)),
-                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
+                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------

@@ -49,4 +49,33 @@ class TeamWorkloadIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(2, number(r, "overdueTasks"));
         Assertions.assertEquals(1, number(r, "leadMatters"));
     }
+    @Test
+    void comingHearingsOnTheLawyersMattersAreCounted() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String m = matterOf(t);
+        task(t, m, me, 1); // makes sure this lawyer sorts near the top
+        for (int days : new int[] {3, 9, 40}) {
+            mvc.perform(as(post("/api/v1/calendar/events"), t).contentType(MediaType.APPLICATION_JSON)
+                    .content(json("{'eventType':'HEARING','title':'Hearing','matterId':'%s','startsAt':'%s'}".formatted(m, Instant.now().plus(days, ChronoUnit.DAYS))))).andExpect(status().isCreated());
+        }
+        mvc.perform(as(post("/api/v1/calendar/events"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'eventType':'MEETING','title':'Catch-up','matterId':'%s','startsAt':'%s'}".formatted(m, Instant.now().plus(2, ChronoUnit.DAYS))))).andExpect(status().isCreated());
+        Map<String, Object> r = row(me);
+        Assertions.assertNotNull(r);
+        Assertions.assertEquals(2, number(r, "upcomingDeadlines"), "only hearings and deadlines in the next 14 days");
+    }
+
+    @Test
+    void anotherLawyersTasksAreNotMine() throws Exception {
+        User me = user("LAWYER");
+        User other = user("LAWYER");
+        String t = token(me);
+        String m = matterOf(t);
+        jdbc.update("insert into matter_assignments (matter_id, user_id, role) values (?::uuid, ?, 'SUPPORTING')", m, other.getId());
+        task(t, m, other, 5);
+        task(t, m, me, 1);
+        Assertions.assertEquals(1, number(row(me), "openTasks"));
+        Assertions.assertEquals(1, number(row(other), "openTasks"));
+    }
 }

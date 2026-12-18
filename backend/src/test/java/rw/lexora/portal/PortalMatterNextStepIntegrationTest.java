@@ -95,4 +95,38 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         assertThat(progress.getResponse().getContentAsString()).contains("Court hearing at High Court").doesNotContain("Secret").doesNotContain("Settle if");
         assertThat(list.getResponse().getContentAsString()).doesNotContain("Secret");
     }
+    @Test
+    void theClientCanDownloadTheirHearingAsACalendarFile() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String c = createClient(lawyer, name(), "Ics");
+        String m = createMatter(lawyer, c, "Ics matter");
+        String portal = portalLogin(lawyer, c);
+        String e = hearing(lawyer, m, 8, "Private note about the judge", "Court of Appeal, Kigali");
+        MvcResult r = mvc.perform(as(get("/api/v1/portal/events/" + e + "/calendar.ics"), portal)).andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/calendar")).andReturn();
+        String ics = r.getResponse().getContentAsString();
+        assertThat(ics).startsWith("BEGIN:VCALENDAR").contains("SUMMARY:Court hearing").contains("LOCATION:Court of Appeal\\, Kigali").contains("UID:" + e + "@lexora");
+        assertThat(ics).doesNotContain("judge").doesNotContain("Private");
+        assertThat(ics).contains("\r\nEND:VEVENT\r\n");
+    }
+
+    @Test
+    void anotherClientOrACancelledHearingGetsNoCalendarFile() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String c1 = createClient(lawyer, name(), "One");
+        String c2 = createClient(lawyer, name(), "Two");
+        String m1 = createMatter(lawyer, c1, "One matter");
+        String portal1 = portalLogin(lawyer, c1);
+        String portal2 = portalLogin(lawyer, c2);
+        String e = hearing(lawyer, m1, 5, "Hearing", "High Court");
+        mvc.perform(as(get("/api/v1/portal/events/" + e + "/calendar.ics"), portal2)).andExpect(status().isNotFound());
+        postJson(lawyer, "/api/v1/calendar/events/" + e + "/cancel", "{'reason':'Postponed'}");
+        mvc.perform(as(get("/api/v1/portal/events/" + e + "/calendar.ics"), portal1)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/portal/events/" + e + "/calendar.ics")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void textIsEscapedForTheCalendarFormat() {
+        assertThat(PortalCalendarService.escape("A, B; C\\D\nE")).isEqualTo("A\\, B\\; C\\\\D\\nE");
+    }
 }

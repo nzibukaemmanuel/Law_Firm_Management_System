@@ -66,4 +66,12 @@ class PaymentProofIntegrationTest extends ApiTestBase {
         assertThat(file.getResponse().getContentAsByteArray()).isEqualTo(PDF);
         assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'PAYMENT_PROOF_ADDED' and entity_id = ?", Integer.class, s.invoice())).isEqualTo(1);
     }
+    @Test
+    void onlyAPaymentRecorderMayAddAProofAndTheFileIsChecked() throws Exception {
+        Scene s = scene();
+        assertThat(attach(s.lawyer(), s, "slip.pdf", "application/pdf", PDF).getResponse().getStatus()).isEqualTo(403);
+        int bad = attach(s.acc(), s, "run.exe", "application/octet-stream", "MZ not allowed".getBytes(StandardCharsets.US_ASCII)).getResponse().getStatus();
+        assertThat(bad).isBetween(400, 499);
+        assertThat(jdbc.queryForObject("select count(*) from payment_proofs where payment_id = ?::uuid", Integer.class, s.payment())).isZero();
+    }
 }

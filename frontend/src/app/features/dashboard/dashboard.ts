@@ -7,7 +7,7 @@ import { Count, Dashboard } from '../../core/legal-models';
 import { Icon, IconName } from '../../core/ui/icon';
 import { BarChart } from './bar-chart';
 
-interface FinanceSummary { outstanding: number; overdue: number; collectedThisMonth: number; draftCount: number; issuedCount: number; }
+interface FinanceSummary { outstanding: number; overdue: number; collectedThisMonth: number; draftCount: number; issuedCount: number; withheldThisMonth?: number; creditedThisMonth?: number; }
 interface QuickAction { label: string; link: string; icon: IconName; any: string[]; }
 
 const ACTIONS: QuickAction[] = [

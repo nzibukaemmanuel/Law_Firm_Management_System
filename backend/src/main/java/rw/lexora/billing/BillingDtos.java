@@ -69,7 +69,21 @@ public final class BillingDtos {
 
     public record Payment(UUID id, long amount, long withheldAmount, String whtCertificate, String method, String reference, LocalDate paidOn, String recordedBy,
             Instant recordedAt, boolean reversed, String reversalReason, Instant reversedAt, String receiptNumber,
-            long excessToTrust, List<Proof> proofs) {}
+            long excessToTrust, int splitCount, List<Proof> proofs) {}
+
+    /** One part of a split payment: how much of the money goes to which invoice. */
+    public record Allocation(@NotNull UUID invoiceId, @NotNull @Positive Long amount, @PositiveOrZero Long withheldAmount, @Size(max = 100) String whtCertificate) {}
+
+    /** One payment from a client shared over several of their invoices (at most 20). All parts succeed or none is recorded. */
+    public record SplitPaymentRequest(@NotEmpty @Size(max = 20) List<@Valid Allocation> allocations, @NotBlank String method, @Size(max = 100) String reference,
+            @NotNull LocalDate paidOn, @NotBlank @Size(min = 8, max = 60) String idempotencyKey, Boolean confirmDuplicate) {}
+
+    public record SplitApplied(UUID invoiceId, String invoiceNumber, long amount, long withheld, String status, long balance) {}
+
+    public record SplitResult(UUID group, long total, List<SplitApplied> applied) {}
+
+    /** An invoice of one client that still has a balance to pay. */
+    public record OpenInvoice(UUID id, String invoiceNumber, String matterReference, LocalDate dueDate, long balance, boolean overdue) {}
 
     /** A file kept as proof of a payment (a bank slip, a Mobile Money screenshot). */
     public record Proof(UUID id, String filename, long sizeBytes, String uploadedBy, Instant uploadedAt) {}

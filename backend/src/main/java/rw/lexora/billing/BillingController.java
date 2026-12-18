@@ -181,6 +181,20 @@ public class BillingController {
         return ApiResponse.ok(invoices.referenceUses(reference));
     }
 
+    /** One payment from a client shared over several of their invoices; all parts are recorded together or not at all. */
+    @PostMapping("/payments/split")
+    @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
+    public ApiResponse<SplitResult> paySplit(@Valid @RequestBody SplitPaymentRequest req) {
+        return ApiResponse.ok(invoices.recordSplitPayment(req));
+    }
+
+    /** The invoices of a client that still have a balance, for choosing what a payment covers. */
+    @GetMapping("/clients/{clientId}/open-invoices")
+    @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
+    public ApiResponse<List<OpenInvoice>> openInvoices(@PathVariable UUID clientId) {
+        return ApiResponse.ok(invoices.openInvoicesOf(clientId));
+    }
+
     @PostMapping("/invoices/{id}/payments")
     @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
     public ApiResponse<InvoiceDetail> pay(@PathVariable UUID id, @Valid @RequestBody PaymentRequest req) {

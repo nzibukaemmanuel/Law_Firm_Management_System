@@ -24,6 +24,42 @@ describe('ReportsPage', () => {
     ctl.verify();
   });
 
+  it('shows tax withheld in francs and the number of payments as a plain count', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+      { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('REPORT_FINANCE') } }] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(ReportsPage);
+    f.detectChanges();
+    ctl.expectOne('/api/v1/reports/finance').flush(env({ title: 'Finance', sections: [
+      { heading: 'Tax withheld by client, this year', columns: ['Client', 'Payments', 'Tax withheld'], rows: [{ label: 'Acme Ltd', a: 3, b: 45000 }] }] }));
+    f.detectChanges();
+    const text = f.nativeElement.textContent as string;
+    expect(text).toContain('Acme Ltd');
+    expect(text).toContain('RWF 45,000');
+    expect(text).not.toContain('RWF 3');
+    ctl.verify();
+  });
+
+  it('lists the tax withheld tables as their own tabs after the existing finance tables', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+      { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('REPORT_FINANCE') } }] });
+    const ctl = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(ReportsPage);
+    f.detectChanges();
+    ctl.expectOne('/api/v1/reports/finance').flush(env({ title: 'Finance', sections: [
+      { heading: 'Receivables ageing', columns: ['Bucket', 'Invoices', 'Balance'], rows: [] },
+      { heading: 'Tax withheld by clients and credit notes, by month', columns: ['Month', 'Tax withheld', 'Credit notes'], rows: [{ label: '2026-12', a: 5000, b: 12000 }] }] }));
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const tabs = Array.from(el.querySelectorAll('[aria-label="Report tables"] [role=tab]')) as HTMLButtonElement[];
+    expect(tabs.map((t) => t.textContent!.trim())).toEqual(['Receivables ageing', 'Tax withheld by clients and credit notes, by month']);
+    tabs[1].click();
+    f.detectChanges();
+    expect(el.textContent).toContain('RWF 5,000');
+    expect(el.textContent).toContain('RWF 12,000');
+    ctl.verify();
+  });
+
   it('shows one table at a time as tabs and exports in three formats', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: AuthService, useValue: { hasAny: (c: string[]) => c.includes('REPORT_OPERATIONS') } }] });

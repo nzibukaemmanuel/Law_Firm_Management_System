@@ -42,4 +42,19 @@ class SessionsIntegrationTest extends ApiTestBase {
         assertThat(JsonPath.<List<String>>read(body, "$.data[?(@.current==true)].device")).containsExactly("Chrome on Windows");
         mvc.perform(get("/api/v1/auth/sessions")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void endingAnotherSignInStopsItRenewingAndLeavesTheCurrentOne() throws Exception {
+        User u = user("LAWYER");
+        MvcResult laptop = signIn(u, CHROME);
+        MvcResult phone = signIn(u, PHONE);
+        String phoneId = JsonPath.<List<String>>read(sessions(laptop), "$.data[?(@.device=='Chrome on Android')].id").get(0);
+        mvc.perform(delete("/api/v1/auth/sessions/" + phoneId).header("Authorization", "Bearer " + access(laptop)).cookie(cookie(laptop)))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie(phone))).andExpect(status().isUnauthorized());
+        assertThat(JsonPath.<List<String>>read(sessions(laptop), "$.data[*].device")).containsExactly("Chrome on Windows");
+        String mine = JsonPath.<List<String>>read(sessions(laptop), "$.data[0].id").get(0).toString();
+        mvc.perform(delete("/api/v1/auth/sessions/" + mine).header("Authorization", "Bearer " + access(laptop)).cookie(cookie(laptop)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("CURRENT_SESSION"));
+    }
 }

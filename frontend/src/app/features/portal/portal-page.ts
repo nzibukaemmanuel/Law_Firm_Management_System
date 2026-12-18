@@ -41,7 +41,7 @@ export function tabForNotification(kind: string): PortalTab {
 
 /** The client's own view: their matters (status only), documents the firm shared, issued invoices and messages. */
 interface PortalHome {
-  nextAppointment: { topic: string; startsAt: string; durationMinutes: number; location: string | null } | null;
+  nextAppointment: { topic: string; startsAt: string; durationMinutes: number; location: string | null; eventId?: string | null } | null;
   unreadMessages: number; unpaidInvoices: number; overdueInvoices: number; balanceDue: number;
   newDocuments: number; pendingUploads: number; pendingAppointments: number; activeMatters: number;
   paidTotal?: number; lastPayment?: { amount: number; paidOn: string; invoiceNumber: string } | null;
@@ -75,7 +75,8 @@ interface PortalHome {
                   <h2 class="text-sm font-semibold uppercase tracking-wide text-navy/70">{{ 'Your next appointment' | t }}</h2>
                   @if (h.nextAppointment; as a) {
                     <p class="mt-2 text-lg font-semibold text-navy">{{ a.topic }}</p>
-                    <p class="text-sm">{{ a.startsAt | date: 'fullDate' }} at {{ a.startsAt | date: 'shortTime' }}, {{ a.durationMinutes }} {{ 'minutes' | t }}@if (a.location) { - {{ a.location }} }</p>
+                    <p class="text-sm">{{ a.startsAt | date: 'fullDate' }} at {{ a.startsAt | date: 'shortTime' }}, {{ a.durationMinutes }} {{ 'minutes' | t }}@if (a.location) { - {{ a.location }} }
+                      @if (a.eventId) { <button type="button" class="ml-2 underline" (click)="addToCalendar(a.eventId)">{{ 'Add to calendar' | t }}</button> }</p>
                   } @else {
                     <p class="mt-2 text-sm text-navy/70">{{ 'No appointment is booked.' | t }}
                       <button type="button" class="font-medium text-navy underline" (click)="open('appointments')">{{ 'Ask for one' | t }}</button></p>
@@ -120,13 +121,20 @@ interface PortalHome {
                   <p class="text-sm text-navy/70">{{ m.reference }} - {{ m.category }} - opened {{ m.openedOn | date: 'mediumDate' }}</p>
                   <p class="mt-2 text-sm"><span class="lx-badge-neutral">{{ pretty(m.status) }}</span>
                     @if (m.leadLawyer) { <span class="ml-2 text-navy/70">Your lawyer: {{ m.leadLawyer }}</span> }</p>
+                  @if (m.nextStep) {
+                    <p class="mt-2 rounded-lg bg-gold/10 p-2 text-sm" data-testid="next-step"><strong>{{ 'Next step' | t }}:</strong> {{ m.nextStep }}@if (m.nextStepOn) { <span class="text-navy/70"> ({{ m.nextStepOn | date: 'mediumDate' }})</span> }</p>
+                  }
+                  @if (m.nextHearing; as h) {
+                    <p class="mt-2 text-sm" data-testid="next-hearing"><strong>{{ 'Next hearing' | t }}:</strong> {{ h.startsAt | date: 'fullDate' }} {{ h.startsAt | date: 'shortTime' }}@if (h.court) { - {{ h.court }} }
+                      <button type="button" class="ml-2 underline" (click)="addToCalendar(h.id)">{{ 'Add to calendar' | t }}</button></p>
+                  }
                   <button type="button" class="mt-2 text-sm font-medium text-navy underline" [attr.aria-expanded]="progressFor() === m.id" (click)="toggleProgress(m.id)">
                     {{ (progressFor() === m.id ? 'Hide progress' : 'See progress') | t }}</button>
                   @if (progressFor() === m.id) {
                     <ol class="mt-2 space-y-2 border-l-2 border-gold pl-3 text-sm" aria-label="Progress of this matter">
                       @for (p of progress(); track $index) {
                         <li><p class="font-medium">{{ p.title }}</p>@if (p.body) { <p class="whitespace-pre-line text-navy/80">{{ p.body }}</p> }
-                          <p class="text-xs text-navy/70">{{ p.at | date: 'mediumDate' }}</p></li>
+                          <p class="text-xs text-navy/70">{{ p.at | date: 'mediumDate' }}@if (p.kind === 'HEARING' && p.ref) { - <button type="button" class="underline" (click)="addToCalendar(p.ref)">{{ 'Add to calendar' | t }}</button> }</p></li>
                       } @empty { <li class="text-navy/70">{{ 'Nothing to show yet.' | t }}</li> }
                     </ol>
                   }</li>
@@ -352,7 +360,7 @@ export class PortalPage {
   protected readonly docRequests = signal<{ id: string; title: string; description: string | null; dueDate: string | null; status: string; overdue: boolean }[]>([]);
   protected readonly requestId = signal<string | null>(null);
   protected readonly progressFor = signal<string | null>(null);
-  protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string }[]>([]);
+  protected readonly progress = signal<{ kind: string; title: string; body: string | null; at: string; ref?: string | null }[]>([]);
   protected readonly appointments = signal<AppointmentItem[]>([]);
   protected readonly contact = signal<ContactMine | null>(null);
   protected readonly contactForm = this.fb.group({ phone: [''], email: [''], address: [''], city: [''] });
@@ -440,11 +448,16 @@ export class PortalPage {
     });
   }
 
+  /** Saves a hearing or appointment as a calendar file the phone or computer can open. */
+  protected addToCalendar(eventId: string): void {
+    this.api.blob(`/portal/events/${eventId}/calendar.ics`).subscribe({ next: (r) => saveBlob(r.body as Blob, 'lexora-event.ics'), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
   protected toggleProgress(id: string): void {
     if (this.progressFor() === id) { this.progressFor.set(null); return; }
     this.progress.set([]);
     this.progressFor.set(id);
-    this.api.get<{ kind: string; title: string; body: string | null; at: string }[]>(`/portal/matters/${id}/progress`).subscribe({
+    this.api.get<{ kind: string; title: string; body: string | null; at: string; ref?: string | null }[]>(`/portal/matters/${id}/progress`).subscribe({
       next: (r) => this.progress.set(r), error: (e) => this.error.set(errorMessage(e)),
     });
   }

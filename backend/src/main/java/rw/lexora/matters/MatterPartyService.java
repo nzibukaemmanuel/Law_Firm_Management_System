@@ -19,11 +19,14 @@ public class MatterPartyService {
     private final MatterPartyRepository parties;
     private final MatterAccessService access;
     private final AuditService audit;
+    private final rw.lexora.conflicts.ConflictService conflicts;
 
-    public MatterPartyService(MatterPartyRepository parties, MatterAccessService access, AuditService audit) {
+    public MatterPartyService(MatterPartyRepository parties, MatterAccessService access, AuditService audit,
+                              rw.lexora.conflicts.ConflictService conflicts) {
         this.parties = parties;
         this.access = access;
         this.audit = audit;
+        this.conflicts = conflicts;
     }
 
     @Transactional(readOnly = true)
@@ -38,14 +41,18 @@ public class MatterPartyService {
         fill(p, req);
         p = parties.save(p);
         audit.record("MATTER_PARTY_ADDED", ENTITY, matterId.toString(), Map.of("type", req.type().name()));
+        conflicts.watchParty(matterId, p.getName());
         return PartyDto.from(p);
     }
 
     public PartyDto update(UUID matterId, UUID partyId, PartyRequest req) {
         access.requireWritable(matterId);
         MatterParty p = find(matterId, partyId);
+        boolean renamed = !p.getName().equalsIgnoreCase(req.name().trim());
         fill(p, req);
-        return PartyDto.from(parties.save(p));
+        PartyDto saved = PartyDto.from(parties.save(p));
+        if (renamed) conflicts.watchParty(matterId, p.getName());
+        return saved;
     }
 
     public void remove(UUID matterId, UUID partyId) {

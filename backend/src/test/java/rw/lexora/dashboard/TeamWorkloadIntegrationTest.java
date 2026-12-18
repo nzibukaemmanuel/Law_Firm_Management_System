@@ -35,4 +35,18 @@ class TeamWorkloadIntegrationTest extends ApiTestBase {
     }
 
     private long number(Map<String, Object> row, String key) { return ((Number) row.get(key)).longValue(); }
+    @Test
+    void openAndOverdueTasksAreCountedPerLawyer() throws Exception {
+        User me = user("LAWYER");
+        String t = token(me);
+        String m = matterOf(t);
+        task(t, m, me, 4);
+        task(t, m, me, 2);
+        task(t, m, me, -3); // due in three days: open, not overdue
+        Map<String, Object> r = row(me);
+        Assertions.assertNotNull(r, "a lawyer with overdue tasks is listed first");
+        Assertions.assertEquals(3, number(r, "openTasks"));
+        Assertions.assertEquals(2, number(r, "overdueTasks"));
+        Assertions.assertEquals(1, number(r, "leadMatters"));
+    }
 }

@@ -44,9 +44,7 @@ describe('Proof of a payment on the invoice window', () => {
     const inputs = el.querySelectorAll('input[type="file"]');
     expect(inputs.length).toBe(2);
     const input = inputs[1] as HTMLInputElement;
-    const dt = new DataTransfer();
-    dt.items.add(new File(['%PDF'], 'bank.pdf', { type: 'application/pdf' }));
-    input.files = dt.files;
+    Object.defineProperty(input, 'files', { value: [new File(['%PDF'], 'bank.pdf', { type: 'application/pdf' })] });
     input.dispatchEvent(new Event('change'));
     const req = ctl.expectOne('/api/v1/billing/invoices/i1/payments/p2/proofs');
     expect(req.request.body instanceof FormData).toBe(true);

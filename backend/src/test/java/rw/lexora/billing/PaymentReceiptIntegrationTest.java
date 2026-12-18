@@ -71,4 +71,11 @@ class PaymentReceiptIntegrationTest extends ApiTestBase {
         mvc.perform(as(get("/api/v1/portal/payments/" + mine.payment() + "/receipt.pdf"), mine.portal())).andExpect(status().isConflict());
         mvc.perform(as(get("/api/v1/billing/invoices/" + mine.invoice() + "/payments/" + mine.payment() + "/receipt.pdf"), mine.acc())).andExpect(status().isConflict());
     }
+    @Test
+    void receiptNumbersAreUniqueAcrossPayments() throws Exception {
+        Scene a = scene(name());
+        Scene b = scene(name());
+        assertThat(a.receiptNumber()).isNotEqualTo(b.receiptNumber());
+        assertThat(jdbc.queryForObject("select count(*) from payments where receipt_number is null", Integer.class)).isZero();
+    }
 }

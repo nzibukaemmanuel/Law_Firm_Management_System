@@ -236,3 +236,5 @@ Clients can send documents (held until staff accept them) and request appointmen
 - Every payment has a receipt number (REC-2026-0001, given by the database) and a printable receipt that staff download from the invoice window and the client downloads from their invoice. A reversed payment has no receipt.
 
 - The billing summary and dashboard keep three figures apart for the month: cash collected (received less refunds, reversed payments left out), tax withheld by clients and credit notes. The staff invoice list also shows a Paid column beside Total and Balance.
+
+- When a client pays more than an invoice needs, staff are told how much too much and can choose Pay the invoice and keep the extra in trust: the invoice takes its balance and the excess is deposited in the client trust account in the same step (V50). Tax withheld is never kept in trust, a retry deposits once, and a payment with money in trust is reversed only after that trust deposit is reversed.

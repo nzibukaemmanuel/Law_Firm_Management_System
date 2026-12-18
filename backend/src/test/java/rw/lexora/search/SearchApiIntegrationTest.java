@@ -41,4 +41,22 @@ class SearchApiIntegrationTest extends ApiTestBase {
         Assertions.assertTrue(types(t, "a").isEmpty());
         Assertions.assertTrue(types(t, "").isEmpty());
     }
+    @Test
+    void aLawyerDoesNotFindAnotherLawyersMatter() throws Exception {
+        String owner = token(user("LAWYER"));
+        String other = token(user("LAWYER"));
+        String w = word();
+        createMatter(owner, createClient(owner, w, "Private"), w + " confidential matter");
+        Assertions.assertTrue(types(owner, w).contains("MATTER"));
+        Assertions.assertFalse(types(other, w).contains("MATTER"), "matter access rules apply to search");
+    }
+
+    @Test
+    void aPartnerWhoMayReadAllMattersFindsIt() throws Exception {
+        String owner = token(user("LAWYER"));
+        String partner = token(user("MANAGING_PARTNER"));
+        String w = word();
+        createMatter(owner, createClient(owner, w, "Firm"), w + " matter");
+        Assertions.assertTrue(types(partner, w).contains("MATTER"));
+    }
 }

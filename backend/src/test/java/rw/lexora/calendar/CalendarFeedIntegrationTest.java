@@ -75,4 +75,13 @@ class CalendarFeedIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from calendar_feed_tokens where token_hash <> ?", Integer.class, t) >= 1 ? 1 : 0, "only a hash is stored");
         Assertions.assertEquals(0, jdbc.queryForObject("select count(*) from calendar_feed_tokens where token_hash = ?", Integer.class, t));
     }
+
+    @Test
+    void aPersonWhoIsNoLongerActiveHasNoFeed() throws Exception {
+        User u = user("LAWYER");
+        String t = newToken(token(u));
+        feed(t);
+        jdbc.update("update users set status = 'DISABLED' where id = ?", u.getId());
+        mvc.perform(get("/api/v1/calendar-feed/" + t + "/lexora.ics")).andExpect(status().isNotFound());
+    }
 }

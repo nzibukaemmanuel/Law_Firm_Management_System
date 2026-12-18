@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ApiService, errorMessage } from '../../core/api.service';
+import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { Pager } from '../../core/ui/pager';
 
 interface AuditEntry {
@@ -45,6 +45,7 @@ interface Facets { actions: string[]; entityTypes: string[] }
         <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
           <button class="lx-btn-primary" type="submit">Search</button>
           <button class="lx-btn-ghost" type="button" (click)="clear()">Clear</button>
+          <button class="lx-btn-ghost ml-auto" type="button" (click)="exportCsv()" [disabled]="exporting()">Download as spreadsheet</button>
         </div>
       </form>
 
@@ -79,6 +80,7 @@ export class AuditTrail {
   protected readonly data = signal<AuditPage>({ items: [], total: 0, page: 0, size: 25 });
   protected readonly facets = signal<Facets>({ actions: [], entityTypes: [] });
   protected readonly loading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly filters = this.fb.nonNullable.group({ q: '', actor: '', action: '', entityType: '', outcome: '', from: '', to: '' });
   private size = 25;
@@ -94,9 +96,24 @@ export class AuditTrail {
   protected goto(page: number): void { this.load(page); }
   protected resize(size: number): void { this.size = size; this.load(0); }
 
-  private load(page: number): void {
-    const params = new URLSearchParams({ page: String(page), size: String(this.size) });
+  private query(page?: number): URLSearchParams {
+    const params = new URLSearchParams();
+    if (page !== undefined) { params.set('page', String(page)); params.set('size', String(this.size)); }
     for (const [k, v] of Object.entries(this.filters.getRawValue())) if (v.trim()) params.set(k, v.trim());
+    return params;
+  }
+
+  /** Downloads what the current filters match (the newest 5000 entries). */
+  protected exportCsv(): void {
+    this.exporting.set(true);
+    this.api.blob(`/audit/export.csv?${this.query()}`).subscribe({
+      next: (r) => { saveBlob(r.body as Blob, 'audit-trail.csv'); this.exporting.set(false); },
+      error: (e) => { this.error.set(errorMessage(e)); this.exporting.set(false); },
+    });
+  }
+
+  private load(page: number): void {
+    const params = this.query(page);
     const mine = ++this.seq;
     this.loading.set(true);
     this.error.set(null);

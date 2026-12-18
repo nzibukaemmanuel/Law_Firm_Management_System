@@ -31,6 +31,45 @@ class PortalHomeIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void aClientIsToldAboutEachPaymentAndSeesWhatTheyHavePaid() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String c = createClient(lawyer, name(), "Pay");
+        String portal = portalLogin(lawyer, c);
+        String inv = read(postJson(acc, "/api/v1/billing/invoices",
+                "{'clientId':'%s','taxRate':0,'items':[{'description':'Fee','quantity':1,'unitAmount':300000}]}".formatted(c)), "$.data.summary.id");
+        mvc.perform(as(post("/api/v1/billing/invoices/" + inv + "/issue"), acc)).andExpect(status().isOk());
+        mvc.perform(as(get("/api/v1/portal/home"), portal)).andExpect(jsonPath("$.data.paidTotal").value(0))
+                .andExpect(jsonPath("$.data.lastPayment").doesNotExist());
+
+        MvcResult paid = postJson(acc, "/api/v1/billing/invoices/" + inv + "/payments",
+                "{'amount':100000,'method':'MOBILE_MONEY','reference':'MM1','paidOn':'%s','idempotencyKey':'k-%s'}".formatted(java.time.LocalDate.now(), inv));
+        org.junit.jupiter.api.Assertions.assertEquals(200, paid.getResponse().getStatus());
+
+        // told in the portal: what was received and what is left
+        mvc.perform(as(get("/api/v1/notifications"), portal)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].kind").value("PAYMENT_RECEIVED"))
+                .andExpect(jsonPath("$.data.items[0].title").value(org.hamcrest.Matchers.containsString("100,000")))
+                .andExpect(jsonPath("$.data.items[0].title").value(org.hamcrest.Matchers.containsString("Still to pay: RWF 200,000")));
+        // the home screen shows what has been paid and the last payment; the invoice lists its payments
+        mvc.perform(as(get("/api/v1/portal/home"), portal)).andExpect(jsonPath("$.data.paidTotal").value(100000))
+                .andExpect(jsonPath("$.data.balanceDue").value(200000))
+                .andExpect(jsonPath("$.data.lastPayment.amount").value(100000));
+        mvc.perform(as(get("/api/v1/portal/invoices"), portal)).andExpect(jsonPath("$.data[0].paidAmount").value(100000))
+                .andExpect(jsonPath("$.data[0].payments.length()").value(1))
+                .andExpect(jsonPath("$.data[0].payments[0].amount").value(100000));
+
+        // the rest paid: the client is told the invoice is fully paid
+        postJson(acc, "/api/v1/billing/invoices/" + inv + "/payments",
+                "{'amount':200000,'method':'CASH','paidOn':'%s','idempotencyKey':'k2-%s'}".formatted(java.time.LocalDate.now(), inv));
+        mvc.perform(as(get("/api/v1/notifications"), portal))
+                .andExpect(jsonPath("$.data.items[0].title").value(org.hamcrest.Matchers.containsString("fully paid")));
+        // another client sees none of it
+        String stranger = portalLogin(lawyer, createClient(lawyer, name(), "Str"));
+        mvc.perform(as(get("/api/v1/portal/home"), stranger)).andExpect(jsonPath("$.data.paidTotal").value(0));
+    }
+
+    @Test
     void aNewClientSeesZeroesAndOnlyTheirOwnNumbersGrow() throws Exception {
         String lawyer = token(user("LAWYER"));
         String c = createClient(lawyer, name(), "Home");

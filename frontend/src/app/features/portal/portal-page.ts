@@ -27,6 +27,7 @@ interface PortalHome {
   nextAppointment: { topic: string; startsAt: string; durationMinutes: number; location: string | null } | null;
   unreadMessages: number; unpaidInvoices: number; overdueInvoices: number; balanceDue: number;
   newDocuments: number; pendingUploads: number; pendingAppointments: number; activeMatters: number;
+  paidTotal?: number; lastPayment?: { amount: number; paidOn: string; invoiceNumber: string } | null;
 }
 
 @Component({
@@ -68,6 +69,12 @@ interface PortalHome {
                 <button type="button" class="lx-card text-left" (click)="open('invoices')">
                   <span class="text-3xl font-semibold text-navy">{{ rwf(h.balanceDue) }}</span>
                   <span class="block text-sm text-navy/70">{{ (h.unpaidInvoices === 1 ? '{n} unpaid invoice' : '{n} unpaid invoices') | t: { n: h.unpaidInvoices } }}@if (h.overdueInvoices > 0) { <strong class="text-danger"> - {{ '{n} overdue' | t: { n: h.overdueInvoices } }}</strong> }</span></button>
+                @if (h.paidTotal) {
+                  <button type="button" class="lx-card text-left" (click)="open('invoices')">
+                    <span class="text-3xl font-semibold text-navy">{{ rwf(h.paidTotal) }}</span>
+                    <span class="block text-sm text-navy/70">{{ 'paid so far' | t }}</span>
+                    @if (h.lastPayment; as p) { <span class="block text-sm text-navy/70">{{ 'Last payment' | t }}: {{ rwf(p.amount) }}, {{ p.paidOn | date: 'mediumDate' }} ({{ p.invoiceNumber }})</span> }</button>
+                }
                 <button type="button" class="lx-card text-left" (click)="open('documents')">
                   <span class="text-3xl font-semibold text-navy">{{ h.newDocuments }}</span>
                   <span class="block text-sm text-navy/70">{{ (h.newDocuments === 1 ? 'document shared with you in the last 2 weeks' : 'documents shared with you in the last 2 weeks') | t }}</span></button>
@@ -210,7 +217,11 @@ interface PortalHome {
                     <span class="flex items-center gap-2"><span [class]="i.status === 'PAID' ? 'lx-badge-ok' : 'lx-badge-warn'">{{ pretty(i.status) | t }}</span>
                       <button type="button" class="text-sm font-medium text-navy underline" [attr.aria-label]="('Download PDF of invoice' | t) + ' ' + i.invoiceNumber" (click)="downloadInvoice(i)">PDF</button></span></div>
                   <ul class="mt-2 text-sm">@for (l of i.lines; track $index) { <li class="flex justify-between"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
-                  <p class="mt-2 flex justify-between border-t border-navy/10 pt-2 text-sm font-semibold"><span>{{ 'Total' | t }} {{ rwf(i.total) }}</span><span>{{ 'Balance' | t }} {{ rwf(i.balance) }}{{ i.dueDate ? ', ' + ('due' | t) + ' ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p>
+                  <p class="mt-2 flex flex-wrap justify-between gap-x-4 border-t border-navy/10 pt-2 text-sm font-semibold"><span>{{ 'Total' | t }} {{ rwf(i.total) }}</span><span>{{ 'Paid' | t }} {{ rwf(i.paidAmount) }}</span><span>{{ 'Balance' | t }} {{ rwf(i.balance) }}{{ i.dueDate ? ', ' + ('due' | t) + ' ' + (i.dueDate | date: 'mediumDate') : '' }}</span></p>
+                  @if (i.payments?.length) {
+                    <div class="mt-2 text-sm"><p class="font-medium text-navy">{{ 'Payments received' | t }}</p>
+                      <ul class="text-navy/80">@for (p of i.payments; track $index) { <li class="flex justify-between"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) | t }}</span><span class="tabular-nums">{{ rwf(p.amount) }}</span></li> }</ul></div>
+                  }
                   <lx-portal-pay [invoiceId]="i.id" [invoiceNumber]="i.invoiceNumber" [balance]="i.balance" [payable]="i.balance > 0 && (i.status === 'ISSUED' || i.status === 'PARTIALLY_PAID')" [claim]="claimFor(i.id)" (changed)="loadClaims()" /></li>
               } @empty { <li class="lx-card text-center text-navy/70">{{ 'No invoices.' | t }}</li> }
             </ul>

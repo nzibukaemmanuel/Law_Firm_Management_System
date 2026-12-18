@@ -280,7 +280,19 @@ public class InvoiceService {
                 req.amount(), withheld, id);
         refreshStatus(id);
         audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "withheld", withheld, "method", method));
+        // An accepted payment claim already tells the client in its own words; every other payment is told here.
+        if (req.idempotencyKey() == null || !req.idempotencyKey().startsWith("claim-")) tellClientOfPayment(id, req.amount() + withheld);
         return detail(id);
+    }
+
+    /** The client is told what was received and what is left, in the portal and (if they chose emails) by a short email without amounts. */
+    private void tellClientOfPayment(UUID id, long received) {
+        jdbc.query("select client_id, invoice_number, balance from invoices where id = ?", rs -> {
+            long left = rs.getLong(3);
+            String title = "Payment of RWF %,d recorded on invoice %s. %s".formatted(received, rs.getString(2),
+                    left > 0 ? "Still to pay: RWF %,d.".formatted(left) : "The invoice is now fully paid. Thank you.");
+            alerts.notifyClient(notifications, rs.getObject(1, UUID.class), "PAYMENT_RECEIVED", title, "/portal");
+        }, id);
     }
 
     /**

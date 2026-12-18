@@ -35,4 +35,15 @@ class BillingSummaryIntegrationTest extends ApiTestBase {
         post(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
         return new String[] {acc, inv};
     }
+    @Test
+    void taxWithheldIsCountedApartFromCash() throws Exception {
+        String[] s = issued();
+        long cash = figure(s[0], "collectedThisMonth");
+        long withheld = figure(s[0], "withheldThisMonth");
+        MvcResult r = post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments",
+                "{'amount':60000,'withheldAmount':5000,'whtCertificate':'RRA-1','method':'BANK_TRANSFER','reference':'BK-%s','paidOn':'%s','idempotencyKey':'%s'}".formatted(UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
+        Assertions.assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        Assertions.assertEquals(cash + 60000, figure(s[0], "collectedThisMonth"));
+        Assertions.assertEquals(withheld + 5000, figure(s[0], "withheldThisMonth"));
+    }
 }

@@ -528,6 +528,7 @@ export class BillingPage {
     const withheld = Math.round(v.withheldAmount || 0);
     if (this.payForm.invalid || (v.amount < 1 && withheld < 1)) { this.formError.set('Enter the amount received or the tax withheld.'); return; }
     if (withheld > 0 && !v.whtCertificate.trim()) { this.formError.set('Enter the withholding tax certificate number.'); return; }
+    if (this.refRequired() && !(v.reference ?? '').trim()) { this.formError.set('Enter the reference from the receipt or statement so this payment can be matched.'); return; }
     this.payKey ??= crypto.randomUUID();
     this.busy.set(true);
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {

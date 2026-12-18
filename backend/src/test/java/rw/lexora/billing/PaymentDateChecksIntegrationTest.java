@@ -53,4 +53,14 @@ class PaymentDateChecksIntegrationTest extends ApiTestBase {
         Assertions.assertEquals("PAID_BEFORE_ISSUE", read(r, "$.error.code"));
         Assertions.assertEquals(0, jdbc.queryForObject("select count(*) from payments where invoice_id = ?::uuid", Integer.class, s[1]));
     }
+
+    @Test
+    void aRefundDatedInTheFutureIsRefused() throws Exception {
+        String[] s = issued();
+        Assertions.assertEquals(200, pay(s, LocalDate.now(), "refpay-001").getResponse().getStatus());
+        MvcResult r = post(s[0], "/api/v1/billing/invoices/" + s[1] + "/refunds",
+                "{'amount':1000,'method':'BANK_TRANSFER','refundedOn':'%s','reason':'Typo','idempotencyKey':'refund-0001'}".formatted(LocalDate.now().plusDays(5)));
+        Assertions.assertEquals(400, r.getResponse().getStatus());
+        Assertions.assertEquals("INVALID_DATE", read(r, "$.error.code"));
+    }
 }

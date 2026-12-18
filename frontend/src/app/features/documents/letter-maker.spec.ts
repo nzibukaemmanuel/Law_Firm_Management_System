@@ -40,4 +40,31 @@ describe('LetterMaker', () => {
     expect(document.body.textContent).toContain('matter.caseNumber');
     ctl.verify();
   });
+
+  it('saves the letter and tells the page so it can refresh the list', () => {
+    const { f, ctl } = open();
+    let created = 0;
+    f.componentInstance.created.subscribe(() => created++);
+    choose(f, 't1');
+    ctl.expectOne('/api/v1/matters/m1/letters/preview').flush(env({ title: 'T', text: 'Hello', missing: [] }));
+    f.detectChanges();
+    (Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent!.includes('Save as PDF')) as HTMLButtonElement).click();
+    const req = ctl.expectOne('/api/v1/matters/m1/letters');
+    expect(req.request.body.templateId).toBe('t1');
+    req.flush(env({ id: 'd1' }));
+    expect(created).toBe(1);
+    ctl.verify();
+  });
+
+  it('says so when there are no templates yet', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const f = TestBed.createComponent(LetterMaker);
+    f.componentRef.setInput('matterId', 'm1');
+    const ctl = TestBed.inject(HttpTestingController);
+    f.detectChanges();
+    (f.nativeElement as HTMLElement).querySelector('button')!.click();
+    ctl.expectOne('/api/v1/letter-templates').flush(env([]));
+    f.detectChanges();
+    expect(document.body.textContent).toContain('No letter templates yet');
+  });
 });

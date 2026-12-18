@@ -85,6 +85,12 @@ class ClientReminderIntegrationTest extends ApiTestBase {
                 matterId, cl.id(), UUID.fromString(createdBy));
     }
 
+    /** Due in two days, then changed by the given SQL; returns nothing, the test counts the texts. */
+    private void dueSoonThen(Client cl, String matter, String createdBy, String change) {
+        invoice(cl, matter, createdBy, "2026-12-18");
+        jdbc.update("update invoices set " + change + " where client_id = ?::uuid", cl.id());
+    }
+
     @Test
     void remindsOnceForAHearingAnInvoiceDueSoonAndAnOverdueInvoice() throws Exception {
         at("2026-12-16T08:00:00Z"); // 10:00 in Kigali

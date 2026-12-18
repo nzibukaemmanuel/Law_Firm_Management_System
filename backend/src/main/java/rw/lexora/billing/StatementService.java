@@ -40,23 +40,31 @@ public class StatementService {
                 from clients where id = ?
                 """, (rs, i) -> new String[] {rs.getString(1), rs.getString(2)}, clientId);
         List<StatementPdf.InvoiceLine> invoices = jdbc.query("""
-                select i.invoice_number, coalesce(m.reference, '-'), i.issued_on, i.due_date, i.status, i.total, i.paid_amount, i.balance
+                select i.invoice_number, coalesce(m.reference, '-'), i.issued_on, i.due_date, i.status, i.total, i.credited_amount,
+                       i.paid_amount - i.refunded_amount, i.withheld_amount, i.balance
                 from invoices i left join matters m on m.id = i.matter_id
                 where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED') and i.issued_on between ? and ?
                 order by i.issued_on, i.invoice_number
                 """, (rs, i) -> new StatementPdf.InvoiceLine(rs.getString(1), rs.getString(2), rs.getDate(3).toLocalDate(),
-                rs.getDate(4) == null ? null : rs.getDate(4).toLocalDate(), rs.getString(5), rs.getLong(6), rs.getLong(7), rs.getLong(8)),
+                rs.getDate(4) == null ? null : rs.getDate(4).toLocalDate(), rs.getString(5), rs.getLong(6), rs.getLong(7), rs.getLong(8), rs.getLong(9), rs.getLong(10)),
                 clientId, Date.valueOf(start), Date.valueOf(end));
         List<StatementPdf.PaymentLine> payments = jdbc.query("""
-                select p.paid_on, i.invoice_number, p.method, p.reference, p.amount
+                select p.paid_on, i.invoice_number, p.method, p.reference, p.amount, p.withheld_amount, p.wht_certificate
                 from payments p join invoices i on i.id = p.invoice_id
                 where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED') and i.issued_on between ? and ?
                   and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)
                 order by p.paid_on, i.invoice_number
                 """, (rs, i) -> new StatementPdf.PaymentLine(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getLong(5)), clientId, Date.valueOf(start), Date.valueOf(end));
+                rs.getString(4), rs.getLong(5), rs.getLong(6), rs.getString(7)), clientId, Date.valueOf(start), Date.valueOf(end));
+        List<StatementPdf.RefundLine> refunds = jdbc.query("""
+                select f.refunded_on, i.invoice_number, f.method, f.reference, f.amount
+                from refunds f join invoices i on i.id = f.invoice_id
+                where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED') and i.issued_on between ? and ?
+                order by f.refunded_on, i.invoice_number
+                """, (rs, i) -> new StatementPdf.RefundLine(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getString(3), rs.getString(4), rs.getLong(5)),
+                clientId, Date.valueOf(start), Date.valueOf(end));
         try {
-            byte[] bytes = StatementPdf.render(firm.get(), who[0], who[1], start, end, today, invoices, payments);
+            byte[] bytes = StatementPdf.render(firm.get(), who[0], who[1], start, end, today, invoices, payments, refunds);
             audit.record("PORTAL_STATEMENT_DOWNLOADED", "CLIENT", clientId.toString(), Map.of("from", start.toString(), "to", end.toString()));
             return bytes;
         } catch (IOException e) {

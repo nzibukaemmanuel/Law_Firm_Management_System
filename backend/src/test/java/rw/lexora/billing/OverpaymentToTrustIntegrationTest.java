@@ -57,4 +57,22 @@ class OverpaymentToTrustIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(30000, ((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.payments[0].excessToTrust")).longValue());
         Assertions.assertEquals(30000, trustBalance(s[1]));
     }
+    @Test
+    void taxWithheldAloneCanNeverBeKeptInTrust() throws Exception {
+        String[] s = issued();
+        MvcResult r = pay(s, 0, 120000, ",'excessToTrust':true");
+        Assertions.assertEquals(409, r.getResponse().getStatus());
+        Assertions.assertEquals(0, trustBalance(s[1]));
+    }
+
+    @Test
+    void aRetryDoesNotDepositTheExcessTwice() throws Exception {
+        String[] s = issued();
+        String key = UUID.randomUUID().toString();
+        String body = "{'amount':125000,'withheldAmount':0,'method':'CASH','paidOn':'%s','idempotencyKey':'%s','excessToTrust':true}".formatted(LocalDate.now(), key);
+        Assertions.assertEquals(200, post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments", body).getResponse().getStatus());
+        MvcResult again = post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments", body);
+        Assertions.assertTrue(again.getResponse().getStatus() == 200 || again.getResponse().getStatus() == 409);
+        Assertions.assertEquals(25000, trustBalance(s[1]));
+    }
 }

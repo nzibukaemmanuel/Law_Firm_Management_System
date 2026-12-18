@@ -62,10 +62,9 @@ public class ClientReminderService {
     }
 
     private int invoices(String kind, String dateRule, LocalDate from, LocalDate to) {
-        List<UUID[]> rows = jdbc.query("""
-                select i.id, cu.user_id from invoices i join client_users cu on cu.client_id = i.client_id
-                 where """ + STILL_OWED + """ and
-                """ + dateRule + """
+        List<UUID[]> rows = jdbc.query("select i.id, cu.user_id from invoices i join client_users cu on cu.client_id = i.client_id where "
+                + STILL_OWED + " and " + dateRule + """
+
                    and not exists (select 1 from client_reminders r where r.kind = ? and r.ref_id = i.id and r.user_id = cu.user_id)
                 """, (rs, i) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)},
                 java.sql.Date.valueOf(from), java.sql.Date.valueOf(to), kind);

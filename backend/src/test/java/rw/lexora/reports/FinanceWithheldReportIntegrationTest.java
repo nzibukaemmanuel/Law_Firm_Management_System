@@ -69,6 +69,14 @@ class FinanceWithheldReportIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void theCsvDownloadCarriesBothNewTables() throws Exception {
+        String csv = mvc.perform(as(get("/api/v1/reports/finance.csv"), token(user("ACCOUNTANT")))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Assertions.assertTrue(csv.contains("Tax withheld by clients and credit notes, by month"), csv);
+        Assertions.assertTrue(csv.contains("Tax withheld by client, this year"), csv);
+    }
+
+    @Test
     void creditNotesAreShownByMonthAndExportsStillWork() throws Exception {
         String lawyer = token(user("LAWYER"));
         String acc = token(user("ACCOUNTANT"));

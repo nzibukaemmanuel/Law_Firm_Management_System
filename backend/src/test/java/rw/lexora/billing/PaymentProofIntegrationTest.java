@@ -86,4 +86,10 @@ class PaymentProofIntegrationTest extends ApiTestBase {
         mvc.perform(as(multipart("/api/v1/billing/invoices/" + otherInvoice + "/payments/" + s.payment() + "/proofs")
                 .file(new MockMultipartFile("file", "x.pdf", "application/pdf", PDF)), s.acc())).andExpect(status().isNotFound());
     }
+    @Test
+    void aReversedPaymentTakesNoMoreProof() throws Exception {
+        Scene s = scene();
+        jdbc.update("insert into payment_reversals (payment_id, reason, reversed_by) select id, 'Typed twice', recorded_by from payments where id = ?::uuid", s.payment());
+        assertThat(attach(s.acc(), s, "slip.pdf", "application/pdf", PDF).getResponse().getStatus()).isEqualTo(404);
+    }
 }

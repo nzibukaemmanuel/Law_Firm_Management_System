@@ -43,4 +43,26 @@ class ConflictFreshnessIntegrationTest extends ApiTestBase {
         open(t, client, check(40, null)).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("CONFLICT_CHECK_STALE"));
         open(t, client, check(5, null)).andExpect(status().isCreated());
     }
+    @Test
+    void aCheckRunForAnotherClientIsRefused() throws Exception {
+        String t = token(user("LAWYER"));
+        String a = createClient(t, uniq(), "A");
+        String b = createClient(t, uniq(), "B");
+        open(t, b, check(1, a)).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("CONFLICT_CHECK_OTHER_CLIENT"));
+        open(t, a, check(1, a)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void theQuickLookupFindsAnExistingClientAndRecordsNothing() throws Exception {
+        String t = token(user("LAWYER"));
+        String name = uniq();
+        createClient(t, name, "Holdings");
+        long before = jdbc.queryForObject("select count(*) from conflict_checks", Long.class);
+        mvc.perform(as(get("/api/v1/conflicts/checks/quick?name=" + name + " Holdings"), t)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].entityType").value("CLIENT"));
+        mvc.perform(as(get("/api/v1/conflicts/checks/quick?name=" + uniq()), t)).andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(as(get("/api/v1/conflicts/checks/quick?name=ab"), t)).andExpect(jsonPath("$.data.length()").value(0));
+        Assertions.assertEquals(before, (long) jdbc.queryForObject("select count(*) from conflict_checks", Long.class));
+        mvc.perform(get("/api/v1/conflicts/checks/quick?name=" + name)).andExpect(status().isUnauthorized());
+    }
 }

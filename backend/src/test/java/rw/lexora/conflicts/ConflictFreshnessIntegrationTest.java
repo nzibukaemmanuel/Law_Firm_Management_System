@@ -36,4 +36,11 @@ class ConflictFreshnessIntegrationTest extends ApiTestBase {
         mvc.perform(as(post("/api/v1/matters/" + matter + "/parties"), token).contentType(MediaType.APPLICATION_JSON)
                 .content(json("{'type':'OPPOSING_PARTY','name':'%s'}".formatted(name)))).andExpect(status().isCreated());
     }
+    @Test
+    void aCheckFromAMonthAgoIsRefused() throws Exception {
+        String t = token(user("LAWYER"));
+        String client = createClient(t, uniq(), "Old");
+        open(t, client, check(40, null)).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("CONFLICT_CHECK_STALE"));
+        open(t, client, check(5, null)).andExpect(status().isCreated());
+    }
 }

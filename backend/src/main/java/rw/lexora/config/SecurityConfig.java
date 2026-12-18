@@ -59,6 +59,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
                         "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/sms/inbound").permitAll() // the provider's STOP reply; guarded by a secret key
+                .requestMatchers(HttpMethod.GET, "/api/v1/calendar-feed/*/lexora.ics").permitAll() // a calendar app cannot sign in; the secret in the link is the key
                 .requestMatchers("/api/v1/docs/**", "/api/v1/swagger-ui/**", "/api/v1/swagger-ui.html").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(new RateLimitFilter(rateCounter, clientAddress, props.rateLimitPerMinute(), accountLimit), UsernamePasswordAuthenticationFilter.class)

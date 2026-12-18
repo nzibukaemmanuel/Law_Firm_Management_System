@@ -1,4 +1,5 @@
 import { PasswordToggle } from '../../core/ui/password-toggle';
+import { CalendarFeed } from './calendar-feed';
 import { SignIns } from './signins';
 import { StaffDigest } from './staff-digest';
 import { Component, inject, signal } from '@angular/core';
@@ -14,7 +15,7 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
 
 @Component({
   selector: 'lx-account',
-  imports: [ReactiveFormsModule, PasswordToggle, StaffDigest, SignIns],
+  imports: [ReactiveFormsModule, PasswordToggle, StaffDigest, SignIns, CalendarFeed],
   template: `
     <section class="mx-auto max-w-3xl space-y-6">
       <h1 class="font-serif text-3xl font-semibold text-navy">Account & security</h1>
@@ -76,6 +77,8 @@ const differs = (g: AbstractControl): ValidationErrors | null =>
       </div>
 
       <lx-staff-digest />
+
+      <lx-calendar-feed />
 
       <div class="lx-card">
         <h2 class="text-lg font-semibold">Sessions</h2>

@@ -104,7 +104,8 @@ final class StatementPdf {
                 doc.add(h);
                 for (PaymentLine p : payments) {
                     doc.add(new Paragraph(p.paidOn() + "  " + p.invoiceNumber() + "  " + p.method().replace('_', ' ')
-                            + (p.reference() == null || p.reference().isBlank() ? "" : " " + p.reference()) + "  RWF " + n.format(p.amount()), body));
+                            + (p.reference() == null || p.reference().isBlank() ? "" : " " + p.reference()) + "  RWF " + n.format(p.amount())
+                            + (p.withheld() > 0 ? "  + RWF " + n.format(p.withheld()) + " tax withheld" + (p.certificate() == null ? "" : " (certificate " + p.certificate() + ")") : ""), body));
                 }
             }
             Paragraph foot = new Paragraph("Amounts are in Rwandan francs (RWF). Credit notes and refunds are reflected in each invoice's balance. "

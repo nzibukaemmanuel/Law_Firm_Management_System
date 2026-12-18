@@ -248,6 +248,8 @@ export class MattersList {
     this.views.set(next);
     writeViews(next);
     this.picked.set('');
+  }
+
   /** The matters the filters match and this person may open (up to 5000), as a spreadsheet. */
   protected exportCsv(): void {
     this.exporting.set(true);

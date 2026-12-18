@@ -397,6 +397,47 @@ public class InvoiceService {
         return detail(id);
     }
 
+    /** Reversing a payment waits for a second person's approval when the firm asks for that, like a refund. */
+    public Outcome reversePayment(UUID invoiceId, UUID paymentId, ReversalRequest req) {
+        Row r = lock(invoiceId);
+        if (!approvals.required()) return new Outcome(applyPaymentReversal(invoiceId, paymentId, req.reason(), CurrentUser.require().id()), null);
+        if (r.paid() == 0) throw invalid("This invoice has no payments to reverse");
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("paymentId", paymentId.toString());
+        payload.put("reason", req.reason().trim());
+        return pending("PAYMENT_REVERSAL", invoiceId, "Reverse a payment on " + label(invoiceId) + ": " + req.reason().trim(), payload);
+    }
+
+    /**
+     * Takes a wrongly recorded payment out of the books. The payment row stays, with a reversal that says who, when and why.
+     * Payments from trust money are reversed in the trust ledger; a payment that was partly refunded needs that refund undone first.
+     */
+    InvoiceDetail applyPaymentReversal(UUID invoiceId, UUID paymentId, String reason, UUID actor) {
+        Row r = lock(invoiceId);
+        if ("VOID".equals(r.status()) || "DRAFT".equals(r.status())) throw invalid("This invoice cannot take a payment reversal");
+        var pay = jdbc.query("select amount, withheld_amount, method from payments where id = ? and invoice_id = ? for update",
+                (rs, i) -> new Object[] {rs.getLong(1), rs.getLong(2), rs.getString(3)}, paymentId, invoiceId).stream().findFirst()
+                .orElseThrow(() -> ApiException.notFound("Payment"));
+        long amount = (long) pay[0];
+        long withheld = (long) pay[1];
+        if ("TRUST".equals(pay[2])) throw invalid("A payment from trust money is reversed in the trust ledger");
+        if (jdbc.queryForObject("select count(*) from payment_reversals where payment_id = ?", Integer.class, paymentId) > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "ALREADY_REVERSED", "This payment was already reversed");
+        }
+        if (r.paid() - amount < r.refunded()) {
+            throw new ApiException(HttpStatus.CONFLICT, "REFUND_EXISTS", "Part of this money was refunded to the client, so the payment cannot be reversed");
+        }
+        jdbc.update("insert into payment_reversals (payment_id, reason, reversed_by) values (?, ?, ?)", paymentId, reason.trim(), actor);
+        jdbc.update("update invoices set paid_amount = paid_amount - ?, withheld_amount = withheld_amount - ? where id = ?", amount, withheld, invoiceId);
+        refreshStatus(invoiceId);
+        audit.record("PAYMENT_REVERSED", "INVOICE", invoiceId.toString(), Map.of("paymentId", paymentId.toString(), "amount", amount, "withheld", withheld));
+        jdbc.query("select client_id, invoice_number, balance from invoices where id = ?", rs -> {
+            alerts.notifyClient(notifications, rs.getObject(1, UUID.class), "PAYMENT_REVERSED",
+                    "The firm corrected a payment of RWF %,d on invoice %s. Still to pay: RWF %,d.".formatted(amount + withheld, rs.getString(2), rs.getLong(3)), "/portal");
+        }, invoiceId);
+        return detail(invoiceId);
+    }
+
     /** Cash returned to the client. Only what they have paid beyond what is now owed can be refunded. */
     public Outcome recordRefund(UUID id, RefundRequest req) {
         String method = req.method().toUpperCase();
@@ -549,7 +590,8 @@ public class InvoiceService {
         return jdbc.queryForObject("""
                 select coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID')), 0),
                        coalesce(sum(balance) filter (where status in ('ISSUED','PARTIALLY_PAID') and due_date < ?), 0),
-                       (select coalesce(sum(amount), 0) from payments where paid_on >= date_trunc('month', ?::date) and paid_on <= ?::date)
+                       (select coalesce(sum(p.amount), 0) from payments p where p.paid_on >= date_trunc('month', ?::date) and p.paid_on <= ?::date
+                          and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id))
                          - (select coalesce(sum(amount), 0) from refunds where refunded_on >= date_trunc('month', ?::date) and refunded_on <= ?::date),
                        count(*) filter (where status = 'DRAFT'),
                        count(*) filter (where status in ('ISSUED','PARTIALLY_PAID'))
@@ -623,10 +665,13 @@ public class InvoiceService {
                 + "where invoice_id = ? order by line_no", (rs, i) -> new Item(rs.getInt(1), rs.getString(2),
                 rs.getBigDecimal(3), rs.getLong(4), rs.getLong(5)), id);
         List<Payment> payments = jdbc.query("""
-                select p.id, p.amount, p.withheld_amount, p.wht_certificate, p.method, p.reference, p.paid_on, u.full_name, p.recorded_at from payments p
-                join users u on u.id = p.recorded_by where p.invoice_id = ? order by p.recorded_at
+                select p.id, p.amount, p.withheld_amount, p.wht_certificate, p.method, p.reference, p.paid_on, u.full_name, p.recorded_at,
+                       r.id is not null, r.reason, r.reversed_at
+                from payments p join users u on u.id = p.recorded_by left join payment_reversals r on r.payment_id = p.id
+                where p.invoice_id = ? order by p.recorded_at
                 """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getTimestamp(9).toInstant()), id);
+                rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getTimestamp(9).toInstant(), rs.getBoolean(10),
+                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant()), id);
         List<CreditNote> credits = jdbc.query("""
                 select c.id, c.credit_number, c.amount, c.reason, u.full_name, c.created_at from credit_notes c
                 join users u on u.id = c.created_by where c.invoice_id = ? order by c.created_at

@@ -35,6 +35,9 @@ public final class BillingDtos {
 
     public record VoidRequest(@NotBlank @Size(max = 500) String reason) {}
 
+    /** Why a payment is being reversed (a wrong amount, date, invoice or a payment that never arrived). */
+    public record ReversalRequest(@NotBlank @Size(max = 500) String reason) {}
+
     /** amount is cash received; withheldAmount is tax the client held back (needs the certificate number). Either may be zero, not both. */
     public record PaymentRequest(@NotNull @PositiveOrZero Long amount, @PositiveOrZero Long withheldAmount,
             @Size(max = 100) String whtCertificate, @NotBlank String method, @Size(max = 100) String reference,
@@ -52,7 +55,7 @@ public final class BillingDtos {
             String recordedBy, Instant recordedAt) {}
 
     public record Payment(UUID id, long amount, long withheldAmount, String whtCertificate, String method, String reference, LocalDate paidOn, String recordedBy,
-            Instant recordedAt) {}
+            Instant recordedAt, boolean reversed, String reversalReason, Instant reversedAt) {}
 
     public record Item(int lineNo, String description, BigDecimal quantity, long unitAmount, long amount) {}
 

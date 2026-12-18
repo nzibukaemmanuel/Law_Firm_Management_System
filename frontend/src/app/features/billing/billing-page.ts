@@ -105,9 +105,19 @@ const VOID_REASONS = [
         @if (d.voidReason) { <p class="mt-3 rounded-lg bg-danger/10 p-3 text-sm">Voided: {{ d.voidReason }}</p> }
         <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Payments</h3>
         <ul class="mt-1 divide-y divide-navy/5 text-sm">
-          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5"><span>{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/70">by {{ p.recordedBy }}</span></span><span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
+          @for (p of d.payments; track p.id) { <li class="flex justify-between py-1.5" [class.opacity-60]="p.reversed"><span [class.line-through]="p.reversed">{{ p.paidOn | date: 'mediumDate' }} - {{ pretty(p.method) }} {{ p.reference }} <span class="text-navy/70">by {{ p.recordedBy }}</span></span>
+            @if (p.reversed) { <span class="text-xs text-danger">Reversed: {{ p.reversalReason }}</span> }
+            @else if (canReverse() && p.method !== 'TRUST' && d.summary.status !== 'VOID') { <button type="button" class="text-xs underline" [attr.aria-label]="'Reverse payment of ' + rwf(p.amount)" (click)="startReverse(p.id)">Reverse</button> }
+            <span class="tabular-nums">{{ rwf(p.amount) }}@if (p.withheldAmount) { <span class="block text-xs text-navy/70">+ {{ rwf(p.withheldAmount) }} withheld ({{ p.whtCertificate }})</span> }</span></li>
           } @empty { <li class="py-1.5 text-navy/70">No payments yet.</li> }
         </ul>
+        @if (reversing(); as pid) {
+          <form id="rv-form" class="mt-2 grid gap-2 rounded-lg bg-warning/10 p-3 sm:grid-cols-4" (submit)="$event.preventDefault(); reversePayment(d, pid)" novalidate>
+            <div class="sm:col-span-4"><label class="lx-label" for="rv-r">Why is this payment being reversed?</label><input id="rv-r" class="lx-input" maxlength="500" [value]="reverseReason()" (input)="reverseReason.set($any($event.target).value)" /></div>
+            <p class="text-xs text-navy/70 sm:col-span-4">The payment stays on record, marked as reversed. The balance goes back up and the client is told. Use this for a payment that was typed wrongly or never arrived.</p>
+            <div class="flex justify-end gap-2 sm:col-span-4"><button class="lx-btn-ghost" type="button" (click)="reversing.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Reverse payment</button></div>
+          </form>
+        }
         @if (d.creditNotes?.length) {
           <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-navy/70">Credit notes</h3>
           <ul class="mt-1 divide-y divide-navy/5 text-sm">
@@ -354,6 +364,10 @@ export class BillingPage {
   protected readonly voidGroups = VOID_REASONS;
   protected readonly OTHER = OTHER_REASON;
   protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));
+  protected readonly canReverse = computed(() => this.auth.hasAny(['PAYMENT_RECORD']));
+  /** The payment being reversed (its id), while the person types the reason. */
+  protected readonly reversing = signal<string | null>(null);
+  protected readonly reverseReason = signal('');
   protected readonly canExpense = computed(() => this.auth.hasAny(['EXPENSE_WRITE']));
   protected readonly canLogTime = computed(() => this.auth.hasAny(['MATTER_WRITE']));
 
@@ -562,6 +576,17 @@ export class BillingPage {
     this.busy.set(true);
     this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/credit-notes`, { amount: Math.round(v.amount), reason: v.reason.trim() }).subscribe({
       next: (r) => { this.outcome(r); this.adjust.set(null); this.creditForm.reset({ amount: 0, reason: '' }); },
+      error: (e) => this.fail(e),
+    });
+  }
+
+  protected startReverse(paymentId: string): void { this.reverseReason.set(''); this.formError.set(null); this.reversing.set(paymentId); }
+  protected reversePayment(d: InvoiceDetail, paymentId: string): void {
+    const reason = this.reverseReason().trim();
+    if (!reason) { this.formError.set('Say why the payment is being reversed.'); return; }
+    this.busy.set(true);
+    this.api.post<ActionOutcome>(`/billing/invoices/${d.summary.id}/payments/${paymentId}/reverse`, { reason }).subscribe({
+      next: (r) => { this.reversing.set(null); this.reverseReason.set(''); this.outcome(r); },
       error: (e) => this.fail(e),
     });
   }

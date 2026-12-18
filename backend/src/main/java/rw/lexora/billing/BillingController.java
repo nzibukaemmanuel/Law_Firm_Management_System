@@ -128,6 +128,13 @@ public class BillingController {
         return reply(invoices.recordRefund(id, req));
     }
 
+    @PostMapping("/invoices/{id}/payments/{paymentId}/reverse")
+    @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
+    public ResponseEntity<ApiResponse<Outcome>> reversePayment(@PathVariable UUID id, @PathVariable UUID paymentId,
+                                                               @Valid @RequestBody ReversalRequest req) {
+        return reply(invoices.reversePayment(id, paymentId, req));
+    }
+
     /** 200 when the action ran; 202 when it now waits for a second person to approve it. */
     private static ResponseEntity<ApiResponse<Outcome>> reply(Outcome o) {
         return ResponseEntity.status(o.approval() == null ? HttpStatus.OK : HttpStatus.ACCEPTED).body(ApiResponse.ok(o));

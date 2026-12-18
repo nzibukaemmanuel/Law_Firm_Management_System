@@ -134,7 +134,8 @@ public class PaymentClaimService {
                        c.status, c.reject_reason, c.created_at, c.receipt_name,
                        (c.reference is not null and (
                            exists (select 1 from payment_claims o where o.id <> c.id and lower(o.reference) = lower(c.reference))
-                           or exists (select 1 from payments p where lower(p.reference) = lower(c.reference)))) as dup
+                           or exists (select 1 from payments p where lower(p.reference) = lower(c.reference)
+                                       and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)))) as dup
                 from payment_claims c join invoices i on i.id = c.invoice_id join clients cl on cl.id = c.client_id
                 where (? = false or c.status = 'WAITING') order by (c.status = 'WAITING') desc, c.created_at desc limit 200
                 """, (rs, n) -> new StaffClaim(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, UUID.class),

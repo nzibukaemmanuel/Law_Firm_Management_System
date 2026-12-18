@@ -236,3 +236,5 @@ Clients can send documents (held until staff accept them) and request appointmen
 - Every payment has a receipt number (REC-2026-0001, given by the database) and a printable receipt that staff download from the invoice window and the client downloads from their invoice. A reversed payment has no receipt.
 
 - The billing summary and dashboard keep three figures apart for the month: cash collected (received less refunds, reversed payments left out), tax withheld by clients and credit notes. The staff invoice list also shows a Paid column beside Total and Balance.
+
+- Hearings and deadlines are reminded 7 days, 3 days and 24 hours ahead (V51), to whoever set them, the attendees and the whole matter team; only the 24-hour step sends an SMS. A hearing or deadline still SCHEDULED two hours after it passed is escalated once to the team and every managing partner (last 30 days only). A task two days overdue is told to the matter lead and the person who set it. Rescheduling or moving a due date starts the steps again.

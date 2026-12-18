@@ -1,0 +1,38 @@
+package rw.lexora.dashboard;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import rw.lexora.identity.domain.User;
+import rw.lexora.support.ApiTestBase;
+
+/** The firm-wide workload shows what each lawyer carries, not only how many matters. */
+class TeamWorkloadIntegrationTest extends ApiTestBase {
+    private String uniq() { return "Wl" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    /** The workload row of one lawyer as the managing partner sees it, or null. */
+    private Map<String, Object> row(User lawyer) throws Exception {
+        String mp = token(user("MANAGING_PARTNER"));
+        String body = mvc.perform(as(get("/api/v1/dashboard"), mp)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        java.util.List<Map<String, Object>> rows = JsonPath.read(body, "$.data.workload[?(@.userId=='" + lawyer.getId() + "')]");
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    private String matterOf(String t) throws Exception { return createMatter(t, createClient(t, uniq(), "Load"), "Workload matter"); }
+
+    private void task(String t, String matter, User assignee, int daysAgo) throws Exception {
+        String id = read(mvc.perform(as(post("/api/v1/tasks"), t).contentType(MediaType.APPLICATION_JSON)
+                .content(json("{'title':'Work item','matterId':'%s','assigneeId':'%s'}".formatted(matter, assignee.getId())))).andExpect(status().isCreated()).andReturn(), "$.data.id");
+        jdbc.update("update tasks set due_date = current_date - ? where id = ?::uuid", daysAgo, id);
+    }
+
+    private long number(Map<String, Object> row, String key) { return ((Number) row.get(key)).longValue(); }
+}

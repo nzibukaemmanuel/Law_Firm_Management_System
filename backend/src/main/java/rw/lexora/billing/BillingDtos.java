@@ -38,7 +38,14 @@ public final class BillingDtos {
     /** amount is cash received; withheldAmount is tax the client held back (needs the certificate number). Either may be zero, not both. */
     public record PaymentRequest(@NotNull @PositiveOrZero Long amount, @PositiveOrZero Long withheldAmount,
             @Size(max = 100) String whtCertificate, @NotBlank String method, @Size(max = 100) String reference,
-            @NotNull LocalDate paidOn, @NotBlank @Size(min = 8, max = 80) String idempotencyKey) {}
+            @NotNull LocalDate paidOn, @NotBlank @Size(min = 8, max = 80) String idempotencyKey,
+            /** True when the person has seen the duplicate-reference warning and confirms the payment is genuinely separate. */
+            Boolean confirmDuplicate) {
+        public PaymentRequest(Long amount, Long withheldAmount, String whtCertificate, String method, String reference,
+                              LocalDate paidOn, String idempotencyKey) {
+            this(amount, withheldAmount, whtCertificate, method, reference, paidOn, idempotencyKey, null);
+        }
+    }
 
     public record CreditNoteRequest(@NotNull @Positive Long amount, @NotBlank @Size(max = 500) String reason) {}
 

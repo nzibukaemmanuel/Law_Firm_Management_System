@@ -51,6 +51,7 @@ public class StatementService {
                 select p.paid_on, i.invoice_number, p.method, p.reference, p.amount
                 from payments p join invoices i on i.id = p.invoice_id
                 where i.client_id = ? and i.status in ('ISSUED','PARTIALLY_PAID','PAID','CREDITED') and i.issued_on between ? and ?
+                  and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)
                 order by p.paid_on, i.invoice_number
                 """, (rs, i) -> new StatementPdf.PaymentLine(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getLong(5)), clientId, Date.valueOf(start), Date.valueOf(end));

@@ -1,0 +1,38 @@
+package rw.lexora.billing;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import rw.lexora.support.ApiTestBase;
+
+/** The billing summary keeps cash, tax withheld and credit notes apart, so no figure double counts. */
+class BillingSummaryIntegrationTest extends ApiTestBase {
+    private String name() { return "Sm" + UUID.randomUUID().toString().replace("-", "").substring(0, 10); }
+
+    private MvcResult post(String token, String path, String body) throws Exception {
+        return mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path), token)
+                .contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
+    }
+
+    private long figure(String acc, String field) throws Exception {
+        String body = mvc.perform(as(get("/api/v1/billing/summary"), acc)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.data." + field)).longValue();
+    }
+
+    /** An issued invoice of 100,000; returns {accountant token, invoice id}. */
+    private String[] issued() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String matter = createMatter(lawyer, createClient(lawyer, name(), "Sum"), "Summary matter");
+        String inv = read(post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':100000}]}".formatted(matter)), "$.data.summary.id");
+        post(acc, "/api/v1/billing/invoices/" + inv + "/issue", "{}");
+        return new String[] {acc, inv};
+    }
+}

@@ -141,4 +141,20 @@ class ClientReminderIntegrationTest extends ApiTestBase {
         Thread.sleep(300);
         assertThat(to(cl.phone())).hasSize(1);
     }
+    @Test
+    void anInvoiceSettledByACreditNoteOrWithheldTaxIsNotChasedButAPartlyPaidOneIs() throws Exception {
+        at("2026-12-16T08:00:00Z");
+        var lawyer = user("LAWYER");
+        String lt = token(lawyer);
+        Client credited = client(lt);
+        confirmPhone(credited, false, true);
+        dueSoonThen(credited, createMatter(lt, credited.id(), "Credited matter"), lawyer.getId().toString(), "credited_amount = 400, withheld_amount = 600");
+        Client partly = client(lt);
+        confirmPhone(partly, false, true);
+        dueSoonThen(partly, createMatter(lt, partly.id(), "Partly matter"), lawyer.getId().toString(), "paid_amount = 400, status = 'PARTIALLY_PAID'");
+        reminders.runOnce();
+        Thread.sleep(300);
+        assertThat(to(credited.phone())).isEmpty();
+        assertThat(to(partly.phone())).hasSize(1);
+    }
 }

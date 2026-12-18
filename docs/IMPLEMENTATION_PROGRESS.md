@@ -234,3 +234,5 @@ Clients can send documents (held until staff accept them) and request appointmen
 - Invoice reminders (due soon, overdue) use the real balance, so an invoice settled by credit notes, withheld tax or payments is not chased, and a client whose payment report is waiting for the firm is not reminded until the firm answers.
 - The client statement PDF adds up from billed to amount owed: credit notes, cash kept (received less refunded) and tax withheld each have their own column and total, payment lines show tax withheld and its certificate, refunds have their own list, and reversed payments are left out.
 - Every payment has a receipt number (REC-2026-0001, given by the database) and a printable receipt that staff download from the invoice window and the client downloads from their invoice. A reversed payment has no receipt.
+
+- The billing summary and dashboard keep three figures apart for the month: cash collected (received less refunds, reversed payments left out), tax withheld by clients and credit notes. The staff invoice list also shows a Paid column beside Total and Balance.

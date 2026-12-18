@@ -633,10 +633,14 @@ public class InvoiceService {
                           and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id))
                          - (select coalesce(sum(amount), 0) from refunds where refunded_on >= date_trunc('month', ?::date) and refunded_on <= ?::date),
                        count(*) filter (where status = 'DRAFT'),
-                       count(*) filter (where status in ('ISSUED','PARTIALLY_PAID'))
+                       count(*) filter (where status in ('ISSUED','PARTIALLY_PAID')),
+                       (select coalesce(sum(p.withheld_amount), 0) from payments p where p.paid_on >= date_trunc('month', ?::date) and p.paid_on <= ?::date
+                          and not exists (select 1 from payment_reversals rv where rv.payment_id = p.id)),
+                       (select coalesce(sum(c.amount), 0) from credit_notes c where c.created_at >= date_trunc('month', ?::date) and c.created_at::date <= ?::date)
                 from invoices
-                """, (rs, i) -> new Summary(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)),
-                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
+                """, (rs, i) -> new Summary(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6), rs.getLong(7)),
+                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today),
+                Date.valueOf(today), Date.valueOf(today), Date.valueOf(today), Date.valueOf(today));
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------

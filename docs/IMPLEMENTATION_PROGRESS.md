@@ -223,3 +223,5 @@ Clients can send documents (held until staff accept them) and request appointmen
 
 ## Phase 15 - Leave management (2026-12-14)
 - Leave requests, balances and approval (backend + web screen "Leave"); notifications to approvers and requesters. Not done: mobile screen, public holidays, carry-over, leave on the team calendar, an admin screen for allowances (API only).
+
+- Payment dates are checked on entry: not in the future, not before the invoice was issued (payments), not in the future (refunds). The dashboard counts money in only up to today.

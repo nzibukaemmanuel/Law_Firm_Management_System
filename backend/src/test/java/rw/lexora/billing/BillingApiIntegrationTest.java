@@ -141,14 +141,14 @@ class BillingApiIntegrationTest extends ApiTestBase {
 
     private MvcResult pay(String token, String invoice, long amount, String key) throws Exception {
         return post(token, "/api/v1/billing/invoices/" + invoice + "/payments",
-                "{'amount':%d,'method':'MOBILE_MONEY','reference':'MM1','paidOn':'%s','idempotencyKey':'%s'}"
-                        .formatted(amount, LocalDate.now(), key));
+                "{'amount':%d,'method':'MOBILE_MONEY','reference':'MM-%s','paidOn':'%s','idempotencyKey':'%s'}"
+                        .formatted(amount, UUID.randomUUID(), LocalDate.now(), key));
     }
 
     private MvcResult payWithheld(String token, String invoice, long cash, long withheld, String certificate, String key) throws Exception {
         return post(token, "/api/v1/billing/invoices/" + invoice + "/payments",
-                "{'amount':%d,'withheldAmount':%d,'whtCertificate':%s,'method':'BANK_TRANSFER','paidOn':'%s','idempotencyKey':'%s'}"
-                        .formatted(cash, withheld, certificate == null ? "null" : "'" + certificate + "'", LocalDate.now(), key));
+                "{'amount':%d,'withheldAmount':%d,'whtCertificate':%s,'method':'BANK_TRANSFER','reference':'BT-%s','paidOn':'%s','idempotencyKey':'%s'}"
+                        .formatted(cash, withheld, certificate == null ? "null" : "'" + certificate + "'", UUID.randomUUID(), LocalDate.now(), key));
     }
 
     /** Sends a sensitive request (it must wait for approval), has an administrator approve it, and returns the invoice. */
@@ -217,7 +217,7 @@ class BillingApiIntegrationTest extends ApiTestBase {
     private MvcResult refund(String token, String invoice, long amount, String key) throws Exception {
         return post(token, "/api/v1/billing/invoices/" + invoice + "/refunds",
                 "{'amount':%d,'method':'BANK_TRANSFER','refundedOn':'%s','reason':'Credit note after payment','idempotencyKey':'%s'}"
-                        .formatted(amount, LocalDate.now(), key));
+                        .formatted(amount, UUID.randomUUID(), LocalDate.now(), key));
     }
 
     @Test

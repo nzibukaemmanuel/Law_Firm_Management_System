@@ -36,7 +36,7 @@ describe('Invoice row menu', () => {
 
   it('offers only issuing and voiding on a draft (no PDF, no number to copy)', () => {
     const { f, el } = setup([inv('DRAFT')]);
-    expect(menuLabels(f, el)).toEqual(['View invoice', 'Issue invoice', 'Open matter', 'Open client', 'Void invoice']);
+    expect(menuLabels(f, el)).toEqual(['View invoice', 'Edit invoice', 'Issue invoice', 'Open matter', 'Open client', 'Void invoice']);
   });
 
   it('keeps a voided invoice to view, PDF and links', () => {

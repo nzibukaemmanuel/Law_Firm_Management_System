@@ -11,7 +11,7 @@ const client = { id: 'c1', reference: 'CL-1', displayName: 'Acme Ltd', type: 'CO
 const detail = (status: string, paid: number) => ({ summary: { id: 'i1', invoiceNumber: 'LEX-1', clientName: 'Acme Ltd', status, total: 1770000, paidAmount: paid, balance: 1770000 - paid, overdue: false },
   taxRate: 18, subtotal: 1500000, taxAmount: 270000, items: [], payments: [], credits: [], refunds: [] });
 
-type Form = { invForm: { patchValue(v: object): void }; invTotals(): Record<string, number | boolean>; createInvoice(): void; openInvoice(): void; pickClient(c: unknown): void };
+type Form = { setLine(i: number, f: string, v: string | number): void; invForm: { patchValue(v: object): void }; invTotals(): Record<string, number | boolean>; createInvoice(): void; openInvoice(): void; pickClient(c: unknown): void };
 
 function open(perms = ['BILLING_WRITE', 'PAYMENT_RECORD']) {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
@@ -33,7 +33,8 @@ function open(perms = ['BILLING_WRITE', 'PAYMENT_RECORD']) {
 describe('New invoice: amounts and instalments', () => {
   it('works out tax, total and what is still to pay from the rate that is typed', () => {
     const { f, c, el } = open();
-    c.invForm.patchValue({ itemUnit: 1500000, taxRate: 18, paidNow: 500000 });
+    c.setLine(0, 'unit', 1500000);
+    c.invForm.patchValue({ taxRate: 18, paidNow: 500000 });
     f.detectChanges();
     expect(c.invTotals()).toMatchObject({ subtotal: 1500000, tax: 270000, total: 1770000, paid: 500000, left: 1270000, over: false });
     const text = el.querySelector('dl')?.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -50,7 +51,8 @@ describe('New invoice: amounts and instalments', () => {
 
   it('refuses an amount paid that is more than the total, without calling the server', () => {
     const { f, ctl, c, el } = open();
-    c.invForm.patchValue({ itemUnit: 100000, taxRate: 0, paidNow: 150000 });
+    c.setLine(0, 'unit', 100000);
+    c.invForm.patchValue({ taxRate: 0, paidNow: 150000 });
     c.createInvoice();
     f.detectChanges();
     ctl.expectNone('/api/v1/billing/invoices');
@@ -59,7 +61,8 @@ describe('New invoice: amounts and instalments', () => {
 
   it('creates the invoice, issues it and records the part already paid', () => {
     const { f, ctl, c } = open();
-    c.invForm.patchValue({ itemUnit: 1500000, taxRate: 18, paidNow: 500000, paidMethod: 'BANK_TRANSFER', paidReference: 'TX-1' });
+    c.setLine(0, 'unit', 1500000);
+    c.invForm.patchValue({ taxRate: 18, paidNow: 500000, paidMethod: 'BANK_TRANSFER', paidReference: 'TX-1' });
     c.createInvoice();
     const create = ctl.expectOne('/api/v1/billing/invoices');
     expect(create.request.body).toMatchObject({ clientId: 'c1', matterId: null, taxRate: 18, items: [{ description: 'Professional fees', quantity: 1, unitAmount: 1500000 }] });
@@ -76,7 +79,8 @@ describe('New invoice: amounts and instalments', () => {
 
   it('creates only a draft when nothing has been paid', () => {
     const { ctl, c } = open();
-    c.invForm.patchValue({ itemUnit: 200000, taxRate: 0, paidNow: 0 });
+    c.setLine(0, 'unit', 200000);
+    c.invForm.patchValue({ taxRate: 0, paidNow: 0 });
     c.createInvoice();
     ctl.expectOne('/api/v1/billing/invoices').flush(env(detail('DRAFT', 0)));
     ctl.expectNone('/api/v1/billing/invoices/i1/issue');

@@ -82,9 +82,8 @@ public class InvoiceService {
 
     // ---- create / issue / void --------------------------------------------------------------------------
 
-    public InvoiceDetail create(InvoiceRequest req) {
-        UUID matterId = req.matterId();
-        UUID clientId = req.clientId();
+    /** The client and matter an invoice belongs to: a matter fixes the client; otherwise a client is required. */
+    private UUID[] owner(UUID clientId, UUID matterId) {
         if (matterId != null) {
             UUID owner = jdbc.query("select client_id from matters where id = ?",
                     (rs, i) -> rs.getObject(1, UUID.class), matterId).stream().findFirst()
@@ -99,6 +98,13 @@ public class InvoiceService {
                 throw ApiException.notFound("Client");
             }
         }
+        return new UUID[] {clientId, matterId};
+    }
+
+    public InvoiceDetail create(InvoiceRequest req) {
+        UUID[] who = owner(req.clientId(), req.matterId());
+        UUID clientId = who[0];
+        UUID matterId = who[1];
         BigDecimal tax = req.taxRate() == null ? BigDecimal.ZERO : req.taxRate();
         UUID id = jdbc.queryForObject("""
                 insert into invoices (matter_id, client_id, tax_rate, due_date, notes, created_by)
@@ -106,6 +112,47 @@ public class InvoiceService {
                 """, UUID.class, matterId, clientId, tax, req.dueDate() == null ? null : Date.valueOf(req.dueDate()),
                 req.notes(), CurrentUser.require().id());
         List<Object[]> lines = new ArrayList<>(); // description, quantity, unit, amount
+        addEntryLines(id, matterId, req, lines);
+        addManualLines(req, lines);
+        saveLines(id, lines, tax);
+        audit.record("INVOICE_CREATED", "INVOICE", id.toString(), Map.of("total", jdbc.queryForObject("select total from invoices where id = ?", Long.class, id)));
+        return detail(id);
+    }
+
+    /** Edits a draft. Time and expenses already billed on it stay; the client and matter are fixed while there are any. */
+    public InvoiceDetail update(UUID id, InvoiceRequest req) {
+        Row r = lock(id);
+        if (!"DRAFT".equals(r.status())) {
+            throw invalid("Only a draft invoice can be edited. Correct an issued invoice with a credit note.");
+        }
+        int fixed = entryLineCount(id);
+        UUID[] current = jdbc.queryForObject("select client_id, matter_id from invoices where id = ?",
+                (rs, i) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}, id);
+        UUID[] who = owner(req.clientId() != null ? req.clientId() : current[0], req.matterId());
+        if (fixed > 0 && (!who[0].equals(current[0]) || !java.util.Objects.equals(who[1], current[1]))) {
+            throw new ApiException(HttpStatus.CONFLICT, "ENTRIES_LINKED",
+                    "This invoice bills time or expenses of its matter, so its client and matter cannot change. Start a new invoice instead.");
+        }
+        BigDecimal tax = req.taxRate() == null ? BigDecimal.ZERO : req.taxRate();
+        List<Object[]> lines = new ArrayList<>();
+        jdbc.query("select description, quantity, unit_amount, amount from invoice_items where invoice_id = ? order by line_no limit ?",
+                rs -> { lines.add(new Object[] {rs.getString(1), rs.getBigDecimal(2), rs.getLong(3), rs.getLong(4)}); }, id, fixed);
+        addEntryLines(id, who[1], req, lines);
+        addManualLines(req, lines);
+        jdbc.update("delete from invoice_items where invoice_id = ?", id);
+        jdbc.update("update invoices set client_id = ?, matter_id = ?, tax_rate = ?, due_date = ?, notes = ?, updated_at = now() where id = ?",
+                who[0], who[1], tax, req.dueDate() == null ? null : Date.valueOf(req.dueDate()), req.notes(), id);
+        saveLines(id, lines, tax);
+        audit.record("INVOICE_EDITED", "INVOICE", id.toString(), Map.of("total", jdbc.queryForObject("select total from invoices where id = ?", Long.class, id)));
+        return detail(id);
+    }
+
+    private int entryLineCount(UUID id) {
+        return jdbc.queryForObject("select (select count(*) from time_entries where invoice_id = ?) + (select count(*) from expenses where invoice_id = ?)",
+                Integer.class, id, id);
+    }
+
+    private void addEntryLines(UUID id, UUID matterId, InvoiceRequest req, List<Object[]> lines) {
         for (UUID t : distinct(req.timeEntryIds())) {
             int n = jdbc.update("update time_entries set invoice_id = ? where id = ? and matter_id = ? and billable "
                     + "and invoice_id is null", id, t, matterId);
@@ -124,12 +171,19 @@ public class InvoiceService {
                         BigDecimal.ONE, rs.getLong(3), rs.getLong(3)});
             }, e);
         }
+    }
+
+    private void addManualLines(InvoiceRequest req, List<Object[]> lines) {
         if (req.items() != null) {
             for (ManualItem m : req.items()) {
                 long amt = m.quantity().multiply(BigDecimal.valueOf(m.unitAmount())).setScale(0, RoundingMode.HALF_UP).longValueExact();
                 lines.add(new Object[] {m.description().trim(), m.quantity(), m.unitAmount(), amt});
             }
         }
+    }
+
+    /** Writes the lines in order (billed entries first, then manual ones) and the totals that follow from them and the tax rate. */
+    private void saveLines(UUID id, List<Object[]> lines, BigDecimal tax) {
         if (lines.isEmpty()) throw ApiException.badRequest("NO_ITEMS", "An invoice needs at least one line");
         int no = 1;
         long subtotal = 0;
@@ -141,8 +195,6 @@ public class InvoiceService {
         long taxAmount = BigDecimal.valueOf(subtotal).multiply(tax).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact();
         jdbc.update("update invoices set subtotal = ?, tax_amount = ?, total = ? where id = ?", subtotal, taxAmount,
                 subtotal + taxAmount, id);
-        audit.record("INVOICE_CREATED", "INVOICE", id.toString(), Map.of("total", subtotal + taxAmount));
-        return detail(id);
     }
 
     public InvoiceDetail issue(UUID id) {
@@ -520,6 +572,6 @@ public class InvoiceService {
                 write && !"VOID".equals(s.status()) && s.paidAmount() == 0 && row.credited() == 0 && row.withheld() == 0,
                 CurrentUser.has("PAYMENT_RECORD") && open, row.credited(), row.withheld(), row.refunded(), row.refundable(),
                 credits, refunds, write && !"DRAFT".equals(s.status()) && !"VOID".equals(s.status()) && row.charge() > 0,
-                CurrentUser.has("PAYMENT_RECORD") && row.refundable() > 0);
+                CurrentUser.has("PAYMENT_RECORD") && row.refundable() > 0, entryLineCount(id));
     }
 }

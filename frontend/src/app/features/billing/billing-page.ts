@@ -5,7 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
-  ActionOutcome, BillingSummary, ClientSummary, ExpenseItem, InvoiceDetail, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
+  ActionOutcome, BillingSummary, ClientSummary, ExpenseItem, InvoiceDetail, InvoiceItem, InvoiceSummary, MatterSummary, PAYMENT_METHODS, TimeEntryItem, pretty, rwf,
 } from '../../core/legal-models';
 import { PageResponse } from '../../core/models';
 import { PageResult, ServerPaging } from '../../core/ui/server-paging';
@@ -147,6 +147,7 @@ const VOID_REASONS = [
           }
         }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
+          @if (d.canIssue) { <button id="iv-edit" class="lx-btn-ghost" type="button" (click)="openEdit(d)">Edit invoice</button> }
           @if (d.canIssue) { <button id="iv-issue" class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
           @if (d.canRecordPayment) { <button id="py-open" class="lx-btn-primary" type="button" (click)="openPay(d)">Record payment</button> }
           @if (d.canVoid) { <button id="vd-open" class="lx-btn-ghost text-danger" type="button" (click)="openVoid()">Void invoice</button> }
@@ -199,11 +200,11 @@ const VOID_REASONS = [
     }
 
     @if (mode() === 'invoice') {
-      <lx-modal heading="New invoice" [wide]="true" (closed)="mode.set(null)">
+      <lx-modal [heading]="editingId() ? 'Edit invoice' : 'New invoice'" [wide]="true" (closed)="mode.set(null)">
         <form [formGroup]="invForm" (ngSubmit)="createInvoice()" class="space-y-3" novalidate>
           <div><label class="lx-label" for="iv-cs">Client</label>
             @if (pickedClientLabel()) {
-              <div class="flex items-center justify-between gap-3 rounded-lg border border-navy/15 bg-soft px-3 py-2 text-sm"><span class="font-medium">{{ pickedClientLabel() }}</span><button type="button" class="text-slate-brand underline" (click)="changeClient()">Change client</button></div>
+              <div class="flex items-center justify-between gap-3 rounded-lg border border-navy/15 bg-soft px-3 py-2 text-sm"><span class="font-medium">{{ pickedClientLabel() }}</span>@if (!lockedLines().length) { <button type="button" class="text-slate-brand underline" (click)="changeClient()">Change client</button> }</div>
             } @else {
               <input id="iv-cs" class="lx-input" type="search" autocomplete="off" placeholder="Search clients by name, reference or email" [value]="clientQuery()" (input)="searchClients($any($event.target).value)" />
               <ul class="mt-1 max-h-56 overflow-y-auto rounded-lg border border-navy/10" role="listbox" aria-label="Clients">
@@ -212,7 +213,7 @@ const VOID_REASONS = [
               </ul>
             }</div>
           <div><label class="lx-label" for="iv-m">Matter (optional)</label>
-            <select id="iv-m" class="lx-input" formControlName="matterId" (change)="loadUnbilled()"><option value="">No matter - the client in general</option>
+            <select id="iv-m" class="lx-input" formControlName="matterId" (change)="loadUnbilled()" [attr.disabled]="lockedLines().length ? '' : null"><option value="">No matter - the client in general</option>
               @for (m of clientMatters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
           @if (unbilledTime().length || unbilledExp().length) {
             <fieldset><legend class="lx-label">Unbilled work to include</legend>
@@ -221,11 +222,26 @@ const VOID_REASONS = [
                 @for (e of unbilledExp(); track e.id) { <label class="flex items-center gap-2"><input type="checkbox" [checked]="pickedExp().has(e.id)" (change)="pick(pickedExp, e.id)" /> {{ e.incurredOn }} Expense - {{ e.description }} ({{ rwf(e.amount) }})</label> }
               </div></fieldset>
           } @else if (invForm.controls.matterId.value) { <p class="text-sm text-navy/70">No unbilled time or expenses on this matter. You can add a manual line below.</p> }
-          <div class="grid gap-2 sm:grid-cols-3">
-            <div class="sm:col-span-3"><label class="lx-label" for="iv-d">Manual line (optional)</label><input id="iv-d" class="lx-input" formControlName="itemDescription" placeholder="Description, e.g. Fixed fee" /></div>
-            <div><label class="lx-label" for="iv-q">Quantity</label><input id="iv-q" type="number" min="0.01" step="0.01" class="lx-input" formControlName="itemQuantity" /></div>
-            <div><label class="lx-label" for="iv-u">Unit amount (RWF)</label><input id="iv-u" type="number" min="0" class="lx-input" formControlName="itemUnit" /></div>
+          @if (lockedLines().length) {
+            <fieldset><legend class="lx-label">Time and expenses already on this invoice</legend>
+              <ul class="rounded-lg border border-navy/10 p-2 text-sm">@for (l of lockedLines(); track l.lineNo) { <li class="flex justify-between gap-3"><span>{{ l.description }}</span><span class="tabular-nums">{{ rwf(l.amount) }}</span></li> }</ul>
+              <p class="mt-1 text-xs text-navy/70">These stay on the invoice, so the client and matter cannot change.</p></fieldset>
+          }
+          <fieldset><legend class="lx-label">Lines you add yourself</legend>
+            <div class="hidden gap-2 text-xs text-navy/70 sm:grid sm:grid-cols-[1fr_6rem_9rem_5rem]"><span>Description</span><span>Quantity</span><span>Unit amount (RWF)</span><span></span></div>
+            @for (l of lines(); track $index; let i = $index) {
+              <div class="mb-2 grid gap-2 sm:grid-cols-[1fr_6rem_9rem_5rem]">
+                <input class="lx-input" [attr.aria-label]="'Description of line ' + (i + 1)" placeholder="Description, e.g. Fixed fee" [value]="l.description" (input)="setLine(i, 'description', $any($event.target).value)" />
+                <input type="number" min="0.01" step="0.01" class="lx-input" [attr.aria-label]="'Quantity of line ' + (i + 1)" [value]="l.quantity" (input)="setLine(i, 'quantity', +$any($event.target).value)" />
+                <input type="number" min="0" class="lx-input" [attr.aria-label]="'Unit amount of line ' + (i + 1)" [value]="l.unit" (input)="setLine(i, 'unit', +$any($event.target).value)" />
+                @if (lines().length > 1) { <button type="button" class="lx-btn-ghost" (click)="removeLine(i)" [attr.aria-label]="'Remove line ' + (i + 1)">Remove</button> }
+              </div>
+            }
+            <button type="button" class="lx-btn-ghost" (click)="addLine()">Add another line</button>
+          </fieldset>
+          <div class="grid gap-2 sm:grid-cols-2">
             <div><label class="lx-label" for="iv-t">Tax rate %</label><input id="iv-t" type="number" min="0" max="100" class="lx-input" formControlName="taxRate" /></div>
+            <div><label class="lx-label" for="iv-due">Due date</label><input id="iv-due" type="date" class="lx-input" formControlName="dueDate" /></div>
           </div>
           @let t = totals();
           <div class="rounded-lg border border-navy/10 bg-soft p-3 text-sm" aria-live="polite">
@@ -234,14 +250,14 @@ const VOID_REASONS = [
               <dt>Amount before tax</dt><dd class="text-right">{{ rwf(t.subtotal) }}</dd>
               <dt>Tax ({{ t.rate }}%)</dt><dd class="text-right">{{ rwf(t.tax) }}</dd>
               <dt class="font-semibold">Total to pay</dt><dd class="text-right font-semibold">{{ rwf(t.total) }}</dd>
-              @if (canPay()) {
+              @if (canPay() && !editingId()) {
                 <dt>Already paid</dt><dd class="text-right">{{ rwf(t.paid) }}</dd>
                 <dt class="font-semibold">Still to pay</dt><dd class="text-right font-semibold" [class.text-danger]="t.over">{{ rwf(t.left) }}</dd>
               }
             </dl>
             <p class="mt-1 text-xs text-navy/70">Calculated from the rate you enter. The client can pay the rest in instalments: record each payment on the invoice as it arrives.</p>
           </div>
-          @if (canPay()) {
+          @if (canPay() && !editingId()) {
             <fieldset class="rounded-lg border border-navy/10 p-3"><legend class="lx-label px-1">Money already received (optional)</legend>
               <div class="grid gap-2 sm:grid-cols-2">
                 <div><label class="lx-label" for="iv-paid">Amount already paid (RWF)</label><input id="iv-paid" type="number" min="0" class="lx-input" formControlName="paidNow" /></div>
@@ -252,9 +268,8 @@ const VOID_REASONS = [
               <p class="mt-2 text-xs text-navy/70">If you enter an amount, the invoice is issued now and the payment is recorded, so it shows as partly paid with the balance left.</p>
             </fieldset>
           }
-          <div><label class="lx-label" for="iv-due">Due date</label><input id="iv-due" type="date" class="lx-input" formControlName="dueDate" /></div>
           @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger" role="alert">{{ formError() }}</p> }
-          <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="mode.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">Create draft</button></div>
+          <div class="flex justify-end gap-2"><button class="lx-btn-ghost" type="button" (click)="mode.set(null)">Cancel</button><button class="lx-btn-primary" type="submit" [disabled]="busy()">{{ editingId() ? 'Save changes' : 'Create draft' }}</button></div>
         </form>
       </lx-modal>
     }
@@ -306,6 +321,10 @@ export class BillingPage {
   protected readonly matters = signal<MatterSummary[]>([]);
   protected readonly clients = signal<ClientSummary[]>([]);
   protected readonly clientQuery = signal('');
+  protected readonly editingId = signal<string | null>(null);
+  protected readonly lockedLines = signal<InvoiceItem[]>([]);
+  protected readonly lines = signal<{ description: string; quantity: number; unit: number }[]>([{ description: '', quantity: 1, unit: 0 }]);
+  private editNotes: string | null = null;
   protected readonly pickedClientLabel = signal('');
   protected readonly clientMatters = signal<MatterSummary[]>([]);
   private clientTimer: ReturnType<typeof setTimeout> | undefined;
@@ -335,7 +354,7 @@ export class BillingPage {
   protected readonly adjust = signal<'credit' | 'refund' | null>(null);
   protected readonly creditForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], reason: ['', Validators.required] });
   protected readonly refundForm = this.fb.group({ amount: [0, [Validators.required, Validators.min(1)]], method: ['BANK_TRANSFER'], reference: [''], refundedOn: [this.today()], reason: ['', Validators.required] });
-  protected readonly invForm = this.fb.group({ clientId: ['', Validators.required], matterId: [''], itemDescription: [''], itemQuantity: [1], itemUnit: [0], taxRate: [0], dueDate: [''],
+  protected readonly invForm = this.fb.group({ clientId: ['', Validators.required], matterId: [''], taxRate: [0], dueDate: [''],
     paidNow: [0], paidMethod: ['MOBILE_MONEY'], paidOn: [this.today()], paidReference: [''] });
   protected readonly canPay = computed(() => this.auth.hasAny(['PAYMENT_RECORD']));
   protected readonly timeForm = this.fb.group({ matterId: ['', Validators.required], workDate: [this.today()], hours: [1, [Validators.required, Validators.min(0.01)]], hourlyRate: [0, Validators.required], description: ['', Validators.required], billable: [true] });
@@ -406,7 +425,7 @@ export class BillingPage {
     const write = this.auth.hasAny(['BILLING_WRITE']);
     const pay = this.auth.hasAny(['PAYMENT_RECORD']);
     const a: RowAction[] = [{ id: 'view', label: 'View invoice', icon: 'eye' }];
-    if (st === 'DRAFT' && write) a.push({ id: 'issue', label: 'Issue invoice', icon: 'check' });
+    if (st === 'DRAFT' && write) a.push({ id: 'edit', label: 'Edit invoice', icon: 'edit' }, { id: 'issue', label: 'Issue invoice', icon: 'check' });
     if ((st === 'ISSUED' || st === 'PARTIALLY_PAID') && pay) a.push({ id: 'pay', label: 'Record payment', icon: 'coins' });
     if (st !== 'DRAFT') a.push({ id: 'pdf', label: 'Download PDF', icon: 'download' });
     if (['ISSUED', 'PARTIALLY_PAID', 'PAID'].includes(st) && write) a.push({ id: 'credit', label: 'Issue credit note', icon: 'receipt' });
@@ -429,13 +448,14 @@ export class BillingPage {
       case 'copy':
         navigator.clipboard?.writeText(i.invoiceNumber ?? '').then(() => this.flash.set(`Copied ${i.invoiceNumber}.`), () => this.error.set('Your browser did not allow copying.'));
         break;
-      case 'issue': case 'pay': case 'credit': case 'refund': case 'void': this.view(i.id, id); break;
+      case 'edit': case 'issue': case 'pay': case 'credit': case 'refund': case 'void': this.view(i.id, id); break;
     }
   }
 
   /** After the details open, take the person straight to the part of the form for what they picked. */
   private applyIntent(d: InvoiceDetail, intent: string): void {
     const can: Record<string, [boolean | undefined, string, string]> = {
+      edit: [d.canIssue, '#iv-issue', 'Only a draft invoice can be edited. Correct an issued invoice with a credit note.'],
       issue: [d.canIssue, '#iv-issue', 'This invoice cannot be issued.'],
       pay: [d.canRecordPayment, '#py-a', 'This invoice cannot take a payment.'],
       credit: [d.canCredit, '#cn-a', 'A credit note cannot be issued for this invoice.'],
@@ -444,6 +464,7 @@ export class BillingPage {
     };
     const [allowed, selector, why] = can[intent];
     if (!allowed) { this.formError.set(why); return; }
+    if (intent === 'edit') { this.openEdit(d); return; }
     if (intent === 'pay') this.openPay(d);
     if (intent === 'void') this.openVoid();
     if (intent === 'credit') this.adjust.set('credit');
@@ -541,7 +562,8 @@ export class BillingPage {
   }
 
   protected openInvoice(): void {
-    this.pickedClientLabel.set(''); this.clientMatters.set([]); this.clientQuery.set(''); this.invForm.reset({ clientId: '', matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '', paidNow: 0, paidMethod: 'MOBILE_MONEY', paidOn: this.today(), paidReference: '' });
+    this.editingId.set(null); this.editNotes = null; this.lockedLines.set([]); this.lines.set([{ description: '', quantity: 1, unit: 0 }]);
+    this.pickedClientLabel.set(''); this.clientMatters.set([]); this.clientQuery.set(''); this.invForm.reset({ clientId: '', matterId: '', taxRate: 0, dueDate: '', paidNow: 0, paidMethod: 'MOBILE_MONEY', paidOn: this.today(), paidReference: '' });
     this.unbilledTime.set([]); this.unbilledExp.set([]); this.pickedTime.set(new Set()); this.pickedExp.set(new Set());
     this.formError.set(null); this.loadClients(''); this.mode.set('invoice');
   }
@@ -556,11 +578,41 @@ export class BillingPage {
     this.api.get<ExpenseItem[]>(`/billing/expenses?matterId=${m}&unbilled=true`).subscribe({ next: (e) => this.unbilledExp.set(e), error: () => this.unbilledExp.set([]) });
   }
   /** The manual line: a unit amount with no description is still a line (it is called "Professional fees"). */
-  private manualLine(): { description: string; quantity: number; unitAmount: number } | null {
-    const v = this.invForm.getRawValue();
-    const unit = Math.round(Number(v.itemUnit) || 0);
-    const description = v.itemDescription.trim() || (unit > 0 ? 'Professional fees' : '');
-    return description ? { description, quantity: Number(v.itemQuantity) || 1, unitAmount: unit } : null;
+  private manualLines(): { description: string; quantity: number; unitAmount: number }[] {
+    return this.lines().flatMap((l) => {
+      const unit = Math.round(Number(l.unit) || 0);
+      const description = l.description.trim() || (unit > 0 ? 'Professional fees' : '');
+      return description ? [{ description, quantity: Number(l.quantity) || 1, unitAmount: unit }] : [];
+    });
+  }
+
+  protected addLine(): void { this.lines.update((a) => [...a, { description: '', quantity: 1, unit: 0 }]); }
+  protected removeLine(i: number): void { this.lines.update((a) => a.filter((_, n) => n !== i)); }
+  protected setLine(i: number, field: 'description' | 'quantity' | 'unit', value: string | number): void {
+    this.lines.update((a) => a.map((l, n) => (n === i ? { ...l, [field]: value } : l)));
+  }
+
+  /** Opens a draft in the invoice form. Billed time and expenses stay fixed; the rest can be changed. */
+  protected openEdit(d: InvoiceDetail): void {
+    const n = d.entryLineCount ?? 0;
+    this.detail.set(null);
+    this.editingId.set(d.summary.id);
+    this.editNotes = d.notes ?? null;
+    this.lockedLines.set(d.items.slice(0, n));
+    const own = d.items.slice(n).map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unitAmount }));
+    this.lines.set(own.length ? own : [{ description: '', quantity: 1, unit: 0 }]);
+    this.unbilledTime.set([]); this.unbilledExp.set([]); this.pickedTime.set(new Set()); this.pickedExp.set(new Set());
+    this.invForm.reset({ clientId: d.summary.clientId ?? '', matterId: d.summary.matterId ?? '', taxRate: d.taxRate, dueDate: d.summary.dueDate ?? '',
+      paidNow: 0, paidMethod: 'MOBILE_MONEY', paidOn: this.today(), paidReference: '' });
+    this.pickedClientLabel.set(d.summary.clientName);
+    this.clientMatters.set([]);
+    if (d.summary.clientId) {
+      this.api.get<PageResponse<MatterSummary>>('/matters?size=100&client=' + d.summary.clientId).subscribe({ next: (p) => this.clientMatters.set(p.items), error: () => undefined });
+    }
+    this.formError.set(null);
+    this.loadClients('');
+    this.loadUnbilled();
+    this.mode.set('invoice');
   }
 
   /** What the form shows while the rate is typed: the same rounding the server applies when it saves. */
@@ -570,8 +622,9 @@ export class BillingPage {
   protected invTotals(): { subtotal: number; rate: number; tax: number; total: number; paid: number; left: number; over: boolean } {
     this.invValue(); // re-run whenever any field of the form changes
     const v = this.invForm.getRawValue();
-    const m = this.manualLine();
-    const manual = m ? Math.round(m.quantity * m.unitAmount) : 0;
+    this.lines(); // and whenever a line changes
+    const manual = this.manualLines().reduce((s, m) => s + Math.round(m.quantity * m.unitAmount), 0)
+      + this.lockedLines().reduce((s, l) => s + l.amount, 0);
     const work = this.unbilledTime().filter((t) => this.pickedTime().has(t.id)).reduce((s, t) => s + t.amount, 0)
       + this.unbilledExp().filter((e) => this.pickedExp().has(e.id)).reduce((s, e) => s + e.amount, 0);
     const subtotal = manual + work;
@@ -592,11 +645,14 @@ export class BillingPage {
     if (!v.clientId) { this.formError.set('Choose the client this invoice is for.'); return; }
     const t = this.invTotals();
     if (t.over) { this.formError.set('The amount already paid is more than the invoice total.'); return; }
-    const line = this.manualLine();
+    const body = { clientId: v.clientId, matterId: v.matterId || null, taxRate: t.rate, dueDate: v.dueDate || null, timeEntryIds: [...this.pickedTime()], expenseIds: [...this.pickedExp()], items: this.manualLines() };
     this.busy.set(true);
-    this.api.post<InvoiceDetail>('/billing/invoices', {
-      clientId: v.clientId, matterId: v.matterId || null, taxRate: t.rate, dueDate: v.dueDate || null, timeEntryIds: [...this.pickedTime()], expenseIds: [...this.pickedExp()], items: line ? [line] : [],
-    }).subscribe({
+    const editing = this.editingId();
+    if (editing) {
+      this.api.put<InvoiceDetail>('/billing/invoices/' + editing, { ...body, notes: this.editNotes }).subscribe({ next: (d) => { this.flash.set('Invoice updated.'); this.invoiceDone(d); }, error: (e) => this.fail(e) });
+      return;
+    }
+    this.api.post<InvoiceDetail>('/billing/invoices', body).subscribe({
       next: (d) => {
         if (t.paid < 1) { this.invoiceDone(d); return; }
         // Money already received: a draft cannot take a payment, so issue the invoice, then record what was paid.

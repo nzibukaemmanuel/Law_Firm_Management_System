@@ -57,6 +57,68 @@ class BillingApiIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(400, mismatch.getResponse().getStatus());
     }
 
+    private MvcResult put(String token, String path, String body) throws Exception {
+        return mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path), token)
+                .contentType(MediaType.APPLICATION_JSON).content(json(body))).andReturn();
+    }
+
+    @Test
+    void aDraftCanBeEditedButAnIssuedInvoiceCannot() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String client = createClient(lawyer, name(), "Edt");
+        MvcResult inv = post(acc, "/api/v1/billing/invoices",
+                "{'clientId':'%s','taxRate':0,'items':[{'description':'Fee','quantity':1,'unitAmount':100000}]}".formatted(client));
+        String id = read(inv, "$.data.summary.id");
+        // change the rate, the amount and add a second line
+        MvcResult edited = put(acc, "/api/v1/billing/invoices/" + id,
+                "{'clientId':'%s','taxRate':18,'dueDate':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':200000},{'description':'Filing','quantity':2,'unitAmount':50000}]}"
+                        .formatted(client, LocalDate.now().plusDays(30)));
+        Assertions.assertEquals(200, edited.getResponse().getStatus(), edited.getResponse().getContentAsString());
+        Assertions.assertEquals(300000, ((Number) com.jayway.jsonpath.JsonPath.read(edited.getResponse().getContentAsString(), "$.data.subtotal")).intValue());
+        Assertions.assertEquals(54000, ((Number) com.jayway.jsonpath.JsonPath.read(edited.getResponse().getContentAsString(), "$.data.taxAmount")).intValue());
+        Assertions.assertEquals(2, ((java.util.List<?>) com.jayway.jsonpath.JsonPath.read(edited.getResponse().getContentAsString(), "$.data.items")).size());
+        // moving it to another client is fine while nothing is billed on it
+        String other = createClient(lawyer, name(), "Oth");
+        Assertions.assertEquals(200, put(acc, "/api/v1/billing/invoices/" + id,
+                "{'clientId':'%s','taxRate':18,'items':[{'description':'Fee','quantity':1,'unitAmount':200000}]}".formatted(other)).getResponse().getStatus());
+        // an invoice with no lines is refused
+        Assertions.assertEquals(400, put(acc, "/api/v1/billing/invoices/" + id, "{'clientId':'%s','taxRate':0}".formatted(other)).getResponse().getStatus());
+        // once issued it is a legal document: no more edits
+        mvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/billing/invoices/" + id + "/issue"), acc))
+                .andExpect(status().isOk());
+        Assertions.assertEquals(409, put(acc, "/api/v1/billing/invoices/" + id,
+                "{'clientId':'%s','items':[{'description':'Fee','quantity':1,'unitAmount':1}]}".formatted(other)).getResponse().getStatus());
+        // and a lawyer may not edit invoices at all
+        Assertions.assertEquals(403, put(lawyer, "/api/v1/billing/invoices/" + id, "{'clientId':'%s'}".formatted(other)).getResponse().getStatus());
+    }
+
+    @Test
+    void editingADraftKeepsItsBilledTimeAndLocksTheClient() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String acc = token(user("ACCOUNTANT"));
+        String client = createClient(lawyer, name(), "Lck");
+        String matter = createMatter(lawyer, client, "Locked matter");
+        String time = logTime(lawyer, matter, "2.0", 40000); // 80,000
+        MvcResult inv = post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','taxRate':0,'timeEntryIds':['%s']}".formatted(matter, time));
+        String id = read(inv, "$.data.summary.id");
+        Assertions.assertEquals(1, ((Number) com.jayway.jsonpath.JsonPath.read(inv.getResponse().getContentAsString(), "$.data.entryLineCount")).intValue());
+        MvcResult edited = put(acc, "/api/v1/billing/invoices/" + id,
+                "{'matterId':'%s','taxRate':18,'items':[{'description':'Extra','quantity':1,'unitAmount':20000}]}".formatted(matter));
+        Assertions.assertEquals(200, edited.getResponse().getStatus(), edited.getResponse().getContentAsString());
+        String body = edited.getResponse().getContentAsString();
+        Assertions.assertEquals(100000, ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.subtotal")).intValue());
+        Assertions.assertEquals(18000, ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.data.taxAmount")).intValue());
+        Assertions.assertEquals(2, ((java.util.List<?>) com.jayway.jsonpath.JsonPath.read(body, "$.data.items")).size());
+        // the billed time is still on this invoice, so another invoice cannot take it
+        MvcResult again = post(acc, "/api/v1/billing/invoices", "{'matterId':'%s','timeEntryIds':['%s']}".formatted(matter, time));
+        Assertions.assertEquals(400, again.getResponse().getStatus());
+        // the client cannot change while time is billed on it
+        String other = createClient(lawyer, name(), "Oth");
+        Assertions.assertEquals(409, put(acc, "/api/v1/billing/invoices/" + id,
+                "{'clientId':'%s','taxRate':0,'items':[{'description':'x','quantity':1,'unitAmount':1}]}".formatted(other)).getResponse().getStatus());
+    }
+
     /** Lawyer matter + accountant-issued invoice of 100,000 + 18% tax = 118,000. */
     private record Setup(String lawyer, String accountant, String matter, String invoice) {}
 

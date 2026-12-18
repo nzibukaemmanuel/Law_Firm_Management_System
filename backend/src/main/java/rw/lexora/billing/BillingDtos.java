@@ -63,7 +63,8 @@ public final class BillingDtos {
     public record InvoiceDetail(InvoiceSummary summary, BigDecimal taxRate, long subtotal, long taxAmount, String notes,
             String voidReason, List<Item> items, List<Payment> payments, boolean canIssue, boolean canVoid,
             boolean canRecordPayment, long creditedAmount, long withheldAmount, long refundedAmount, long refundableAmount,
-            List<CreditNote> creditNotes, List<Refund> refunds, boolean canCredit, boolean canRefund) {}
+            /** entryLineCount: the first lines come from time and expenses billed through this invoice; they are fixed, the rest are manual. */
+            List<CreditNote> creditNotes, List<Refund> refunds, boolean canCredit, boolean canRefund, int entryLineCount) {}
 
     /** Exactly one is set: the invoice when the action ran, or the approval request when it now awaits a second person. */
     public record Outcome(InvoiceDetail invoice, rw.lexora.approvals.ApprovalService.Request approval) {}

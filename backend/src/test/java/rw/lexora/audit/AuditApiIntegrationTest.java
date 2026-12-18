@@ -66,6 +66,22 @@ class AuditApiIntegrationTest extends ApiTestBase {
     }
 
     @Test
+    void exportIsACsvThatIsItselfRecordedAndDefusesFormulas() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String id = key();
+        seed("=HYPERLINK(1)", id, "SUCCESS");
+        var res = mvc.perform(as(get("/api/v1/audit/export.csv").param("entityId", id), admin)).andExpect(status().isOk()).andReturn().getResponse();
+        String csv = res.getContentAsString();
+        Assertions.assertTrue(res.getContentType().startsWith("text/csv"));
+        Assertions.assertTrue(res.getHeader("Content-Disposition").contains("audit-trail.csv"));
+        Assertions.assertTrue(csv.startsWith("When (UTC),Done by"));
+        Assertions.assertTrue(csv.contains("\"'=HYPERLINK(1)\""));
+        Integer exported = jdbc.queryForObject("select count(*) from audit_log where action = 'AUDIT_EXPORTED'", Integer.class);
+        Assertions.assertTrue(exported != null && exported >= 1);
+        mvc.perform(as(get("/api/v1/audit/export.csv"), token(user("LAWYER")))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void onlyAuditReadersSeeTheTrailAndItCannotBeChanged() throws Exception {
         for (String role : new String[] {"LAWYER", "RECEPTIONIST", "ACCOUNTANT"}) {
             mvc.perform(as(get("/api/v1/audit"), token(user(role)))).andExpect(status().isForbidden());

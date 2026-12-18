@@ -200,6 +200,7 @@ const VOID_REASONS = [
             @if (formError()) { <p class="rounded-lg bg-danger/10 p-3 text-sm text-danger sm:col-span-2" role="alert">{{ formError() }}</p> }
             <div class="flex justify-end gap-2 sm:col-span-2">
               <button class="lx-btn-ghost" type="button" (click)="payOpen.set(false)">Cancel</button>
+              @if (overpayAsked()) { <button class="lx-btn-ghost" type="button" [disabled]="busy()" (click)="keepExtraInTrust(d)">Pay the invoice and keep the extra in trust</button> }
               @if (duplicateAsked()) { <button class="lx-btn-ghost" type="button" [disabled]="busy()" (click)="recordAnyway(d)">It is a different payment - record it</button> }
               <button class="lx-btn-primary" type="submit" [disabled]="busy()">Save</button>
             </div>
@@ -582,11 +583,13 @@ export class BillingPage {
     this.api.post<InvoiceDetail>(`/billing/invoices/${d.summary.id}/payments`, {
       amount: Math.round(v.amount), withheldAmount: withheld, whtCertificate: withheld > 0 ? v.whtCertificate.trim() : null,
       method: v.method, reference: v.reference || null, paidOn: v.paidOn, idempotencyKey: this.payKey,
-      confirmDuplicate: this.confirmDuplicate(),
+      confirmDuplicate: this.confirmDuplicate(), excessToTrust: this.keepExcess(),
     }).subscribe({
-      next: (r) => { this.payKey = null; this.confirmDuplicate.set(false); this.duplicateAsked.set(false); this.refUses.set([]); this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
+      next: (r) => { this.payKey = null; this.confirmDuplicate.set(false); this.keepExcess.set(false); this.overpayAsked.set(false); this.duplicateAsked.set(false); this.refUses.set([]); this.after(r); this.payForm.reset({ amount: r.summary.balance, method: 'MOBILE_MONEY', reference: '', paidOn: this.today(), withheldAmount: 0, whtCertificate: '' }); },
       error: (e) => {
-        this.duplicateAsked.set(e instanceof HttpErrorResponse && (e.error as { error?: { code?: string } } | null)?.error?.code === 'DUPLICATE_REFERENCE');
+        const code = e instanceof HttpErrorResponse ? (e.error as { error?: { code?: string } } | null)?.error?.code : undefined;
+        this.duplicateAsked.set(code === 'DUPLICATE_REFERENCE');
+        this.overpayAsked.set(code === 'OVERPAYMENT' && v.amount > d.summary.balance - withheld);
         this.fail(e);
       },
     });
@@ -596,6 +599,11 @@ export class BillingPage {
   protected readonly duplicateAsked = signal(false);
   protected readonly confirmDuplicate = signal(false);
   protected recordAnyway(d: InvoiceDetail): void { this.confirmDuplicate.set(true); this.pay(d); }
+
+  /** The cash received is more than the invoice needs; the person may keep the extra in the client trust account. */
+  protected readonly overpayAsked = signal(false);
+  protected readonly keepExcess = signal(false);
+  protected keepExtraInTrust(d: InvoiceDetail): void { this.keepExcess.set(true); this.pay(d); }
 
   /** The same rules the server enforces, so the person sees them before sending. */
   paymentDateProblem(paidOn: string, issuedOn: string | null | undefined): string | null {

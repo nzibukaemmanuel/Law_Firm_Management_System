@@ -71,7 +71,7 @@ class MatterApiIntegrationTest extends ApiTestBase {
                         .content(json("{'status':'CLOSED','reason':'Settled'}")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.closureReason").value("Settled"));
         mvc.perform(as(get("/api/v1/matters/" + id + "/timeline"), t))
-                .andExpect(jsonPath("$.data.length()").value(3));
+                .andExpect(jsonPath("$.data[?(@.kind=='STATUS')]", org.hamcrest.Matchers.hasSize(3)));
     }
 
     @Test

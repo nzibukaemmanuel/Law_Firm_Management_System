@@ -106,10 +106,15 @@ const NEXT: Record<string, string[]> = {
                     </div>
                   </form>
                 }
+                <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter the timeline">
+                  @for (f of timelineFilters; track f.key) {
+                    <button type="button" class="rounded-full border px-3 py-1 text-xs" [class]="timelineFilter() === f.key ? 'border-navy bg-navy text-white' : 'border-navy/20 text-navy'" [attr.aria-pressed]="timelineFilter() === f.key" (click)="timelineFilter.set(f.key)">{{ f.label }}</button>
+                  }
+                </div>
                 <ul class="space-y-3 text-sm">
-                  @for (t of timeline(); track t.id) {
+                  @for (t of shownTimeline(); track t.kind + t.type + t.id) {
                     <li class="border-l-2 pl-3" [class]="t.privileged ? 'border-gold' : 'border-navy/15'">
-                      <p class="font-medium">{{ t.title }} @if (t.privileged) { <span class="lx-badge-bad">Privileged</span> }</p>
+                      <p class="font-medium">{{ t.title }} @if (t.privileged) { <span class="lx-badge-bad">Privileged</span> } @if (upcoming(t)) { <span class="lx-badge-ok">Upcoming</span> }</p>
                       @if (t.body) { <p class="whitespace-pre-line text-navy/80">{{ t.body }}</p> }
                       <p class="text-xs text-navy/70">{{ pretty(t.type) }} - {{ t.actor || 'system' }} - {{ t.at | date: 'medium' }}</p>
                     </li>
@@ -170,6 +175,18 @@ export class MatterDetailPage {
   protected readonly tab = signal<Tab>('overview');
   protected readonly m = signal<MatterDetail | null>(null);
   protected readonly timeline = signal<TimelineEntry[]>([]);
+  /** Which kinds of entry the timeline shows: everything, or one group. */
+  protected readonly timelineFilters = [
+    { key: 'ALL', label: 'Everything' }, { key: 'NOTES', label: 'Notes and status' }, { key: 'DATES', label: 'Hearings and dates' },
+    { key: 'TASKS', label: 'Tasks' }, { key: 'DOCS', label: 'Documents' }, { key: 'TEAM', label: 'Team' },
+  ];
+  protected readonly timelineFilter = signal('ALL');
+  protected readonly shownTimeline = computed(() => {
+    const group: Record<string, string[]> = { NOTES: ['EVENT', 'STATUS'], DATES: ['CALENDAR'], TASKS: ['TASK'], DOCS: ['DOCUMENT'], TEAM: ['ASSIGNMENT'] };
+    const f = this.timelineFilter();
+    return f === 'ALL' ? this.timeline() : this.timeline().filter((t) => (group[f] ?? []).includes(t.kind));
+  });
+  protected upcoming(t: TimelineEntry): boolean { return t.kind === 'CALENDAR' && new Date(t.at).getTime() > Date.now(); }
   protected readonly activity = signal<{ action: string; actorEmail?: string; occurredAt: string }[]>([]);
   protected readonly lawyers = signal<LawyerOption[]>([]);
   protected readonly lead = signal('');

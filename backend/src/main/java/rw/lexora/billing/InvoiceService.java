@@ -291,7 +291,7 @@ public class InvoiceService {
         audit.record("PAYMENT_RECORDED", "INVOICE", id.toString(), Map.of("amount", req.amount(), "withheld", withheld, "method", method));
         // An accepted payment claim already tells the client in its own words; every other payment is told here.
         boolean fromClaim = req.idempotencyKey() != null && req.idempotencyKey().startsWith("claim-");
-        boolean matched = !fromClaim && matchWaitingClaim(id, req.reference(), req.amount(), req.paidOn());
+        boolean matched = !fromClaim && matchWaitingClaim(id, req.reference(), req.amount(), req.paidOn(), req.idempotencyKey());
         if (!fromClaim && !matched) tellClientOfPayment(id, req.amount() + withheld); // a matched report was already answered above
         if (!fromClaim) closeClaimIfSettled(id);
         return detail(id);
@@ -324,7 +324,16 @@ public class InvoiceService {
      * none and the amount and date match), the claim is marked accepted so the same money is not entered a second time.
      * Returns true when a claim was matched.
      */
-    private boolean matchWaitingClaim(UUID invoiceId, String reference, long amount, LocalDate paidOn) {
+    /** The receipt the client sent with their report is kept as proof of the payment that settles it. */
+    public void keepClaimReceiptAsProof(UUID claimId, String paymentKey) {
+        jdbc.update("""
+                insert into payment_proofs (payment_id, filename, content_type, size_bytes, sha256, storage_key, uploaded_by)
+                select (select id from payments where idempotency_key = ?), c.receipt_name, c.receipt_type, c.receipt_size, c.receipt_sha256, c.storage_key, c.created_by
+                from payment_claims c where c.id = ? and exists (select 1 from payments where idempotency_key = ?)
+                """, paymentKey, claimId, paymentKey);
+    }
+
+    private boolean matchWaitingClaim(UUID invoiceId, String reference, long amount, LocalDate paidOn, String paymentKey) {
         WaitingClaim c = waitingClaim(invoiceId);
         if (c == null) return false;
         boolean sameReference = reference != null && c.reference() != null && reference.trim().equalsIgnoreCase(c.reference().trim());
@@ -332,6 +341,7 @@ public class InvoiceService {
         if (!sameReference && !sameMoney) return false;
         jdbc.update("update payment_claims set status = 'ACCEPTED', decided_by = ?, decided_at = now() where id = ? and status = 'WAITING'",
                 CurrentUser.require().id(), c.id());
+        keepClaimReceiptAsProof(c.id(), paymentKey);
         audit.record("PAYMENT_CLAIM_ACCEPTED", "INVOICE", invoiceId.toString(), Map.of("claimId", c.id().toString(), "amount", amount, "matchedBy", "STAFF_ENTRY"));
         alerts.notifyClient(notifications, jdbc.queryForObject("select client_id from invoices where id = ?", UUID.class, invoiceId),
                 "PAYMENT_CLAIM_ACCEPTED", "The firm confirmed your payment. Thank you.", "/portal");
@@ -700,7 +710,15 @@ public class InvoiceService {
                 where p.invoice_id = ? order by p.recorded_at
                 """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getTimestamp(9).toInstant(), rs.getBoolean(10),
-                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13)), id);
+                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), new java.util.ArrayList<>()), id);
+        jdbc.query("""
+                select pr.payment_id, pr.id, pr.filename, pr.size_bytes, u.full_name, pr.uploaded_at from payment_proofs pr
+                join payments p on p.id = pr.payment_id join users u on u.id = pr.uploaded_by where p.invoice_id = ? order by pr.uploaded_at
+                """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+            UUID payment = rs.getObject(1, UUID.class);
+            Proof proof = new Proof(rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getTimestamp(6).toInstant());
+            payments.stream().filter(p -> p.id().equals(payment)).findFirst().ifPresent(p -> p.proofs().add(proof));
+        }, id);
         List<CreditNote> credits = jdbc.query("""
                 select c.id, c.credit_number, c.amount, c.reason, u.full_name, c.created_at from credit_notes c
                 join users u on u.id = c.created_by where c.invoice_id = ? order by c.created_at

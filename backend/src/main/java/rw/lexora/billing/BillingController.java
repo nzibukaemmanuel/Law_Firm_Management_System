@@ -16,11 +16,13 @@ import rw.lexora.common.api.PageResponse;
 public class BillingController {
     private final InvoiceService invoices;
     private final TimeExpenseService entries;
+    private final PaymentProofService proofs;
     private final ReceiptService receipts;
 
-    public BillingController(InvoiceService invoices, TimeExpenseService entries, ReceiptService receipts) {
+    public BillingController(InvoiceService invoices, TimeExpenseService entries, PaymentProofService proofs, ReceiptService receipts) {
         this.invoices = invoices;
         this.entries = entries;
+        this.proofs = proofs;
         this.receipts = receipts;
     }
 
@@ -90,6 +92,25 @@ public class BillingController {
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
                         org.springframework.http.ContentDisposition.attachment().filename("invoice-" + id + ".pdf").build().toString())
                 .header("X-Content-Type-Options", "nosniff").body(bytes);
+    }
+
+    /** Keeps a bank slip or screenshot with a payment. */
+    @PostMapping(value = "/invoices/{id}/payments/{paymentId}/proofs", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PAYMENT_RECORD')")
+    public ApiResponse<InvoiceDetail> addProof(@PathVariable UUID id, @PathVariable UUID paymentId,
+                                               @RequestPart("file") org.springframework.web.multipart.MultipartFile file) {
+        return ApiResponse.ok(proofs.attach(id, paymentId, file));
+    }
+
+    @GetMapping("/invoices/{id}/payments/{paymentId}/proofs/{proofId}")
+    @PreAuthorize("hasAuthority('BILLING_READ')")
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> proof(@PathVariable UUID id, @PathVariable UUID paymentId, @PathVariable UUID proofId) {
+        var c = proofs.open(id, paymentId, proofId);
+        return ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
+                        .filename(c.filename(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff").contentLength(c.size()).body(new org.springframework.core.io.InputStreamResource(c.stream()));
     }
 
     /** The receipt for one recorded payment. */

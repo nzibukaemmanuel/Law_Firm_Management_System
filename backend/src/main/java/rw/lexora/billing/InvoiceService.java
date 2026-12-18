@@ -250,6 +250,11 @@ public class InvoiceService {
     // ---- payments ---------------------------------------------------------------------------------------
 
     public InvoiceDetail recordPayment(UUID id, PaymentRequest req) {
+        return recordPayment(id, req, null);
+    }
+
+    /** {@code group} ties together the payments that came from one sum of money shared over several invoices. */
+    private InvoiceDetail recordPayment(UUID id, PaymentRequest req, UUID group) {
         String method = req.method().toUpperCase();
         if (!METHODS.contains(method)) throw ApiException.badRequest("INVALID_METHOD", "Unknown payment method");
         String reference = req.reference() == null || req.reference().isBlank() ? null : req.reference().trim();
@@ -284,10 +289,10 @@ public class InvoiceService {
         try {
             jdbc.update("""
                     insert into payments (invoice_id, amount, withheld_amount, wht_certificate, method, reference, paid_on, idempotency_key, recorded_by,
-                                          excess_to_trust, excess_trust_entry_id)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          excess_to_trust, excess_trust_entry_id, split_group)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, id, applied, withheld, withheld > 0 ? req.whtCertificate().trim() : null, method, reference, Date.valueOf(req.paidOn()), req.idempotencyKey(),
-                    CurrentUser.require().id(), excess, trustEntry);
+                    CurrentUser.require().id(), excess, trustEntry, group);
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "This key was already used");
         }
@@ -301,6 +306,49 @@ public class InvoiceService {
         if (!fromClaim && !matched) tellClientOfPayment(id, applied + withheld); // a matched report was already answered above
         if (!fromClaim) closeClaimIfSettled(id);
         return detail(id);
+    }
+
+    /** The invoices of one client that still have a balance, oldest due date first: what one payment can be shared over. */
+    @Transactional(readOnly = true)
+    public List<OpenInvoice> openInvoicesOf(UUID clientId) {
+        LocalDate today = LocalDate.now(MatterService.FIRM_ZONE);
+        return jdbc.query("""
+                select i.id, i.invoice_number, m.reference, i.due_date, greatest(0, (i.total - i.credited_amount) - (i.paid_amount - i.refunded_amount + i.withheld_amount)) as balance
+                from invoices i left join matters m on m.id = i.matter_id
+                where i.client_id = ? and i.status in ('ISSUED', 'PARTIALLY_PAID') order by i.due_date nulls last, i.issued_on
+                """, (rs, n) -> new OpenInvoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                rs.getDate(4) == null ? null : rs.getDate(4).toLocalDate(), rs.getLong(5), rs.getDate(4) != null && rs.getDate(4).toLocalDate().isBefore(today)), clientId);
+    }
+
+    /**
+     * One payment shared over several invoices of the same client. Every part follows the same rules as a single payment
+     * (dates, references, balances), nothing may be over-paid, and either every part is recorded or none is. Sending the same
+     * key again returns the same result without recording anything twice.
+     */
+    public SplitResult recordSplitPayment(SplitPaymentRequest req) {
+        var ids = req.allocations().stream().map(Allocation::invoiceId).toList();
+        if (ids.stream().distinct().count() != ids.size()) throw ApiException.badRequest("DUPLICATE_INVOICE", "Each invoice can appear once in a split payment");
+        var clients = new java.util.HashSet<UUID>();
+        for (UUID id : ids) clients.add(jdbc.query("select client_id from invoices where id = ?", rs -> rs.next() ? rs.getObject(1, UUID.class) : null, id));
+        if (clients.contains(null)) throw ApiException.notFound("Invoice");
+        if (clients.size() != 1) throw ApiException.badRequest("DIFFERENT_CLIENTS", "A split payment can only cover invoices of one client");
+        String reference = req.reference() == null || req.reference().isBlank() ? null : req.reference().trim();
+        boolean retry = Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from payments where starts_with(idempotency_key, ?))", Boolean.class, req.idempotencyKey() + "~"));
+        if (!retry) requireFreshReference(reference, req.confirmDuplicate()); // checked once for the whole sum, not once per invoice
+        UUID group = UUID.nameUUIDFromBytes(("split:" + req.idempotencyKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        long total = 0;
+        var applied = new java.util.ArrayList<SplitApplied>();
+        int n = 0;
+        for (Allocation a : req.allocations()) {
+            var one = new PaymentRequest(a.amount(), a.withheldAmount(), a.whtCertificate(), req.method(), reference, req.paidOn(),
+                    req.idempotencyKey() + "~" + (++n), true, false);
+            InvoiceDetail d = recordPayment(a.invoiceId(), one, group);
+            long w = a.withheldAmount() == null ? 0 : a.withheldAmount();
+            total += a.amount();
+            applied.add(new SplitApplied(a.invoiceId(), d.summary().invoiceNumber(), a.amount(), w, d.summary().status(), d.summary().balance()));
+        }
+        audit.record("PAYMENT_SPLIT_RECORDED", "CLIENT", clients.iterator().next().toString(), Map.of("invoices", ids.size(), "total", total));
+        return new SplitResult(group, total, applied);
     }
 
     /** Puts money received above an invoice balance into the invoice client trust account and returns the trust entry. */
@@ -733,12 +781,13 @@ public class InvoiceService {
                 rs.getBigDecimal(3), rs.getLong(4), rs.getLong(5)), id);
         List<Payment> payments = jdbc.query("""
                 select p.id, p.amount, p.withheld_amount, p.wht_certificate, p.method, p.reference, p.paid_on, u.full_name, p.recorded_at,
-                       r.id is not null, r.reason, r.reversed_at, p.receipt_number, p.excess_to_trust
+                       r.id is not null, r.reason, r.reversed_at, p.receipt_number, p.excess_to_trust,
+                       case when p.split_group is null then 0 else (select count(*) from payments s where s.split_group = p.split_group) end
                 from payments p join users u on u.id = p.recorded_by left join payment_reversals r on r.payment_id = p.id
                 where p.invoice_id = ? order by p.recorded_at
                 """, (rs, i) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), rs.getDate(7).toLocalDate(), rs.getString(8), rs.getTimestamp(9).toInstant(), rs.getBoolean(10),
-                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), rs.getLong(14), new java.util.ArrayList<>()), id);
+                rs.getString(11), rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), rs.getLong(14), rs.getInt(15), new java.util.ArrayList<>()), id);
         jdbc.query("""
                 select pr.payment_id, pr.id, pr.filename, pr.size_bytes, u.full_name, pr.uploaded_at from payment_proofs pr
                 join payments p on p.id = pr.payment_id join users u on u.id = pr.uploaded_by where p.invoice_id = ? order by pr.uploaded_at

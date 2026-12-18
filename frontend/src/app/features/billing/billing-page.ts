@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { downloadFile } from '../../core/ui/list-export';
+import { SplitPayment } from './split-payment';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -32,7 +33,7 @@ const VOID_REASONS = [
 ];
 @Component({
   selector: 'lx-billing',
-  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal, RouterLink],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal, RouterLink, SplitPayment],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -41,6 +42,7 @@ const VOID_REASONS = [
         <div class="flex flex-wrap gap-2">
           <button class="lx-btn-ghost" type="button" (click)="exportInvoices('csv')" [disabled]="exporting()">Download invoices (spreadsheet)</button>
           <button class="lx-btn-ghost" type="button" (click)="exportInvoices('pdf')" [disabled]="exporting()">Download invoices (PDF)</button>
+          @if (canPay()) { <button class="lx-btn-ghost" type="button" (click)="splitOpen.set(true)">Record one payment for several invoices</button> }
           @if (canLogTime()) { <button class="lx-btn-ghost" type="button" (click)="openTime()">Log time</button> }
           @if (canExpense()) { <button class="lx-btn-ghost" type="button" (click)="openExpense()">Add expense</button> }
           @if (canInvoice()) { <button class="lx-btn-primary" type="button" (click)="openInvoice()">New invoice</button> }
@@ -118,6 +120,7 @@ const VOID_REASONS = [
             @if (!p.reversed && canReverse() && (p.proofs?.length ?? 0) < 3) {
               <label class="cursor-pointer text-xs underline">Add proof<input type="file" class="sr-only" accept="application/pdf,image/png,image/jpeg" [attr.aria-label]="'Add proof for payment of ' + rwf(p.amount)" (change)="addProof(d, p, $event)" /></label>
             }
+            @if ((p.splitCount ?? 0) > 1) { <span class="text-xs text-navy/70" data-testid="split-part">Part of one payment shared over {{ p.splitCount }} invoices</span> }
             @if ((p.excessToTrust ?? 0) > 0) { <span class="text-xs text-navy/70" data-testid="in-trust">{{ rwf(p.excessToTrust) }} kept in trust</span> }
             @if (p.reversed) { <span class="text-xs text-danger">Reversed: {{ p.reversalReason }}</span> }
             @else { <button type="button" class="text-xs underline" [attr.aria-label]="'Receipt for payment of ' + rwf(p.amount)" (click)="receipt(d, p)">Receipt</button> }
@@ -184,6 +187,7 @@ const VOID_REASONS = [
       </lx-modal>
     }
 
+    @if (splitOpen()) { <lx-split-payment (closed)="splitOpen.set(false)" (done)="splitDone()" /> }
     @if (payOpen()) {
       @if (detail(); as d) {
         <lx-modal heading="Record payment" (closed)="payOpen.set(false)">
@@ -381,6 +385,8 @@ export class BillingPage {
   protected readonly voidChoice = signal('');
   protected readonly voidOpen = signal(false);
   protected readonly payOpen = signal(false);
+  protected readonly splitOpen = signal(false);
+  protected splitDone(): void { this.notice.set('The payment was shared over the invoices.'); this.load(); this.refreshSummary(); }
   protected readonly voidGroups = VOID_REASONS;
   protected readonly OTHER = OTHER_REASON;
   protected readonly canInvoice = computed(() => this.auth.hasAny(['BILLING_WRITE']));

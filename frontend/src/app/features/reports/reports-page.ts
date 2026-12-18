@@ -112,7 +112,7 @@ export class ReportsPage {
   protected cell(s: ReportSection, col: 1 | 2, v: number): string {
     if (!s.columns[col]) return '';
     if (this.kind()?.key === 'finance') {
-      const isCount = s.columns[col] === 'Invoices' || s.columns[col] === 'Entries';
+      const isCount = s.columns[col] === 'Invoices' || s.columns[col] === 'Entries' || s.columns[col] === 'Payments';
       return isCount ? String(v) : rwf(v);
     }
     if (this.kind()?.key === 'staff') return (v / 100).toFixed(2);

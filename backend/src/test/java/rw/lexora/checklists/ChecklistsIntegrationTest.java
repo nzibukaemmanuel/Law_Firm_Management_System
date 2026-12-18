@@ -41,4 +41,21 @@ class ChecklistsIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(201, send("POST", admin, "/api/v1/checklists", "{'name':'%s','items':%s}".formatted(n, STEPS)).getResponse().getStatus());
         Assertions.assertEquals(409, send("POST", admin, "/api/v1/checklists", "{'name':'%s','items':%s}".formatted(n.toUpperCase(), STEPS)).getResponse().getStatus());
     }
+
+    @Test
+    void applyingMakesOneTaskPerStepForTheLeadWithDueDatesFromToday() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        var lead = user("LAWYER");
+        String t = token(lead);
+        String m = createMatter(t, createClient(t, name(), "Chk"), "Checklist matter");
+        String ck = checklist(admin);
+        MvcResult r = send("POST", t, "/api/v1/matters/" + m + "/checklists", "{'templateId':'%s'}".formatted(ck));
+        Assertions.assertEquals(201, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        Assertions.assertEquals(3, (int) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.data.tasks"));
+        Assertions.assertEquals(3, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid and assignee_id = ?", Integer.class, m, lead.getId()));
+        Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid and title = 'Send engagement letter' and due_date = ?",
+                Integer.class, m, java.sql.Date.valueOf(LocalDate.now(java.time.ZoneId.of("Africa/Kigali")).plusDays(3))));
+        Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid and title = 'Open the file' and priority = 'HIGH'", Integer.class, m));
+        Assertions.assertEquals(1, jdbc.queryForObject("select count(*) from tasks where matter_id = ?::uuid and title = 'Review at 30 days' and due_date is null", Integer.class, m));
+    }
 }

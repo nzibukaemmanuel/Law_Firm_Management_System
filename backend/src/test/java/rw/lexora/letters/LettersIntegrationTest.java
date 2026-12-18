@@ -78,4 +78,16 @@ class LettersIntegrationTest extends ApiTestBase {
         Assertions.assertEquals("%PDF", new String(bytes, 0, 4));
         mvc.perform(as(get("/api/v1/documents?matterId=" + m), lawyer)).andExpect(jsonPath("$.data.items[0].title").value("Letter of engagement"));
     }
+
+    @Test
+    void aLawyerWithoutAccessToTheMatterCannotWriteALetterOnIt() throws Exception {
+        String admin = token(user("ADMINISTRATOR"));
+        String owner = token(user("LAWYER"));
+        String other = token(user("LAWYER"));
+        String m = createMatter(owner, createClient(owner, name(), "Hidden"), "Private");
+        String tpl = template(admin, "Hello {{client.name}}");
+        Assertions.assertEquals(404, send("POST", other, "/api/v1/matters/" + m + "/letters/preview", "{'templateId':'%s'}".formatted(tpl)).getResponse().getStatus());
+        Assertions.assertEquals(404, send("POST", other, "/api/v1/matters/" + m + "/letters", "{'templateId':'%s'}".formatted(tpl)).getResponse().getStatus());
+        Assertions.assertEquals(403, send("POST", admin, "/api/v1/matters/" + m + "/letters", "{'templateId':'%s'}".formatted(tpl)).getResponse().getStatus());
+    }
 }

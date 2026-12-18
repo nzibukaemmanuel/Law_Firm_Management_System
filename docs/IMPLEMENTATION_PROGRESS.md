@@ -225,3 +225,5 @@ Clients can send documents (held until staff accept them) and request appointmen
 - Leave requests, balances and approval (backend + web screen "Leave"); notifications to approvers and requesters. Not done: mobile screen, public holidays, carry-over, leave on the team calendar, an admin screen for allowances (API only).
 
 - Payment dates are checked on entry: not in the future, not before the invoice was issued (payments), not in the future (refunds). The dashboard counts money in only up to today.
+
+- A client payment report that is waiting shows on the invoice for people who confirm payments. A payment keyed in by staff with the same reference (or the same amount and date when the report has no reference) settles that report instead of counting twice; paying the invoice in full, by trust transfer or credit note too, closes a report that is still waiting and tells the client.

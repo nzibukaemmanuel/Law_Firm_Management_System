@@ -113,7 +113,7 @@ public class MatterService {
         if (req.departmentId() != null) reference.requireDepartment(req.departmentId());
         boolean override = false;
         if (req.conflictCheckId() != null) {
-            lookups.requireClearedConflictCheck(req.conflictCheckId());
+            lookups.requireClearedConflictCheck(req.conflictCheckId(), req.clientId());
         } else {
             if (req.conflictOverrideReason() == null || req.conflictOverrideReason().isBlank()) {
                 throw ApiException.badRequest("CONFLICT_CHECK_REQUIRED",

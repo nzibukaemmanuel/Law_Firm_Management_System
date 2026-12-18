@@ -27,9 +27,11 @@ public class ReminderService {
     private final NotificationService notifications;
     private final MessageSender sender;
     private final SmsSender sms;
+    private final DeadlineReminderService deadlines;
 
     public ReminderService(JdbcTemplate jdbc, NotificationService notifications, MessageSender sender,
-                           SmsSender sms) {
+                           SmsSender sms, DeadlineReminderService deadlines) {
+        this.deadlines = deadlines;
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.sender = sender;
@@ -48,9 +50,10 @@ public class ReminderService {
     /** Returns the number of reminders created. */
     @Transactional
     public int runOnce() {
-        int count = 0;
+        int count = deadlines.runOnce();
         List<UUID> events = jdbc.query("""
                 select id from calendar_events where status = 'SCHEDULED' and reminder_sent_at is null
+                  and event_type not in ('HEARING','DEADLINE') -- those have stepped reminders (DeadlineReminderService)
                   and starts_at > now() and starts_at <= now() + interval '24 hours'
                 """, (rs, i) -> rs.getObject(1, UUID.class));
         for (UUID id : events) {

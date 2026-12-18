@@ -164,8 +164,10 @@ public class TaskService {
         jdbc.update("""
                 update tasks set title = ?, description = ?, assignee_id = ?, priority = ?, due_date = ?,
                     reminder_sent_at = case when due_date is distinct from ? then null else reminder_sent_at end,
+                    escalated_at = case when due_date is distinct from ? then null else escalated_at end,
                     updated_at = now() where id = ?
                 """, req.title().trim(), req.description(), req.assigneeId(), priority,
+                req.dueDate() == null ? null : Date.valueOf(req.dueDate()),
                 req.dueDate() == null ? null : Date.valueOf(req.dueDate()),
                 req.dueDate() == null ? null : Date.valueOf(req.dueDate()), id);
         if (!req.assigneeId().equals(r.assigneeId())) {

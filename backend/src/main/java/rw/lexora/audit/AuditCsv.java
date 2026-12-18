@@ -6,13 +6,7 @@ import java.util.List;
 final class AuditCsv {
     private AuditCsv() {}
 
-    /** Quotes a cell and defuses spreadsheet formulas (a leading = + - @ tab or CR would otherwise run). */
-    static String cell(String v) {
-        if (v == null) return "";
-        String s = v;
-        if (!s.isEmpty() && "=+-@\t\r".indexOf(s.charAt(0)) >= 0) s = "'" + s;
-        return "\"" + s.replace("\"", "\"\"") + "\"";
-    }
+    static String cell(String v) { return rw.lexora.common.api.CsvFile.cell(v); }
 
     static String build(List<AuditQueryService.Entry> rows) {
         var sb = new StringBuilder("When (UTC),Done by,Action,Record type,Record,Result,IP address,Details\r\n");

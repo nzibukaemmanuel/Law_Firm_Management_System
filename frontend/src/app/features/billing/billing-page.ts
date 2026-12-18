@@ -71,10 +71,7 @@ const VOID_REASONS = [
                 <td class="px-4 py-3 text-right tabular-nums">{{ rwf(i.balance) }}</td>
                 <td class="px-4 py-3">@if (i.dueDate) { <span [class]="i.overdue ? 'font-medium text-danger' : ''">{{ i.dueDate | date: 'mediumDate' }}{{ i.overdue ? ' (overdue)' : '' }}</span> } @else { - }</td>
                 <td class="px-4 py-3"><span [class]="badge(i.status)">{{ pretty(i.status) }}</span></td>
-                <td class="lx-actions"><div class="flex items-center justify-end gap-2">
-                  @if (canPay(i)) { <button type="button" class="lx-btn-primary whitespace-nowrap px-3 py-1 text-xs" [attr.data-pay]="i.id" (click)="$event.stopPropagation(); rowAction(i, 'pay')">Record payment</button> }
-                  <lx-row-menu [actions]="rowActions(i)" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="rowAction(i, $event)" />
-                </div></td>
+                <td class="lx-actions"><lx-row-menu [actions]="rowActions(i)" [label]="'Actions for invoice ' + (i.invoiceNumber || 'draft')" (selected)="rowAction(i, $event)" /></td>
               </tr>
             } @empty { <tr><td colspan="7" class="px-4 py-10 text-center text-navy/70">No invoices.</td></tr> }
           </tbody>
@@ -201,11 +198,18 @@ const VOID_REASONS = [
     }
 
     @if (mode() === 'invoice') {
-      <lx-modal heading="New invoice" (closed)="mode.set(null)">
+      <lx-modal heading="New invoice" [wide]="true" (closed)="mode.set(null)">
         <form [formGroup]="invForm" (ngSubmit)="createInvoice()" class="space-y-3" novalidate>
-          <div><label class="lx-label" for="iv-c">Client</label>
-            <select id="iv-c" class="lx-input" formControlName="clientId" (change)="clientPicked()"><option value="">Choose a client</option>
-              @for (c of clients(); track c.id) { <option [value]="c.id">{{ c.displayName }} ({{ c.reference }})</option> }</select></div>
+          <div><label class="lx-label" for="iv-cs">Client</label>
+            @if (pickedClientLabel()) {
+              <div class="flex items-center justify-between gap-3 rounded-lg border border-navy/15 bg-soft px-3 py-2 text-sm"><span class="font-medium">{{ pickedClientLabel() }}</span><button type="button" class="text-slate-brand underline" (click)="changeClient()">Change client</button></div>
+            } @else {
+              <input id="iv-cs" class="lx-input" type="search" autocomplete="off" placeholder="Search clients by name, reference or email" [value]="clientQuery()" (input)="searchClients($any($event.target).value)" />
+              <ul class="mt-1 max-h-56 overflow-y-auto rounded-lg border border-navy/10" role="listbox" aria-label="Clients">
+                @for (c of clients(); track c.id) { <li><button type="button" role="option" class="block w-full px-3 py-2 text-left text-sm hover:bg-soft" (click)="pickClient(c)">{{ c.displayName }} <span class="text-navy/70">({{ c.reference }})</span></button></li> }
+                @empty { <li class="px-3 py-2 text-sm text-navy/70">No clients found.</li> }
+              </ul>
+            }</div>
           <div><label class="lx-label" for="iv-m">Matter (optional)</label>
             <select id="iv-m" class="lx-input" formControlName="matterId" (change)="loadUnbilled()"><option value="">No matter - the client in general</option>
               @for (m of clientMatters(); track m.id) { <option [value]="m.id">{{ m.reference }} - {{ m.title }}</option> }</select></div>
@@ -276,8 +280,10 @@ export class BillingPage {
   protected readonly detail = signal<InvoiceDetail | null>(null);
   protected readonly matters = signal<MatterSummary[]>([]);
   protected readonly clients = signal<ClientSummary[]>([]);
-  private readonly pickedClient = signal('');
-  protected readonly clientMatters = computed(() => this.matters().filter((m) => m.clientId === this.pickedClient()));
+  protected readonly clientQuery = signal('');
+  protected readonly pickedClientLabel = signal('');
+  protected readonly clientMatters = signal<MatterSummary[]>([]);
+  private clientTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly unbilledTime = signal<TimeEntryItem[]>([]);
   protected readonly unbilledExp = signal<ExpenseItem[]>([]);
   protected readonly pickedTime = signal<Set<string>>(new Set());
@@ -332,13 +338,31 @@ export class BillingPage {
     });
   }
 
-  private ensureClients(): void {
-    if (!this.clients().length) this.api.get<PageResponse<ClientSummary>>('/clients?size=100').subscribe({ next: (p) => this.clients.set(p.items), error: () => undefined });
+  /** The server searches clients by name, reference or email, so the picker works however many clients there are. */
+  private loadClients(q: string): void {
+    this.api.get<PageResponse<ClientSummary>>('/clients?size=20' + (q ? '&q=' + encodeURIComponent(q) : '')).subscribe({ next: (p) => this.clients.set(p.items), error: () => this.clients.set([]) });
   }
 
-  protected clientPicked(): void {
-    this.pickedClient.set(this.invForm.controls.clientId.value);
+  protected searchClients(q: string): void {
+    this.clientQuery.set(q);
+    clearTimeout(this.clientTimer);
+    this.clientTimer = setTimeout(() => this.loadClients(q.trim()), 250);
+  }
+
+  protected pickClient(c: ClientSummary): void {
+    this.invForm.controls.clientId.setValue(c.id);
     this.invForm.controls.matterId.setValue('');
+    this.pickedClientLabel.set(c.displayName + ' (' + c.reference + ')');
+    this.clientMatters.set([]);
+    this.api.get<PageResponse<MatterSummary>>('/matters?size=100&client=' + c.id).subscribe({ next: (p) => this.clientMatters.set(p.items), error: () => undefined });
+    this.loadUnbilled();
+  }
+
+  protected changeClient(): void {
+    this.invForm.controls.clientId.setValue('');
+    this.invForm.controls.matterId.setValue('');
+    this.pickedClientLabel.set('');
+    this.clientMatters.set([]);
     this.loadUnbilled();
   }
 
@@ -365,11 +389,6 @@ export class BillingPage {
     if (st !== 'DRAFT' && i.invoiceNumber) a.push({ id: 'copy', label: 'Copy invoice number', icon: 'document' });
     if ((st === 'DRAFT' || st === 'ISSUED') && write) a.push({ id: 'void', label: 'Void invoice', icon: 'ban', danger: true, separator: true });
     return a;
-  }
-
-  /** The money is still owed and the user may record it: show the button on the row, not only in the menu. */
-  protected canPay(i: InvoiceSummary): boolean {
-    return (i.status === 'ISSUED' || i.status === 'PARTIALLY_PAID') && this.auth.hasAny(['PAYMENT_RECORD']);
   }
 
   protected rowAction(i: InvoiceSummary, id: string): void {
@@ -495,9 +514,9 @@ export class BillingPage {
   }
 
   protected openInvoice(): void {
-    this.pickedClient.set(''); this.invForm.reset({ clientId: '', matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '' });
+    this.pickedClientLabel.set(''); this.clientMatters.set([]); this.clientQuery.set(''); this.invForm.reset({ clientId: '', matterId: '', itemDescription: '', itemQuantity: 1, itemUnit: 0, taxRate: 0, dueDate: '' });
     this.unbilledTime.set([]); this.unbilledExp.set([]); this.pickedTime.set(new Set()); this.pickedExp.set(new Set());
-    this.formError.set(null); this.ensureMatters(); this.ensureClients(); this.mode.set('invoice');
+    this.formError.set(null); this.loadClients(''); this.mode.set('invoice');
   }
   protected pick(sig: typeof this.pickedTime, id: string): void {
     const s = new Set(sig()); if (s.has(id)) s.delete(id); else s.add(id); sig.set(s);

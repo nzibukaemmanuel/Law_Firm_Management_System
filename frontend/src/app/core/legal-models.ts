@@ -124,7 +124,7 @@ export function rwf(n: number | null | undefined): string {
 
 export interface PortalUserItem { userId: string; email: string; fullName: string; status: string; }
 export interface MessageAttachment { id: string; filename: string; sizeBytes: number; }
-export interface MessageItem { attachments?: MessageAttachment[]; id: string; matterId?: string; matterReference?: string; senderKind: 'STAFF' | 'CLIENT'; senderName: string; body: string; createdAt: string; read: boolean; }
+export interface MessageItem { attachments?: MessageAttachment[]; id: string; matterId?: string; matterReference?: string; senderKind: 'STAFF' | 'CLIENT'; senderName: string; body: string; createdAt: string; read: boolean; readAt?: string | null; }
 export interface CommunicationItem { id: string; matterReference?: string; channel: string; direction: string; summary: string; occurredAt: string; loggedBy: string; }
 export interface PortalMe { clientName: string; clientReference: string; fullName: string; }
 export interface PortalMatter { id: string; reference: string; title: string; status: string; category?: string; openedOn: string; leadLawyer?: string; }

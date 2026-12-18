@@ -40,7 +40,7 @@ class CalendarFeedIntegrationTest extends ApiTestBase {
         String ics = feed(newToken(access));
         Assertions.assertTrue(ics.startsWith("BEGIN:VCALENDAR\r\n"), ics);
         Assertions.assertTrue(ics.contains("SUMMARY:Hearing: " + mine), ics);
-        Assertions.assertTrue(ics.contains("LOCATION:High Court\\, Kigali\; room 2"), "commas and semicolons are escaped");
+        Assertions.assertTrue(ics.contains("LOCATION:High Court\\, Kigali\\; room 2"), "commas and semicolons are escaped");
         Assertions.assertTrue(ics.contains("SUMMARY:Task due: File reply " + mine), ics);
         Assertions.assertTrue(ics.contains("DTSTART;VALUE=DATE:"), ics);
         Assertions.assertFalse(ics.contains(theirs), "someone else's event stays out");

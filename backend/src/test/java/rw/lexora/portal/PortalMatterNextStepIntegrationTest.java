@@ -38,4 +38,27 @@ class PortalMatterNextStepIntegrationTest extends ApiTestBase {
         return read(postJson(lawyer, "/api/v1/calendar/events", "{'eventType':'HEARING','title':'%s','matterId':'%s','startsAt':'%s','court':'%s'}"
                 .formatted(title, matter, Instant.now().plus(days, ChronoUnit.DAYS), court)), "$.data.id");
     }
+    @Test
+    void theNextStepStaffWriteReachesTheClientAndCanBeCleared() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String c = createClient(lawyer, name(), "Step");
+        String m = createMatter(lawyer, c, "Step matter");
+        String portal = portalLogin(lawyer, c);
+        MvcResult r = put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':'We are preparing your reply to the court','on':'2027-01-20'}");
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        mvc.perform(as(get("/api/v1/portal/matters"), portal)).andExpect(jsonPath("$.data[0].nextStep").value("We are preparing your reply to the court"))
+                .andExpect(jsonPath("$.data[0].nextStepOn").value("2027-01-20"));
+        mvc.perform(as(get("/api/v1/matters/" + m + "/client-updates/next-step"), lawyer)).andExpect(jsonPath("$.data.text").value("We are preparing your reply to the court"));
+        put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'text':''}");
+        mvc.perform(as(get("/api/v1/portal/matters"), portal)).andExpect(jsonPath("$.data[0].nextStep").doesNotExist());
+    }
+
+    @Test
+    void aDateAloneIsRefused() throws Exception {
+        String lawyer = token(user("LAWYER"));
+        String m = createMatter(lawyer, createClient(lawyer, name(), "Date"), "Date matter");
+        MvcResult r = put(lawyer, "/api/v1/matters/" + m + "/client-updates/next-step", "{'on':'2027-01-20'}");
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat(r.getResponse().getContentAsString()).contains("NEXT_STEP_REQUIRED");
+    }
 }

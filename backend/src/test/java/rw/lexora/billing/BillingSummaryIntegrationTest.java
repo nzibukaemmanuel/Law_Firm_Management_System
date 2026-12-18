@@ -57,4 +57,17 @@ class BillingSummaryIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(200, ok.getResponse().getStatus());
         Assertions.assertEquals(credited + 12000, figure(s[0], "creditedThisMonth"));
     }
+    @Test
+    void aReversedPaymentLeavesBothCashAndWithheldFigures() throws Exception {
+        String[] s = issued();
+        long cash = figure(s[0], "collectedThisMonth");
+        long withheld = figure(s[0], "withheldThisMonth");
+        MvcResult r = post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments",
+                "{'amount':20000,'withheldAmount':3000,'whtCertificate':'RRA-2','method':'BANK_TRANSFER','reference':'BK-%s','paidOn':'%s','idempotencyKey':'%s'}".formatted(UUID.randomUUID(), LocalDate.now(), UUID.randomUUID()));
+        String payment = JsonPath.read(r.getResponse().getContentAsString(), "$.data.payments[0].id");
+        MvcResult asked = post(s[0], "/api/v1/billing/invoices/" + s[1] + "/payments/" + payment + "/reverse", "{'reason':'Typed twice'}");
+        post(token(user("ADMINISTRATOR")), "/api/v1/approvals/" + read(asked, "$.data.approval.id") + "/approve", "{}");
+        Assertions.assertEquals(cash, figure(s[0], "collectedThisMonth"));
+        Assertions.assertEquals(withheld, figure(s[0], "withheldThisMonth"));
+    }
 }

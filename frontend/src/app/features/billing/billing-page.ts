@@ -3,6 +3,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage, saveBlob } from '../../core/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -30,7 +31,7 @@ const VOID_REASONS = [
 ];
 @Component({
   selector: 'lx-billing',
-  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal],
+  imports: [TableSearch, LxSelect, Pager, RowMenu, ReactiveFormsModule, DatePipe, DecimalPipe, Modal, RouterLink],
   template: `
     <section class="mx-auto max-w-7xl">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -147,6 +148,10 @@ const VOID_REASONS = [
             </form>
           }
         }
+        @if (d.waitingClaim; as w) {
+          <p id="claim-banner" class="mt-4 rounded-lg bg-warning/10 p-3 text-sm" role="status">The client reported a payment of RWF {{ w.amount | number }} on {{ w.paidOn | date: 'mediumDate' }}{{ w.reference ? ' (reference ' + w.reference + ')' : '' }} and it is waiting for you.
+            Accept it from <a class="font-medium underline" routerLink="/portal-requests">Client requests</a> rather than entering it again here, unless it is a different payment.</p>
+        }
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           @if (d.canIssue) { <button id="iv-edit" class="lx-btn-ghost" type="button" (click)="openEdit(d)">Edit invoice</button> }
           @if (d.canIssue) { <button id="iv-issue" class="lx-btn-primary" type="button" [disabled]="busy()" (click)="issue(d)">Issue invoice</button> }
@@ -161,6 +166,9 @@ const VOID_REASONS = [
         <lx-modal heading="Record payment" (closed)="payOpen.set(false)">
           <form [formGroup]="payForm" (ngSubmit)="pay(d)" class="grid gap-3 sm:grid-cols-2" novalidate>
             <p class="text-sm sm:col-span-2"><strong>{{ d.summary.invoiceNumber }}</strong> - {{ d.summary.clientName }}. Balance {{ rwf(d.summary.balance) }}.</p>
+            @if (d.waitingClaim; as w) {
+              <p id="claim-in-pay" class="rounded-lg bg-warning/10 p-3 text-sm sm:col-span-2" role="status">The client reported RWF {{ w.amount | number }}{{ w.reference ? ', reference ' + w.reference : '' }}. If this is that payment, use the same reference and it will be marked as confirmed; otherwise it stays waiting.</p>
+            }
             <div><label class="lx-label" for="py-a">Amount (RWF)</label><input id="py-a" type="number" min="1" class="lx-input" formControlName="amount" /></div>
             <div><label class="lx-label" for="py-m">Method</label><select id="py-m" class="lx-input" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ pretty(m) }}</option> }</select></div>
             <div><label class="lx-label" for="py-r">Reference{{ refRequired() ? ' (required)' : ' (optional)' }}</label><input id="py-r" class="lx-input" formControlName="reference" [attr.aria-required]="refRequired()" placeholder="Number on the receipt or statement" (blur)="checkReference()" /></div>

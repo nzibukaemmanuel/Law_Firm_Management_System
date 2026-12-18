@@ -33,4 +33,5 @@ export const CLAIMS_RW: Record<string, string> = {
   'paid so far': 'amaze kwishyurwa', 'Last payment': 'Ubwishyu bwa nyuma', 'Paid': 'Yishyuwe', 'Payments received': 'Ubwishyu bwakiriwe',
   'waiting for the firm to confirm your payment': 'dutegereje ko ikigo cyemeza ubwishyu bwawe',
   'Receipt': 'Rasiti',
+  'Next step': 'Intambwe ikurikira', 'Next hearing': 'Iburanisha rikurikira', 'Add to calendar': 'Ongeraho kuri kalendari',
 };

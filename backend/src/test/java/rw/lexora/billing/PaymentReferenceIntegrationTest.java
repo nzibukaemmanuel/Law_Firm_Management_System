@@ -60,4 +60,16 @@ class PaymentReferenceIntegrationTest extends ApiTestBase {
         Assertions.assertEquals(0, jdbc.queryForObject("select count(*) from payments where invoice_id = ?::uuid", Integer.class, s[2]));
         Assertions.assertEquals(200, pay(s[0], s[2], "BANK_TRANSFER", ref, true).getResponse().getStatus());
     }
+    @Test
+    void theFormCanAskWhereAReferenceWasUsed() throws Exception {
+        String[] s = twoInvoices();
+        String ref = "MM-" + UUID.randomUUID();
+        mvc.perform(as(get("/api/v1/billing/payments/reference-check").param("reference", ref), s[0])).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+        pay(s[0], s[1], "MOBILE_MONEY", ref, false);
+        mvc.perform(as(get("/api/v1/billing/payments/reference-check").param("reference", ref.toLowerCase()), s[0])).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1)).andExpect(jsonPath("$.data[0].amount").value(10000));
+        // a lawyer may not record payments, so may not probe references
+        mvc.perform(as(get("/api/v1/billing/payments/reference-check").param("reference", ref), token(user("LAWYER")))).andExpect(status().isForbidden());
+    }
 }

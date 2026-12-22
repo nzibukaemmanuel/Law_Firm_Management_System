@@ -70,7 +70,7 @@ class DocumentVersionIntegrationTest extends ApiTestBase {
         addVersion(t, id, V2, null).andExpect(status().isCreated());
         restore(t, id, 2, null).andExpect(status().isConflict());
         restore(t, id, 9, null).andExpect(status().isNotFound());
-        jdbc.update("update document_versions set scan_status = 'QUARANTINED' where document_id = ?::uuid and version_no = 1", id);
+        jdbc.update("update document_versions set scan_status = 'QUARANTINED', scanned_at = now() where document_id = ?::uuid and version_no = 1", id);
         restore(t, id, 1, null).andExpect(status().isLocked());
     }
 }
